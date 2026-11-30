@@ -16,8 +16,42 @@ import {
 } from './agent-access.service';
 import { AgentTransportService, type DurableAckDto } from './agent-transport.service';
 import { copilotDeadlinePassed, expireCopilotRun, fenceAgentConversation, finishAgentRun } from './agent-run-state';
+import { ticketHash, ticketUnicodePattern } from '../../tickets/dto/ticket-content';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function sanitizeTicketText(value: unknown, maxLen: number): string {
+  if (typeof value !== 'string') return '';
+  const cleaned = value.replace(/\0/g, '').trim();
+  const safe = ticketUnicodePattern.test(cleaned) ? cleaned : cleaned.replace(/[\uD800-\uDFFF]/g, '');
+  return Array.from(safe).slice(0, maxLen).join('');
+}
+
+function buildTicketDraftFromSummary(summary: Record<string, unknown>) {
+  const title = sanitizeTicketText(summary.request, 255) || 'Yêu cầu hỗ trợ từ cuộc hội thoại';
+  const sections: string[] = [];
+  const ctx = sanitizeTicketText(summary.context, 1000);
+  if (ctx) sections.push(`Bối cảnh: ${ctx}`);
+  const pushList = (label: string, items: unknown) => {
+    if (!Array.isArray(items) || !items.length) return;
+    const lines = items
+      .map(item => {
+        if (typeof item === 'string') return sanitizeTicketText(item, 400);
+        if (item && typeof item === 'object' && typeof (item as Record<string, unknown>).text === 'string') {
+          return sanitizeTicketText((item as Record<string, unknown>).text, 400);
+        }
+        return '';
+      })
+      .filter(Boolean);
+    if (lines.length) sections.push(`${label}:\n- ${lines.join('\n- ')}`);
+  };
+  pushList('Khách hàng cung cấp', summary.customer_statements);
+  pushList('Thông tin đã xác minh', summary.verified_findings);
+  pushList('Các bước đã thử', summary.attempted_steps);
+  pushList('Vấn đề còn tồn đọng', summary.pending_issues);
+  const description = sanitizeTicketText(sections.join('\n\n') || title, 4000);
+  return { title, description, policyId: null as string | null };
+}
 
 export type TrialLimits = {
   retrieval_calls_max: number;
@@ -846,6 +880,19 @@ export class AgentRunService {
         },
         select: { nextMessageSequence: true },
       });
+
+      if (ticketAction && isCustomerVisible) {
+        const draftContent = buildTicketDraftFromSummary(ticketAction.summary);
+        await tx.ticketDraft.create({
+          data: {
+            customerId: conv.customerId,
+            conversationId,
+            ...draftContent,
+            payloadHash: ticketHash(draftContent),
+            expiresAt: new Date(Date.now() + 30 * 60000),
+          },
+        });
+      }
 
       const aiMessage = await tx.message.create({
         data: {

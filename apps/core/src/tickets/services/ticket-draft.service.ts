@@ -49,6 +49,16 @@ export class TicketDraftService {
         payloadHash: ticketHash(content), expiresAt: new Date(Date.now() + 30 * 60000) }, include }));
     });
   }
+  getLatestDraft(request: IncomingMessage, conversationId: string) {
+    return this.customer(request, false, conversationId, async (tx, actorId) => {
+      const draft = await tx.ticketDraft.findFirst({
+        where: { customerId: actorId, conversationId, state: 'DRAFT', expiresAt: { gt: new Date() } },
+        orderBy: { createdAt: 'desc' },
+        include,
+      });
+      return { draft: draft ? view(draft).draft : null, confirmation: ticketConfirmation };
+    });
+  }
   getDraft(request: IncomingMessage, conversationId: string, draftId: string) {
     return this.customer(request, false, conversationId, async (tx, actorId) => {
       const draft = await tx.ticketDraft.findFirst({ where: { id: draftId, customerId: actorId, conversationId }, include });

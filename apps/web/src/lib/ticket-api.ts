@@ -120,6 +120,13 @@ export function customerCreateManualTicket(
   });
 }
 
+export function customerGetLatestDraft(conversationId: string, signal: AbortSignal) {
+  return coreRequest<{ draft: TicketDraft | null; confirmation: { textVersion: string; text: string } }>(
+    `customers/me/conversations/${encodeURIComponent(conversationId)}/ticket-drafts/latest`,
+    { signal },
+  );
+}
+
 export function customerGetDraft(conversationId: string, draftId: string, signal: AbortSignal) {
   return coreRequest<DraftWithConfirmation>(
     `customers/me/conversations/${encodeURIComponent(conversationId)}/ticket-drafts/${encodeURIComponent(draftId)}`,

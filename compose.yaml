@@ -320,13 +320,15 @@ services:
       dockerfile: apps/agent/Dockerfile
     entrypoint: ["/bin/sh", "-c"]
     command:
-      - 'export LIFE_AGENT_RAG_INDEXER_DSN="postgresql://rag_indexer:$$(cat /credentials/rag_indexer/password)@postgres:5432/life_insurance"; exec python -m life_agent.corpus --manifest /app/data/public/manifest-manulife-text.json --trial evaluation/trial-config.json --embed-retries 10 --index'
+      - 'export LIFE_AGENT_RAG_INDEXER_DSN="postgresql://rag_indexer:$$(cat /credentials/rag_indexer/password)@postgres:5432/life_insurance"; export LIFE_AGENT_BUSINESS_VIEWER_DSN="postgresql://db_viewer:$$(cat /credentials/viewer/password)@postgres:5432/life_insurance"; exec python -m life_agent.corpus --manifest /app/data/public/manifest-manulife-text.json --trial evaluation/trial-config.json --embed-retries 10 --index-seeded-private --index'
     environment:
       GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in .env before starting}
     volumes:
       - credential_rag_indexer:/credentials/rag_indexer:ro
+      - credential_viewer:/credentials/viewer:ro
     depends_on:
       migrate: { condition: service_completed_successfully }
+      seed-dev: { condition: service_completed_successfully }
     restart: "no"
 
   agent:

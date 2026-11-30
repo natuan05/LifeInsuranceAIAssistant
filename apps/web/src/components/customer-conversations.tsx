@@ -17,6 +17,7 @@ import {
 import { ConversationTranscript, inboxButton, type TranscriptSnapshot } from './conversation-transcript';
 import { ConversationComposer, type ComposerSnapshot } from './conversation-composer';
 import { CustomerHandoffDialog } from './customer-handoff-dialog';
+import { customerGetLatestDraft, type TicketDraft } from '@/lib/ticket-api';
 
 export function CustomerConversations({ csrfToken, blocked }: { csrfToken: string; blocked: boolean }) {
   const query = useSearchParams();
@@ -37,6 +38,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
   const dialogTrigger = useRef<HTMLElement | null>(null);
   const [liveRevision, setLiveRevision] = useState(0);
   const [incoming, setIncoming] = useState<ChatMessage | null>(null);
+  const [latestDraft, setLatestDraft] = useState<TicketDraft | null>(null);
   const [transcriptMemory] = useState(() => new Map<string, TranscriptSnapshot>());
   const [composerMemory] = useState(() => new Map<string, ComposerSnapshot>());
 
@@ -156,8 +158,25 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
     setDetail(null);
     setList(null);
     setIncoming(null);
+    setLatestDraft(null);
     setLoading(false);
   }, [transcriptMemory, composerMemory]);
+
+  useEffect(() => {
+    if (!selected || blocked || denied) {
+      setLatestDraft(null);
+      return;
+    }
+    const controller = new AbortController();
+    void customerGetLatestDraft(selected, controller.signal)
+      .then(res => {
+        if (!controller.signal.aborted) setLatestDraft(res.draft);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLatestDraft(null);
+      });
+    return () => controller.abort();
+  }, [selected, blocked, denied, liveRevision, revision]);
 
   const refreshLive = useCallback(
     async (signal: AbortSignal) => {
@@ -470,6 +489,26 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
             ) : (
               <div className="tw:flex-1 tw:flex tw:items-center tw:justify-center tw:p-6 tw:text-xs tw:text-slate-500">
                 This legacy conversation requires review before it can be used.
+              </div>
+            )}
+
+            {latestDraft && (
+              <div className="tw:shrink-0 tw:border-t tw:border-indigo-200/80 tw:bg-indigo-50/70 tw:px-5 tw:py-3 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
+                <div className="tw:min-w-0 tw:flex-1">
+                  <p className="tw:m-0 tw:text-xs tw:font-bold tw:text-indigo-900">AI proposed a support ticket</p>
+                  <p className="tw:m-0 tw:mt-0.5 tw:truncate tw:text-xs tw:text-indigo-700">{latestDraft.title}</p>
+                </div>
+                <button
+                  type="button"
+                  className={inboxButton + ' tw:text-xs! tw:font-bold tw:py-1.5! tw:px-3! tw:rounded-xl! tw:bg-indigo-600! tw:text-white! tw:border-indigo-600! tw:hover:bg-indigo-700!'}
+                  onClick={() => {
+                    const target = href(visible.id);
+                    const sep = target.includes('?') ? '&' : '?';
+                    router.replace(`${target}${sep}ticketDraftId=${encodeURIComponent(latestDraft.id)}`);
+                  }}
+                >
+                  Review &amp; Confirm Ticket
+                </button>
               </div>
             )}
 

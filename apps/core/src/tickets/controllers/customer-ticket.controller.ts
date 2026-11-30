@@ -47,6 +47,18 @@ export class CustomerTicketController {
     private readonly drafts: TicketDraftService,
   ) {}
 
+  @Get('conversations/:conversationId/ticket-drafts/latest')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Customer views latest active proposed ticket draft in conversation' })
+  async getLatestDraft(
+    @Req() request: IncomingMessage,
+    @Query() query: Record<string, unknown>,
+    @Param('conversationId', new ParseUUIDPipe()) conversationId: string,
+  ) {
+    if (Object.keys(query).length) throw new BadRequestException();
+    return this.drafts.getLatestDraft(request, conversationId);
+  }
+
   @Get('conversations/:conversationId/ticket-drafts/:draftId')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Customer views proposed ticket draft' })

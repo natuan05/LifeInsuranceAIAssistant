@@ -817,6 +817,81 @@ def prepare_private_fixture(directory: Path, config: CorpusConfig, *, repo_root:
         owner_customer_id=contract["owner_customer"]["proposed_uuid"])
 
 
+def _format_vnd(amount: int) -> str:
+    return f"{amount:,}".replace(",", ".") + " VND"
+
+
+def prepare_seeded_private_policies(viewer_dsn: str, config: CorpusConfig, *,
+                                    repo_root: Path = REPO_ROOT) -> list[PreparedVersion]:
+    """Build synthetic PRIVATE_POLICY PreparedVersions aligned to runtime IDs seeded in PostgreSQL."""
+    import psycopg
+
+    policies_file = repo_root / "data" / "synthetic" / "manulife-demo-v1" / "policies.json"
+    data = json.loads(policies_file.read_text(encoding="utf-8"))
+    if data.get("synthetic") is not True:
+        raise CorpusError("only synthetic policies.json may be indexed")
+    by_number = {row["number"]: row for row in data.get("policies", [])}
+    with psycopg.connect(viewer_dsn, connect_timeout=10) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT p.policy_number, p.id::text, p.customer_id::text, d.id::text, d.current_version "
+                "FROM business.insurance_policies p "
+                "JOIN business.documents d ON d.policy_id = p.id "
+                "WHERE d.access_scope = 'PRIVATE_POLICY' AND d.document_type = 'CONTRACT' "
+                "AND d.current_version IS NOT NULL ORDER BY p.policy_number"
+            )
+            rows = cur.fetchall()
+    out: list[PreparedVersion] = []
+    for policy_number, policy_id, owner_id, document_id, document_version in rows:
+        item = by_number.get(policy_number)
+        if not item:
+            continue
+        insured = item["insured"]
+        beneficiaries = ", ".join(f"{b['name']} ({b['relationshipToInsured']}, {b['sharePercent']}%)"
+                                  for b in item.get("beneficiaries", []))
+        paid = ", ".join(item.get("paidDueDates", [])) or "Chưa có"
+        riders = ", ".join(item.get("riders", [])) or "Không tham gia sản phẩm bổ trợ"
+        md = (
+            f"# Hồ sơ hợp đồng bảo hiểm {policy_number}\n\n"
+            f"## 1. Thông tin chung và giấy chứng nhận\n"
+            f"- Số hợp đồng: {policy_number}\n"
+            f"- Mã sản phẩm chính: {item['productCode']}\n"
+            f"- Lựa chọn: {item['option']}\n"
+            f"- Mục đích tham gia: {item['purpose']}\n"
+            f"- Ngày ký: {item['signedDate']} | Ngày phát hành: {item['issueDate']} | "
+            f"Ngày hiệu lực: {item['effectiveDate']} | Ngày bàn giao: {item['deliveryDate']} | "
+            f"Ngày đáo hạn: {item['expiryDate']}\n\n"
+            f"## 2. Các bên tham gia bảo hiểm\n"
+            f"- Người được bảo hiểm: {insured['name']} (Ngày sinh: {insured['birth']}, Quan hệ: {insured['relationToInsured']})\n"
+            f"- Người thụ hưởng: {beneficiaries}\n\n"
+            f"## 3. Quyền lợi, số tiền bảo hiểm và thời hạn đóng phí\n"
+            f"- Số tiền bảo hiểm chính: {_format_vnd(item['sumAssured'])}\n"
+            f"- Thời hạn đóng phí: {item['premiumTermYears']} năm (Tuổi đáo hạn: {item['maturityAge']})\n"
+            f"- Định kỳ đóng phí: {item['paymentFrequency']} | Phí mỗi kỳ: {_format_vnd(item['premiumAmount'])} | "
+            f"Phí quy năm: {_format_vnd(item['annualPremium'])}\n"
+            f"- Kỳ đóng phí tiếp theo: {item['nextDueDate']}\n"
+            f"- Sản phẩm bổ trợ: {riders}\n\n"
+            f"## 4. Lịch sử thu phí giả lập\n"
+            f"- Các kỳ đã thanh toán: {paid}\n"
+        )
+        blocks, removed = remove_boilerplate(parse_blocks(md), config)
+        rel = f"data/synthetic/manulife-demo-v1/policies.json#{policy_number}"
+        digest = hashlib.sha256(md.encode("utf-8")).hexdigest()
+        out.append(PreparedVersion(
+            document_id=document_id, document_version=document_version,
+            title=f"Hợp đồng {policy_number} – dữ liệu giả lập"[:255],
+            document_type="CONTRACT", access_scope="PRIVATE_POLICY",
+            product={"code": item["productCode"], "name": item["option"], "role": "MAIN", "option": None},
+            source={"relative_path": rel, "sha256": digest, "output_markdown": rel, "output_sha256": digest,
+                    "document_title": f"Hợp đồng {policy_number}", "dataset_id": "manulife-demo-v1",
+                    "dataset_version": str(data.get("version", 2)), "synthetic": True},
+            approval={"status": "synthetic_fixture/g5_trial_2026-11-06", "human_approved": False},
+            dataset_version=config.dataset_version, corpus_config=config, blocks=blocks, source_issues=[],
+            boilerplate_removed=removed, page_count=0, policy_id=policy_id, owner_customer_id=owner_id,
+        ))
+    return out
+
+
 def prepare_corpus(manifest: Mapping[str, Any], config: CorpusConfig, *, repo_root: Path = REPO_ROOT
                    ) -> list[tuple[PreparedVersion, RefReport]]:
     out = []
@@ -855,6 +930,8 @@ def _main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--env-file", type=Path)
     parser.add_argument("--embed-retries", type=int, default=4, help="retries per batch on provider outage (offline)")
     parser.add_argument("--private-fixture", type=Path, help="also prepare/index a synthetic Private fixture directory")
+    parser.add_argument("--index-seeded-private", action="store_true",
+                        help="also prepare/index seeded synthetic PRIVATE_POLICY rows using LIFE_AGENT_BUSINESS_VIEWER_DSN")
     args = parser.parse_args(argv)
     out = args.out.resolve() if args.out else None
     if out is not None and out.is_relative_to(REPO_ROOT.resolve()):
@@ -870,6 +947,11 @@ def _main(argv: Sequence[str] | None = None) -> int:
     if args.private_fixture:
         private = prepare_private_fixture(args.private_fixture, config)
         prepared.append((private, resolve_refs(build_chunks(private))))
+    if args.index_seeded_private:
+        from .config import load_env, require
+        viewer_dsn = require(load_env(args.env_file), "LIFE_AGENT_BUSINESS_VIEWER_DSN")
+        for priv in prepare_seeded_private_policies(viewer_dsn, config):
+            prepared.append((priv, resolve_refs(build_chunks(priv))))
     summary = corpus_summary(prepared)
     print(json.dumps({"inventory": inv, "summary": summary["totals"], "refs": summary["refs"]}, ensure_ascii=False))
     if out is not None:
