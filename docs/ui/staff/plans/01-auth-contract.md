@@ -42,7 +42,7 @@ Prefix `/api/v1`; mã Axx tại [API map](00-staff-contract.md#api-theo-chức-n
 | Hồ sơ Staff | GET /staff/me | Chỉ Staff trong phiên; response bên dưới |
 | Sửa hồ sơ | PATCH /staff/me | fullName/phone + expectedUpdatedAt; hồ sơ sau commit |
 
-Login/request ghi cần Origin được phép, JSON, `X-Auth-Request: 1`; ghi sau login thêm `X-CSRF-Token`. Cookie session/CSRF HttpOnly; JS lấy csrfToken từ login/auth/me. Không lưu credential trong browser storage. Session/lock/rate limit auth theo [baseline](../../../architecture.md#local-api).
+Login/request ghi cần Origin được phép, JSON, `X-Auth-Request: 1`; ghi sau login thêm `X-CSRF-Token`. Cookie session/CSRF HttpOnly; JS lấy csrfToken từ login/auth/me. Không lưu credential trong browser storage. Session/lock/rate limit auth theo [baseline](../../../architecture/overview.md#local-api).
 
 Password mới tối thiểu 6 ký tự/tối đa 72 byte UTF-8, không trim/cắt ngầm. Core kiểm password cũ, xác nhận và không tái dùng password cũ; chỉ báo thành công sau Core.
 
@@ -147,7 +147,7 @@ Quy ước kiểm thử: [dữ liệu, các lớp kiểm tra và dọn fixture](
 
 ## Chạy lại regression form hồ sơ
 
-Chuẩn bị theo [Getting Started](../../../getting-started.md); Web/Core chạy Docker qua gateway. Cài `npm ci` và `npx playwright install chromium` khi chuẩn bị công cụ, sau đó:
+Chuẩn bị theo [Getting Started](../../../operations/getting-started.md); Web/Core chạy Docker qua gateway. Cài `npm ci` và `npx playwright install chromium` khi chuẩn bị công cụ, sau đó:
 
 ```powershell
 npm run test:browser:account

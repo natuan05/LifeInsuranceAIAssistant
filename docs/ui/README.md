@@ -8,7 +8,7 @@ Tài liệu mô tả Customer Portal và Staff Workspace. Tài liệu dùng ti�
 2. [Tiến độ](implementation-status.md): phần đã có và phần còn thiếu.
 3. Chọn chức năng trong [Staff](staff/plans/README.md) hoặc [Customer](customer/plans/README.md), rồi đọc contract và phase liên quan.
 
-Tra cứu khi cần: [API và routes](staff/plans/00-staff-contract.md), [kiến trúc](../architecture.md), [Data Model](../specifications/Data_Model.md), [quyền và dữ liệu](../configuration-and-data.md). Cài đặt/vận hành tại [Getting Started](../getting-started.md).
+Tra cứu khi cần: [API và routes](staff/plans/00-staff-contract.md), [kiến trúc](../architecture/overview.md), [Data Model](../specifications/Data_Model.md), [quyền và dữ liệu](../data/configuration-and-data.md). Cài đặt/vận hành tại [Getting Started](../operations/getting-started.md).
 
 Nối Agent với Application: đọc [CH02 — bàn giao triển khai](customer/plans/chat/02-agent-boundary.md#bàn-giao-triển-khai-coreagent), rồi CH03/I03 và I07/T01/T02 theo chức năng. Trạng thái P và các mở rộng contract cần hoàn tất được nêu tại từng owner.
 
@@ -29,7 +29,7 @@ Chỉ dùng sơ đồ khi cần giải thích luồng cụ thể: actor, API, b�
 
 Phase giữ bảng DB đầy đủ để team theo dõi nguồn dữ liệu và phạm vi ảnh hưởng: bảng/model, cột dùng hoặc thay đổi, thao tác đọc/ghi, FK/unique/index/version và caller cần hồi quy. Với UI, bảng mô tả cả tác động gián tiếp qua API; Web không truy cập DB trực tiếp.
 
-Khi thay persistence hoặc nghiệp vụ, ghi bảng/cột bị đổi, FK/unique/version liên quan, thứ tự khóa/transaction và kế hoạch migration/backfill. Chi tiết model dùng [Data Model](../specifications/Data_Model.md); quyền và projection dùng [quy tắc dữ liệu](../configuration-and-data.md). Bảng/cột chưa triển khai ghi **P**; giữ lịch sử migration đã apply.
+Khi thay persistence hoặc nghiệp vụ, ghi bảng/cột bị đổi, FK/unique/version liên quan, thứ tự khóa/transaction và kế hoạch migration/backfill. Chi tiết model dùng [Data Model](../specifications/Data_Model.md); quyền và projection dùng [quy tắc dữ liệu](../data/configuration-and-data.md). Bảng/cột chưa triển khai ghi **P**; giữ lịch sử migration đã apply.
 
 Chỉ ghi mức ảnh hưởng khi giúp xác định hồi quy: **thấp** cho state cục bộ, **trung bình** cho DTO/component dùng chung, **cao** cho quyền, transaction/concurrency hoặc migration. Giữ các bảng phụ thuộc của chức năng kể cả khi không đổi schema; phân biệt dữ liệu hiện có với phần đề xuất.
 

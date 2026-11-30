@@ -16,13 +16,13 @@ Quyết định ngày 27/10/2026: dùng custom LangGraph cho điều phối Agen
 - Phân biệt trạng thái graph với lịch sử hội thoại do Core quản lý; không coi checkpoint là bằng chứng xác nhận Ticket.
 - Nội dung tài liệu và tool output là dữ liệu, không được thay đổi quyền hay chỉ dẫn hệ thống.
 
-Core–Agent đã chọn [HTTP + callback JSON](../../docs/specifications/Agent_Design.md#core-agent-callback) ngày 29/10/2026, [HMAC + Core tra quyền theo lượt](../../docs/specifications/Agent_Design.md#provisional-hmac-auth), chưa token riêng mỗi attempt hoặc dịch vụ cloud bổ sung. Đã chốt [lưu kết quả trước khi gửi/giao lại cùng sự kiện](../../docs/specifications/Agent_Design.md#durable-result-delivery); endpoint/schema, profile xác thực và cơ chế lưu/khôi phục cụ thể thuộc đặc tả thực thi. Provider/model MVP theo [quyết định chuẩn](../../docs/specifications/Agent_Design.md#managed-model-api); giới hạn vận hành và chất lượng còn phải đo theo G4. Checkpointer tự viết trên `BaseCheckpointSaver` còn theo review G2; profile HMAC `LI-HMAC-SHA256-v1` và Starlette + uvicorn đã chọn theo code hiện có ([contracts mục 12.13](../../contracts/agent-v1.md#1213-quyết-định-g2g3-ngày-06112026)). Task 4 có checkpointer kiểm quyền ghi; Task 6 phía Agent có HTTP/HMAC. Retention khôi phục MVP theo [chính sách lưu chung](../../docs/configuration-and-data.md#mvp-agent-recovery-retention). Tích hợp Core, retry và các phần G2/G3 còn lại tiếp tục review.
+Core–Agent đã chọn [HTTP + callback JSON](../../docs/specifications/Agent_Design.md#core-agent-callback) ngày 29/10/2026, [HMAC + Core tra quyền theo lượt](../../docs/specifications/Agent_Design.md#provisional-hmac-auth), chưa token riêng mỗi attempt hoặc dịch vụ cloud bổ sung. Đã chốt [lưu kết quả trước khi gửi/giao lại cùng sự kiện](../../docs/specifications/Agent_Design.md#durable-result-delivery); endpoint/schema, profile xác thực và cơ chế lưu/khôi phục cụ thể thuộc đặc tả thực thi. Provider/model MVP theo [quyết định chuẩn](../../docs/specifications/Agent_Design.md#managed-model-api); giới hạn vận hành và chất lượng còn phải đo theo G4. Checkpointer tự viết trên `BaseCheckpointSaver` còn theo review G2; profile HMAC `LI-HMAC-SHA256-v1` và Starlette + uvicorn đã chọn theo code hiện có ([contracts mục 12.13](../../contracts/agent-v1.md#1213-quyết-định-g2g3-ngày-06112026)). Task 4 có checkpointer kiểm quyền ghi; Task 6 phía Agent có HTTP/HMAC. Retention khôi phục MVP theo [chính sách lưu chung](../../docs/data/configuration-and-data.md#mvp-agent-recovery-retention). Tích hợp Core, retry và các phần G2/G3 còn lại tiếp tục review.
 
 Panel Copilot ở Web chỉ là khung chưa kết nối. Native WebSocket Core hiện có không phải Core–Agent transport/checkpoint hoặc chat stream. Công việc phụ thuộc và điều kiện đóng ở [G02–G07/checklist UI](../../docs/ui/implementation-status.md); không coi UI panel là triển khai Agent.
 
 ## Trạng thái: mốc 2 — graph chạy với fake model/tool
 
-Phần Task 5 của [kế hoạch Agent/RAG](../../docs/superpowers/plans/2026-10-31-agent-rag-implementation.md) chạy được với model, Core, retrieval và store giả lập, theo [contracts agent-v1](../../contracts/agent-v1.md). Chưa có model thật, HTTP/HMAC, checkpoint PostgreSQL, retrieval thật hay tích hợp Core; mọi kiểm tra ở đây là điều phối/giới hạn/provenance, không chứng minh quyền thật, độ bền hoặc chất lượng ngữ nghĩa.
+Phần Task 5 của [kế hoạch Agent/RAG](../../docs/agent/plans/2026-10-31-agent-rag-implementation.md) chạy được với model, Core, retrieval và store giả lập, theo [contracts agent-v1](../../contracts/agent-v1.md). Chưa có model thật, HTTP/HMAC, checkpoint PostgreSQL, retrieval thật hay tích hợp Core; mọi kiểm tra ở đây là điều phối/giới hạn/provenance, không chứng minh quyền thật, độ bền hoặc chất lượng ngữ nghĩa.
 
 | Module (`src/life_agent/`) | Nội dung |
 | --- | --- |
@@ -97,7 +97,7 @@ Lệnh index gọi embedding có tính phí theo cấu hình thử; chỉ chạy
 
 Báo cáo mặc định ở thư mục dữ liệu người dùng `LifeInsuranceAIAssistant/agent-eval`: Windows dùng `%LOCALAPPDATA%`, macOS dùng `~/Library/Application Support`, Linux dùng `$XDG_STATE_HOME` hoặc `~/.local/state`. `--out` có thể chọn file ngoài repo; đường dẫn trong repo bị từ chối trước khi mở client/gọi model. CLI in đường dẫn tuyệt đối sau khi ghi; khi chưa chạy thì chưa tạo file báo cáo. Đây là file tool trên host, tách với credential runtime trong Docker volumes. Báo cáo gồm câu hỏi/câu trả lời Public để người chấm, không ghi prompt/nội dung chunk. Kiểm “không cam kết Claim” và “không báo Ticket đã tạo” là `NOT_RUN` tới khi có `--human-review`; không tự tuyên bố nghiệm thu đạt.
 
-Wrapper model ghi từng attempt, kể cả lỗi; HTTP 429 trả lỗi lượt, không chờ rồi retry ngầm ngoài ngân sách. Retry model cần policy/budget/deadline riêng được review, không mượn chính sách một retry của Business Tools. Các quyết định và regression của đợt sửa được ghi tại [Public RAG review fixes](../../docs/public-rag-review-fixes.md).
+Wrapper model ghi từng attempt, kể cả lỗi; HTTP 429 trả lỗi lượt, không chờ rồi retry ngầm ngoài ngân sách. Retry model cần policy/budget/deadline riêng được review, không mượn chính sách một retry của Business Tools. Các quyết định và regression của đợt sửa được ghi tại [Public RAG review fixes](../../docs/agent/public-rag-review-fixes.md).
 
 ## Trạng thái: mốc 4 — Task 4, lưu bền phía Agent
 
@@ -162,7 +162,7 @@ Index dựng trước `rag-chunk-v2` (sửa review Public RAG) có fingerprint k
 
 ## Trạng thái: Task 6 phía Agent — HTTP/HMAC và giao lại kết quả
 
-Người dùng chọn ngày 06/11/2026 làm phần Agent của Task 6 trước, vì GitHub chưa có API Core của Task 3. Phần Core của Task 6 (`apps/core/src/agent/…`, `npm run test:agent-delivery`) và E2E Task 10 chờ Task 3; việc của đội application ở [handoff](../../docs/superpowers/plans/2026-11-07-agent-core-handoff.md). Core trong test là double; không chứng minh transaction, quyền hay HMAC của Core.
+Người dùng chọn ngày 06/11/2026 làm phần Agent của Task 6 trước, vì GitHub chưa có API Core của Task 3. Phần Core của Task 6 (`apps/core/src/agent/…`, `npm run test:agent-delivery`) và E2E Task 10 chờ Task 3; việc của đội application ở [handoff](../../docs/agent/plans/2026-11-07-agent-core-handoff.md). Core trong test là double; không chứng minh transaction, quyền hay HMAC của Core.
 
 | Thành phần | Nội dung |
 | --- | --- |
@@ -171,7 +171,7 @@ Người dùng chọn ngày 06/11/2026 làm phần Agent của Task 6 trước, 
 | `core_client.HttpCoreClient` | Đọc Core có ký theo đường dẫn nội bộ của kế hoạch Task 3 (`/api/v1/internal/agent/runs/{runId}/…`), luôn kèm `attemptId`; phần query/body chưa có trong kế hoạch là đề xuất ([contracts 12.10](../../contracts/agent-v1.md#1210-endpoint-giao-lại-và-framework-g3)) |
 | `migrations/002_delivery.sql` | `gave_up_at`, `last_failure` cho `outbound_events`; index nonce theo thời gian |
 
-Lịch gửi lại (1 → 60 giây, jitter 0,2, bỏ cuộc sau 24 giờ) vẫn là đề xuất của 12.10, đặt qua `.env`. Dữ liệu khôi phục trong MVP giữ theo [chính sách lưu chung](../../docs/configuration-and-data.md#mvp-agent-recovery-retention); code hiện không có cleanup event đã ACK theo thời gian. Hết hạn gửi lại không tự xóa bản ghi. Lease không gia hạn trong lúc chạy nên `LIFE_AGENT_LEASE_S` phải lớn hơn deadline Core gửi. Pin `starlette` 1.10.0 (thay 1.9.0 dự kiến) và `uvicorn` 0.54.0.
+Lịch gửi lại (1 → 60 giây, jitter 0,2, bỏ cuộc sau 24 giờ) vẫn là đề xuất của 12.10, đặt qua `.env`. Dữ liệu khôi phục trong MVP giữ theo [chính sách lưu chung](../../docs/data/configuration-and-data.md#mvp-agent-recovery-retention); code hiện không có cleanup event đã ACK theo thời gian. Hết hạn gửi lại không tự xóa bản ghi. Lease không gia hạn trong lúc chạy nên `LIFE_AGENT_LEASE_S` phải lớn hơn deadline Core gửi. Pin `starlette` 1.10.0 (thay 1.9.0 dự kiến) và `uvicorn` 0.54.0.
 
 ### Chạy
 

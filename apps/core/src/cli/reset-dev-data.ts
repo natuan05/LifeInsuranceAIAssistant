@@ -70,7 +70,7 @@ async function main() {
     await client.auditLog.create({ data: { actorType: 'OPERATOR', operatorId: resetOperator, action: 'DEV_SEED_STORAGE_CLEANED',
       targetType: 'DevDataset', targetId: record!.targetId, requestId: randomUUID(), outcome: 'SUCCESS', metadata: { objectsRemoved: removed, objectsReused: reused } } });
     console.log(`Storage cleanup finished: ${removed} old PDF objects/versions removed; ${reused} unchanged seed objects reused. Database roles, migrations, credentials and Docker volumes preserved.`);
-    console.log('Open http://localhost:8080. Dev login accounts/password: docs/getting-started.md#dev-accounts. PDFs and runtime credentials remain in Docker volumes; no host PDF or credential file was created.');
+    console.log('Open http://localhost:8080. Dev login accounts/password: docs/operations/getting-started.md#dev-accounts. PDFs and runtime credentials remain in Docker volumes; no host PDF or credential file was created.');
   } finally { storage.close(); cleanup.destroy(); await client.$disconnect(); }
 }
 void main().catch(() => {

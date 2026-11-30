@@ -6,7 +6,7 @@ Cập nhật 04/11/2026 · **Đã triển khai và kiểm chứng I02** · [Cont
 
 ## Bổ sung bảo vệ dữ liệu Customer — 12/11/2026
 
-Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../configuration-and-data.md#customer-sensitive-data).
+Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../data/configuration-and-data.md#customer-sensitive-data).
 
 **Thay đổi của phase:** Rà A08/A09 label/subject/sharedReason và search; không thêm raw contact từ relation. Free text được chia sẻ cũng có thể chứa PII; pending vẫn chỉ metadata sau projection được chốt.
 

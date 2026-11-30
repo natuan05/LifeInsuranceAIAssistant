@@ -8,7 +8,7 @@ Ngày 03/11/2026 · **Đã triển khai/kiểm chứng 04/11/2026** · [Chung](.
 
 ## Bổ sung bảo vệ dữ liệu Customer — 12/11/2026
 
-Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../configuration-and-data.md#customer-sensitive-data).
+Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../data/configuration-and-data.md#customer-sensitive-data).
 
 **Thay đổi của phase:** Inbox/directory chỉ render DTO có quyền, không gọi API khác để lấp label đã che. Giữ transcript nguồn theo I03, không rehydrate phần lược bỏ hoặc gửi raw từ browser sang Copilot.
 

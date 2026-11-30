@@ -1,6 +1,6 @@
 # Việc 03 — Các phase triển khai Inbox
 
-Ngày **03/11/2026**. **I01–I06 đã triển khai/kiểm chứng 04/11/2026; I07/C01 Copilot chưa implement.** Enum chat CLOSED đã loại ở migration trước; I01 là migration foundation riêng. [Spec chính](inbox/00-inbox-spec.md) · [API](00-staff-contract.md#api-theo-chức-năng) · [Kế hoạch chung](../../../next-steps.md).
+Ngày **03/11/2026**. **I01–I06 đã triển khai/kiểm chứng 04/11/2026; I07/C01 Copilot chưa implement.** Enum chat CLOSED đã loại ở migration trước; I01 là migration foundation riêng. [Spec chính](inbox/00-inbox-spec.md) · [API](00-staff-contract.md#api-theo-chức-năng) · [Kế hoạch chung](../../../project/next-steps.md).
 
 ## Truy vết data model và vị trí code theo phase
 
@@ -29,7 +29,7 @@ Ngày **03/11/2026**. **I01–I06 đã triển khai/kiểm chứng 04/11/2026; I
 
 I01–I06 đã triển khai luồng cũ: Direct hoặc Customer request + Accept mới mở transcript. Bảng phase, checklist hoàn thành và API E bên dưới ghi baseline runtime. Phần 6 ghi công việc còn P theo thiết kế 23/11.
 
-[Inbox plan](inbox/00-inbox-spec.md) giữ nghiệp vụ/UX và spec tổng. File này là chỉ mục và contract chung; schema/API/thuật toán/test chi tiết nằm ở phase sở hữu bên dưới. Khi thay contract phải cập nhật phase sở hữu, spec tổng và API map, không giữ hai DTO khác nhau. SRS/model nguồn giữ để truy vết; [source review](../../../source-review.md#quyết-định-inbox-và-quyền-chat--03112026) ghi khác biệt.
+[Inbox plan](inbox/00-inbox-spec.md) giữ nghiệp vụ/UX và spec tổng. File này là chỉ mục và contract chung; schema/API/thuật toán/test chi tiết nằm ở phase sở hữu bên dưới. Khi thay contract phải cập nhật phase sở hữu, spec tổng và API map, không giữ hai DTO khác nhau. SRS/model nguồn giữ để truy vết; [source review](../../../project/source-review.md#quyết-định-inbox-và-quyền-chat--03112026) ghi khác biệt.
 
 Các thiết kế kỹ thuật mới là **phương án đề xuất để review**, chưa phải code/schema/endpoint đang chạy hoặc phê duyệt ADR Agent/cloud. Khi bắt đầu phase, rà code và migration mới kể từ mốc này, chốt gate của phase trước phần code phụ thuộc. Lượt này chỉ viết tài liệu, không seed/chạy migration/thêm dependency/đổi credential.
 

@@ -38,7 +38,7 @@ Hash và version bao phủ cả summary/nguồn. Customer sửa title/descriptio
 
 ## 3. Bảo vệ dữ liệu
 
-Bản chỉnh sửa phải được hiển thị lại trước xác nhận; snapshot khớp nội dung đã duyệt. Audit/outbox giữ payload tối thiểu. Dữ liệu Agent theo [chính sách B](../../../../specifications/Agent_Design.md#mvp-model-data-policy), projection Staff theo [ma trận dữ liệu](../../../../configuration-and-data.md#customer-sensitive-data).
+Bản chỉnh sửa phải được hiển thị lại trước xác nhận; snapshot khớp nội dung đã duyệt. Audit/outbox giữ payload tối thiểu. Dữ liệu Agent theo [chính sách B](../../../../specifications/Agent_Design.md#mvp-model-data-policy), projection Staff theo [ma trận dữ liệu](../../../../data/configuration-and-data.md#customer-sensitive-data).
 
 ## 4. Test cases
 

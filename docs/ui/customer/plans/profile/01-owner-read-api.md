@@ -12,7 +12,7 @@
 | accountCode, email, phone, status | User qua allowlist |
 | assignmentStatus, staff | Phân công hiện hành và trạng thái khả dụng của Staff |
 
-`citizenId`, password hash và token nằm ngoài DTO hồ sơ. Masking dữ liệu theo vai trò còn P tại [ma trận dữ liệu Customer](../../../../configuration-and-data.md#customer-sensitive-data).
+`citizenId`, password hash và token nằm ngoài DTO hồ sơ. Masking dữ liệu theo vai trò còn P tại [ma trận dữ liệu Customer](../../../../data/configuration-and-data.md#customer-sensitive-data).
 
 Core hiện đăng ký GET cho hồ sơ Customer. Yêu cầu `PATCH /api/v1/customers/me` đi vào xử lý route không tồn tại, trả 404 theo routing hiện tại. Tiêu chí bảo vệ là request tự sửa không ghi thay đổi vào hồ sơ. Đổi mật khẩu và đăng xuất dùng contract Auth riêng.
 

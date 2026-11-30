@@ -46,7 +46,7 @@ Application Phase 0–5 đã hoàn tất, gồm tool local và hồi quy. Nối 
 - [x] MinIO private local, volume bền vững, reader/writer tách quyền; Core SDK cấp URL sau kiểm quyền. Bootstrap chung có policy/document/version/PDF synthetic, create-only/checksum và chạy lại an toàn.
 - [x] React/Tailwind 4 prefix tw:, Lexend/English, shared Staff routes/layout; đã bỏ legacy stylesheet/Preferences/font picker/fixture nghiệp vụ giả.
 - [x] WebSocket receive-only invalidation account/profile/assignment, reconnect và REST resync; I06 đã có chat/notification handoff; Ticket riêng.
-- [x] Root .env/Compose, FE/BE chỉ Docker; runtime credentials trong volumes, tool host ngoài repo. Hướng dẫn vận hành tại [Getting Started](../getting-started.md).
+- [x] Root .env/Compose, FE/BE chỉ Docker; runtime credentials trong volumes, tool host ngoài repo. Hướng dẫn vận hành tại [Getting Started](../operations/getting-started.md).
 
 ## Bảo vệ dữ liệu Customer — bổ sung 12/11/2026
 
@@ -62,7 +62,7 @@ Application Phase 0–5 đã hoàn tất, gồm tool local và hồi quy. Nối 
 - [x] Định dạng A đã chốt cho email giữ 1 ký tự đầu và phone giữ 2 số cuối, phần bị che dùng `***`.
 - [x] Core projection/DTO/Web và CU01-T06; API mặc định không raw email/phone.
 - [x] Họ tên/mã Customer đã chốt A. Staff có active assignment hợp lệ xem đầy đủ, source hiện đã khớp.
-- [x] Phạm vi profile Staff, reveal/audit metadata và lỗi an toàn đã chốt, triển khai theo CU01/CU02. Trường năm sinh/tỉnh-thành chưa có nguồn xác minh trả null; không coi việc thiếu nguồn là policy chưa chốt. [Đặc tả dữ liệu](../configuration-and-data.md#customer-sensitive-data).
+- [x] Phạm vi profile Staff, reveal/audit metadata và lỗi an toàn đã chốt, triển khai theo CU01/CU02. Trường năm sinh/tỉnh-thành chưa có nguồn xác minh trả null; không coi việc thiếu nguồn là policy chưa chốt. [Đặc tả dữ liệu](../data/configuration-and-data.md#customer-sensitive-data).
 - [x] Tách Staff/self và UI Customers; Policy/Inbox/Ticket chỉ nhận tên/mã trong DTO Customer, không có contact card raw.
 - [x] Bộ lọc trước Gemini chốt B ngày 14/11 theo source/plan. MVP có sáu quy tắc system prompt trong prompts.py và test đối chiếu thiết kế, dùng dữ liệu synthetic.
 - [x] Tests synthetic Core/API/DB và browser Customers/PDF qua gateway; không xác nhận trạng thái cloud hoặc nghiệm thu Agent từ Phase 1.
@@ -75,10 +75,10 @@ Application Phase 0–5 đã hoàn tất, gồm tool local và hồi quy. Nối 
 - [x] Logout/hết phiên chốt B ngày 14/11, yêu cầu AI Core đã tiếp nhận tiếp tục xử lý theo quyền tài khoản/tài nguyên hiện hành. Phiên cũ bị chặn, người dùng login lại cùng actor xem kết quả. [Chính sách chuẩn](../specifications/Agent_Design.md#agent-logout-session-policy).
 - [ ] Nghiệm thu CH02-T08/CH03-T07/AU03-T05/CP04-T04 với accept/logout race, queued, expiry, callback, login lại và revoke. Baseline logout/session có code, tích hợp Agent còn P.
 
-- [x] Dữ liệu khôi phục Agent chốt A ngày 14/11, giữ checkpoint/receipt/kết quả/sự kiện trong MVP và chưa tự xóa theo thời gian. [Chính sách chuẩn](../configuration-and-data.md#mvp-agent-recovery-retention).
+- [x] Dữ liệu khôi phục Agent chốt A ngày 14/11, giữ checkpoint/receipt/kết quả/sự kiện trong MVP và chưa tự xóa theo thời gian. [Chính sách chuẩn](../data/configuration-and-data.md#mvp-agent-recovery-retention).
 - [ ] Nghiệm thu Task 4 hồi quy retention/restart/fence/replay và event đã ACK còn lưu nhưng không gửi lại.
 
-- [x] Lịch sử chat MVP đã chốt A ngày 14/11, giữ để xem lại và chưa tự xóa theo thời gian. [Chính sách chuẩn](../configuration-and-data.md#mvp-chat-history-retention).
+- [x] Lịch sử chat MVP đã chốt A ngày 14/11, giữ để xem lại và chưa tự xóa theo thời gian. [Chính sách chuẩn](../data/configuration-and-data.md#mvp-chat-history-retention).
 - [ ] Kiểm CH01-T06 với lịch sử cũ, New AI chat, Notification cleanup 30 ngày và quyền/revoke. Dữ liệu khôi phục Agent giữ trong MVP theo A ngày 14/11, log/audit/cache và production tiếp tục chờ chốt.
 
 - [ ] Nghiệm thu chính sách lượt AI lỗi/quá hạn A ngày 14/11/2026 theo CH02-T07/CH03-T06. Core lưu FAILED, UI báo lỗi để Customer chủ động gửi tin mới. Kiểm mất ACK, duplicate delivery, restart/reload và callback muộn theo [quyết định chuẩn](../specifications/Agent_Design.md#failed-turn-policy).
@@ -101,7 +101,7 @@ Application Phase 0–5 đã hoàn tất, gồm tool local và hồi quy. Nối 
 - [x] PDF viewer giữ file/version hiện tại khi metadata không đổi và xóa khi mất quyền.
 - [ ] E2E tích hợp/CI, các trình duyệt khác, concurrency/catch-up/expiry/storage lỗi và benchmark; không lấy invalidation local làm cam kết production.
 
-Mã gap/điều kiện đóng nằm duy nhất tại [G01–G09](staff/plans/README.md#phần-còn-lại-theo-chức-năng). Chi tiết chức năng tại [Staff index](staff/README.md); thứ tự tiếp theo tại [next steps](../next-steps.md).
+Mã gap/điều kiện đóng nằm duy nhất tại [G01–G09](staff/plans/README.md#phần-còn-lại-theo-chức-năng). Chi tiết chức năng tại [Staff index](staff/README.md); thứ tự tiếp theo tại [next steps](../project/next-steps.md).
 
 ## Truy vết yêu cầu
 
@@ -119,7 +119,7 @@ Mã gap/điều kiện đóng nằm duy nhất tại [G01–G09](staff/plans/REA
 | NFR-007 | Staff/Customer signed PDF access/TTL/phiên bản đã có. Signed URL không thu hồi tức thì, audit cấp link không chứng minh tải thành công |
 | NFR-004/008 | HTTP request metadata/audit local có một phần; chưa benchmark hoặc observability Agent/notification đầy đủ |
 
-Bảng FR nguồn không có FR-004. Ticket thủ công đã thuộc phạm vi Customer theo quyết định 13/11; notification center Customer và message read status đã duyệt theo N01/N02; FR-013 trong repo phản ánh phạm vi hai role. Bản Data Model nguồn khác baseline local ở một số ràng buộc; xem [architecture](../architecture.md#local-data-model) và [Policies](staff/plans/05-policies-contract.md#quan-hệ-dữ-liệu-và-phiên-bản), không sửa nguồn/ADR chỉ từ tiến độ UI.
+Bảng FR nguồn không có FR-004. Ticket thủ công đã thuộc phạm vi Customer theo quyết định 13/11; notification center Customer và message read status đã duyệt theo N01/N02; FR-013 trong repo phản ánh phạm vi hai role. Bản Data Model nguồn khác baseline local ở một số ràng buộc; xem [architecture](../architecture/overview.md#local-data-model) và [Policies](staff/plans/05-policies-contract.md#quan-hệ-dữ-liệu-và-phiên-bản), không sửa nguồn/ADR chỉ từ tiến độ UI.
 
 ## Kiểm thử
 

@@ -1,6 +1,6 @@
 # Kiến trúc Ứng dụng & Trách nhiệm Thành phần (Application Architecture)
 
-> **Đối chiếu 06/11/2026 theo application main 05/11:** Local có Web/Core/Auth/Customers/Policies/Products/Conversations/Realtime/Outbox/Notifications/Tickets, Staff và Customer policy/PDF, Customer Home/Products, chat I01–I06 và Staff Ticket TK01–TK05. Tạo/xác nhận Ticket từ Agent I07 và Copilot chưa có trong baseline này; không nghiệm thu Agent từ API/UI App. Sơ đồ là kiến trúc logic đích; External IdP/cloud còn là định hướng. Xem [tiến độ](../ui/implementation-status.md), [architecture](../architecture.md), [source review](../source-review.md).
+> **Đối chiếu 06/11/2026 theo application main 05/11:** Local có Web/Core/Auth/Customers/Policies/Products/Conversations/Realtime/Outbox/Notifications/Tickets, Staff và Customer policy/PDF, Customer Home/Products, chat I01–I06 và Staff Ticket TK01–TK05. Tạo/xác nhận Ticket từ Agent I07 và Copilot chưa có trong baseline này; không nghiệm thu Agent từ API/UI App. Sơ đồ là kiến trúc logic đích; External IdP/cloud còn là định hướng. Xem [tiến độ](../ui/implementation-status.md), [architecture](../architecture/overview.md), [source review](../project/source-review.md).
 
 > **Hệ thống:** Life Insurance Customer Service Application
 

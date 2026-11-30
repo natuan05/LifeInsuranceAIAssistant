@@ -4,7 +4,7 @@ Ngày: **10/11/2026**. Phạm vi: sửa phần tăng thêm của `agent/task-7-9
 
 ## Căn cứ và phạm vi quyết định
 
-- [Agent Design](specifications/Agent_Design.md) là chuẩn nghiệp vụ; [implementation plan](superpowers/plans/2026-10-31-agent-rag-implementation.md) là chuẩn triển khai. Tham chiếu, embedding và giới hạn model đối chiếu Tasks 7–9. Quy tắc cấu hình/file host đối chiếu [AGENTS.md](../AGENTS.md).
+- [Agent Design](../specifications/Agent_Design.md) là chuẩn nghiệp vụ; [implementation plan](plans/2026-10-31-agent-rag-implementation.md) là chuẩn triển khai. Tham chiếu, embedding và giới hạn model đối chiếu Tasks 7–9. Quy tắc cấu hình/file host đối chiếu [AGENTS.md](../../AGENTS.md).
 - Đây là lựa chọn thực thi cho đợt sửa đã được yêu cầu. Không đổi bốn tool, ngân sách retrieval/Business Tools, quyền Core hoặc phạm vi Copilot/Ticket.
 - Không chọn model/provider/số chiều thắng cuộc, không duyệt corpus hoặc đóng G1/G4/G5 từ việc test pass. Không gọi API trả phí, index corpus Public hoặc nạp Private trong đợt sửa.
 - `graph.py` không được thay bằng bản cũ của nhánh. Các sửa Task 5 đã có trên main phải được giữ khi tích hợp. Ngày 10/11 chỉ sửa/review, chưa stage/commit/merge/push; ngày 12/11 người dùng yêu cầu merge vào main rồi tiếp tục review tuần tự.
@@ -58,7 +58,7 @@ Các token có usage do provider trả vẫn được cộng theo decide/summary
 - Kết quả evaluation mặc định ở thư mục dữ liệu người dùng theo cùng quy ước `scripts/local-state.mjs`, dưới `LifeInsuranceAIAssistant/agent-eval`. `--out` được chọn ngoài repo; path trong repo bị từ chối trước khi tạo client hoặc gọi model.
 - CLI in đường dẫn tuyệt đối file đã ghi. Khi chưa chạy evaluation thì chưa có file báo cáo; credential runtime vẫn ở Docker volumes, tách khỏi file tool xuất trên host.
 
-**Vị trí:** `config.py`, `evaluation/evaluate.py`, root `.env.example`, [Agent README](../apps/agent/README.md). Regression `test_local_configuration.py` kiểm đọc đúng root, loại settings dịch vụ khác và vị trí output.
+**Vị trí:** `config.py`, `evaluation/evaluate.py`, root `.env.example`, [Agent README](../../apps/agent/README.md). Regression `test_local_configuration.py` kiểm đọc đúng root, loại settings dịch vụ khác và vị trí output.
 
 ## 5. Sửa kiểm thử DB không ổn định
 

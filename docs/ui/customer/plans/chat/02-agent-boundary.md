@@ -1,12 +1,12 @@
 # CH02 — Contract Core–Agent, durable runs và tool scope
 
-06/11/2026 · **Agent đã có code; tích hợp Core–Agent còn P** · [C06](../06-chat-contract.md). Theo [Agent Design](../../../../specifications/Agent_Design.md) và [plan](../../../../superpowers/plans/2026-10-31-agent-rag-implementation.md): HTTP + callback JSON, Starlette + uvicorn và LI-HMAC-SHA256-v1 đã chốt. Model MVP dùng gemini-3.8-flash/gemini-embedding-2, 1536 chiều. Tích hợp Core, DDL và các tiêu chí G1–G4 còn lại tiếp tục được review.
+06/11/2026 · **Agent đã có code; tích hợp Core–Agent còn P** · [C06](../06-chat-contract.md). Theo [Agent Design](../../../../specifications/Agent_Design.md) và [plan](../../../../agent/plans/2026-10-31-agent-rag-implementation.md): HTTP + callback JSON, Starlette + uvicorn và LI-HMAC-SHA256-v1 đã chốt. Model MVP dùng gemini-3.8-flash/gemini-embedding-2, 1536 chiều. Tích hợp Core, DDL và các tiêu chí G1–G4 còn lại tiếp tục được review.
 
 ## Bàn giao triển khai Core–Agent
 
 **Hiện có:** Agent có graph, retrieval, durable store và HTTP/HMAC trong `apps/agent/src/life_agent/`; Core có chat, handoff, Ticket, outbox và kiểm quyền. `apps/core/src/agent/` và các bảng run/attempt/event/nonce chưa có. Test Agent với Core double không chứng minh tích hợp thật.
 
-Đọc [bàn giao Core/Web](../../../../superpowers/plans/2026-11-07-agent-core-handoff.md) để lấy endpoint/ACK hiện Agent đang dùng; [contract và schema chung](../../../../../contracts/agent-v1.md) là chuẩn wire. CH02 sở hữu nền Core; CH03 sở hữu UI Customer; I03 sở hữu handoff; I07/T01/T02 sở hữu Ticket. Copilot CP01–CP04 dùng nền chung và triển khai trong cùng đợt với Customer. Đóng từng luồng bằng test riêng; chỉ hoàn tất đợt nối khi cả Customer và Copilot đạt tiêu chí.
+Đọc [bàn giao Core/Web](../../../../agent/plans/2026-11-07-agent-core-handoff.md) để lấy endpoint/ACK hiện Agent đang dùng; [contract và schema chung](../../../../../contracts/agent-v1.md) là chuẩn wire. CH02 sở hữu nền Core; CH03 sở hữu UI Customer; I03 sở hữu handoff; I07/T01/T02 sở hữu Ticket. Copilot CP01–CP04 dùng nền chung và triển khai trong cùng đợt với Customer. Đóng từng luồng bằng test riêng; chỉ hoàn tất đợt nối khi cả Customer và Copilot đạt tiêu chí.
 
 | Bước | Việc bàn giao | Vị trí code / điều kiện hoàn tất |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ Reason chỉ dùng dữ liệu Customer-facing của chính cuộc và cần Cus
 
 ## Bổ sung bảo vệ dữ liệu Customer — 12/11/2026
 
-**Chính sách thông tin liên hệ:** [Ma trận dữ liệu chung](../../../../configuration-and-data.md#customer-sensitive-data) quy định che email/phone Customer mặc định và Hiện/Ẩn sau kiểm quyền Core. Phase 1 đã triển khai tại Customers; DTO Customer ở Policy/Inbox/Ticket hiện chỉ có tên/mã, không có contact card raw. Quy định này không thay quyền đọc PDF/transcript hoặc trạng thái triển khai của chức năng trong plan.
+**Chính sách thông tin liên hệ:** [Ma trận dữ liệu chung](../../../../data/configuration-and-data.md#customer-sensitive-data) quy định che email/phone Customer mặc định và Hiện/Ẩn sau kiểm quyền Core. Phase 1 đã triển khai tại Customers; DTO Customer ở Policy/Inbox/Ticket hiện chỉ có tên/mã, không có contact card raw. Quy định này không thay quyền đọc PDF/transcript hoặc trạng thái triển khai của chức năng trong plan.
 
 **MVP B:** sáu quy tắc system prompt và dữ liệu synthetic; quyền/scope/fence và schema theo contract. [Quyết định chuẩn](../../../../specifications/Agent_Design.md#mvp-model-data-policy).
 

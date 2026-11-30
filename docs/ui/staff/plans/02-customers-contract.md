@@ -4,7 +4,7 @@
 
 Đối chiếu **03/11/2026**. Căn cứ: FR-002/003, UC-003, NFR-001/002. Danh sách/search/hồ sơ/hợp đồng đã nối Core; hồ sơ có liên kết Inbox/Ticket theo khách.
 
-**Bảo vệ email/phone — đã triển khai 14/11/2026:** Staff mặc định nhận giá trị đã che ở cả danh sách và chi tiết Customer. Staff có Show/Hide từng trường để liên hệ, Core kiểm lại quyền/phân công và audit khi reveal. Core projection, Web và các caller theo [CU01/CU02](customers/01-assignment-read-api.md#customer-privacy-api) và [ma trận dữ liệu](../../../configuration-and-data.md#customer-sensitive-data); Core trả projection Staff đã che và API reveal riêng. Search đã chốt A: chỉ tên/mã Customer, bỏ email/phone; Core/Swagger/placeholder đã đồng bộ theo CU01/CU02. Ngày sinh/địa chỉ Staff detail đã chốt A: chỉ năm sinh/tỉnh-thành đã xác minh, thiếu căn cứ thì ẩn từng trường; DTO dùng birthYear/provinceCity; chưa có nguồn xác minh nên trả null. Định dạng A đã duyệt cho email giữ 1 ký tự đầu và phone giữ 2 số cuối, phần bị che dùng `***`. Core projection và Web render đã triển khai, có kiểm thử CU01-T06.
+**Bảo vệ email/phone — đã triển khai 14/11/2026:** Staff mặc định nhận giá trị đã che ở cả danh sách và chi tiết Customer. Staff có Show/Hide từng trường để liên hệ, Core kiểm lại quyền/phân công và audit khi reveal. Core projection, Web và các caller theo [CU01/CU02](customers/01-assignment-read-api.md#customer-privacy-api) và [ma trận dữ liệu](../../../data/configuration-and-data.md#customer-sensitive-data); Core trả projection Staff đã che và API reveal riêng. Search đã chốt A: chỉ tên/mã Customer, bỏ email/phone; Core/Swagger/placeholder đã đồng bộ theo CU01/CU02. Ngày sinh/địa chỉ Staff detail đã chốt A: chỉ năm sinh/tỉnh-thành đã xác minh, thiếu căn cứ thì ẩn từng trường; DTO dùng birthYear/provinceCity; chưa có nguồn xác minh nên trả null. Định dạng A đã duyệt cho email giữ 1 ký tự đầu và phone giữ 2 số cuối, phần bị che dùng `***`. Core projection và Web render đã triển khai, có kiểm thử CU01-T06.
 
 ## Truy vết data model và vị trí code theo phase
 
@@ -24,7 +24,7 @@
 - [x] Có regression browser với API/WebSocket giả lập và kiểm Customers qua gateway/Core thật.
 - [x] Hồ sơ khách có Conversations/Tickets mở màn nghiệp vụ với customerId; Core giữ kiểm assignment/Direct/consent, không nhúng chat vào Customers.
 
-**Hiện liên hệ — triển khai 14/11/2026.** Email/phone mặc định che theo A ngày 13/11 và có Hiện/Ẩn để Staff liên hệ. API reveal kiểm lại quyền/phân công, ghi audit metadata và trả riêng trường cần dùng. CU01/CU02 sở hữu DTO/nút/state/revoke và tests CU01-T07/CU02-T06. [Quyết định chuẩn](../../../configuration-and-data.md#staff-contact-reveal).
+**Hiện liên hệ — triển khai 14/11/2026.** Email/phone mặc định che theo A ngày 13/11 và có Hiện/Ẩn để Staff liên hệ. API reveal kiểm lại quyền/phân công, ghi audit metadata và trả riêng trường cần dùng. CU01/CU02 sở hữu DTO/nút/state/revoke và tests CU01-T07/CU02-T06. [Quyết định chuẩn](../../../data/configuration-and-data.md#staff-contact-reveal).
 
 ## API hiện có
 
@@ -112,7 +112,7 @@ Quy ước kiểm thử: [dữ liệu, các lớp kiểm tra và dọn fixture](
 
 ## Chạy browser regression
 
-Theo [Getting Started](../../../getting-started.md), Web/Core chạy Docker qua gateway; source ứng dụng đổi phải rebuild Docker trước test. Chuẩn bị `npm ci` và `npx playwright install chromium` khi cần, rồi:
+Theo [Getting Started](../../../operations/getting-started.md), Web/Core chạy Docker qua gateway; source ứng dụng đổi phải rebuild Docker trước test. Chuẩn bị `npm ci` và `npx playwright install chromium` khi cần, rồi:
 
 ```powershell
 npm run test:browser:customers

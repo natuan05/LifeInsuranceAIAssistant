@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  source-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Lint Core and Web
+        run: npm run lint
+
+      - name: Check shared Agent contracts
+        run: >-
+          node --test
+          apps/core/test/agent-contracts.test.cjs
+          apps/core/test/agent-hmac-vector.test.cjs
+          apps/core/test/agent-protocol.test.cjs

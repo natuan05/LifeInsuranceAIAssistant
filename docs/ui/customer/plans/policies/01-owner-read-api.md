@@ -4,7 +4,7 @@
 
 ## Bổ sung bảo vệ dữ liệu Customer — 12/11/2026
 
-Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../configuration-and-data.md#customer-sensitive-data).
+Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../data/configuration-and-data.md#customer-sensitive-data).
 
 **Thay đổi của phase:** Rà policy.service/policy-snapshot: chủ hợp đồng khác người được bảo hiểm/người thụ hưởng; self-read không mặc nhiên cho mọi định danh trong snapshot. Chốt allowlist từng trường, giữ số liệu/ngày và exact binding.
 

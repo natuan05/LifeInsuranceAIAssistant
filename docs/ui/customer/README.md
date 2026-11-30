@@ -6,7 +6,7 @@
 
 File màn hình C01–C09 cũ đã hợp nhất vào các contract trong `plans/`; mỗi thư mục chức năng chứa phase API/UI/flow/test. Home/Products/Policies/PDF và chat shell đã triển khai trong main 05/11; Agent/confirmation và các phần mở rộng còn theo gate riêng. `E` là phần đã có, `P` là đề xuất; không suy toàn bộ Customer hoặc Agent hoàn tất từ UI.
 
-Nguồn: [Requirement](../../specifications/Requirement.md), [Data Model](../../specifications/Data_Model.md), [architecture](../../architecture.md), [source review](../../source-review.md); schema thực `apps/core/prisma/schema.prisma`. Khi khác biệt, giữ truy vết quyết định local, không lấy UI mẫu làm yêu cầu nghiệp vụ.
+Nguồn: [Requirement](../../specifications/Requirement.md), [Data Model](../../specifications/Data_Model.md), [architecture](../../architecture/overview.md), [source review](../../project/source-review.md); schema thực `apps/core/prisma/schema.prisma`. Khi khác biệt, giữ truy vết quyết định local, không lấy UI mẫu làm yêu cầu nghiệp vụ.
 
 ## 2. Đối chiếu chức năng
 

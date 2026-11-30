@@ -14,7 +14,7 @@
 | [conversation-api.ts](../../../../../apps/web/src/lib/conversation-api.ts) | DTO/request wrappers, được re-export qua notification-api.ts |
 | [realtime.service.ts](../../../../../apps/core/src/realtime/realtime.service.ts) | Invalidation đúng recipient |
 
-Schema/migrations theo N01 đã có trong source. N02 tác động cao tới permissions, event retry, read status, projection cả hai role và state browser. Masking thêm theo [ma trận dữ liệu](../../../../configuration-and-data.md#customer-sensitive-data) còn P.
+Schema/migrations theo N01 đã có trong source. N02 tác động cao tới permissions, event retry, read status, projection cả hai role và state browser. Masking thêm theo [ma trận dữ liệu](../../../../data/configuration-and-data.md#customer-sensitive-data) còn P.
 
 ## 2. API và DTO
 

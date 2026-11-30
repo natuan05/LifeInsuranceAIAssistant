@@ -4,7 +4,7 @@
 
 ## Bổ sung bảo vệ dữ liệu Customer — 12/11/2026
 
-Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../configuration-and-data.md#customer-sensitive-data).
+Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../data/configuration-and-data.md#customer-sensitive-data).
 
 **Thay đổi của phase:** Projection title/preview theo recipient/mục đích, không contact/bệnh sử/transcript dư từ Customer relation. Mark-read không tăng quyền; phối hợp producer I06/TK05.
 

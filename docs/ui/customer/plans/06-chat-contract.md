@@ -24,7 +24,7 @@ FR-005/006/011, NFR-001/002/003/005/008. I03–I06 đã có own conversations/hi
 
 **Logout/hết phiên — B đã chốt 14/11/2026.** Các yêu cầu AI Core đã nhận tiếp tục xử lý theo quyền tài khoản/tài nguyên hiện hành. UI phiên cũ xóa nội dung riêng, login lại cùng actor đọc history/current run bằng phiên mới. Tích hợp còn P trong CH02-T08/CH03-T07 và Auth. [Chính sách chuẩn](../../../specifications/Agent_Design.md#agent-logout-session-policy).
 
-**Lịch sử MVP — A đã chốt 14/11/2026.** Giữ hội thoại/tin nhắn để Customer xem lại, chưa tự xóa theo thời gian. New AI chat tạo cuộc mới và lịch sử cũ vẫn đọc theo ownership/session, Staff đọc theo grant/phân công hiện hành. CH01-T06 kiểm hồi quy. [Chính sách chuẩn](../../../configuration-and-data.md#mvp-chat-history-retention).
+**Lịch sử MVP — A đã chốt 14/11/2026.** Giữ hội thoại/tin nhắn để Customer xem lại, chưa tự xóa theo thời gian. New AI chat tạo cuộc mới và lịch sử cũ vẫn đọc theo ownership/session, Staff đọc theo grant/phân công hiện hành. CH01-T06 kiểm hồi quy. [Chính sách chuẩn](../../../data/configuration-and-data.md#mvp-chat-history-retention).
 
 **Lượt AI lỗi/quá hạn — A đã chốt 14/11/2026.** Core lưu FAILED và UI báo lỗi để Customer chủ động gửi lại/hỏi tiếp bằng tin mới. Lượt lỗi không tự chạy lại, reload/reconnect đối soát cùng run. Retry giao nhận theo ID/receipt và retry tạm thời trong request theo ngân sách hiện hành. Tích hợp/history/UI còn P trong CH02-T07/CH03-T06. [Quyết định chuẩn](../../../specifications/Agent_Design.md#failed-turn-policy).
 

@@ -1,6 +1,6 @@
 # Web
 
-Next.js App Router cho Customer Portal và Staff Workspace. Web gọi Core qua gateway; chạy bằng Docker Compose theo [Getting Started](../../docs/getting-started.md). Phần đã có/còn thiếu theo [tiến độ Application](../../docs/ui/implementation-status.md).
+Next.js App Router cho Customer Portal và Staff Workspace. Web gọi Core qua gateway; chạy bằng Docker Compose theo [Getting Started](../../docs/operations/getting-started.md). Phần đã có/còn thiếu theo [tiến độ Application](../../docs/ui/implementation-status.md).
 
 ## Chức năng hiện có
 
@@ -16,7 +16,7 @@ Staff route group `staff/(workspace)` giữ layout/socket khi chuyển Customers
 
 Tailwind 4 dùng prefix `tw:`, font Lexend/ảnh tự host và nhãn tiếng Anh. Giấy phép font tại `public/fonts/OFL-Lexend.txt`.
 
-Products/Customers/Policy Lookup tìm bằng Enter; Inbox có debounce/IME. PDF viewer giữ file hiện tại khi metadata không đổi, xóa khi mất quyền; signed URL chỉ giữ trong memory. Chính sách dữ liệu theo [quy định chung](../../docs/configuration-and-data.md).
+Products/Customers/Policy Lookup tìm bằng Enter; Inbox có debounce/IME. PDF viewer giữ file hiện tại khi metadata không đổi, xóa khi mất quyền; signed URL chỉ giữ trong memory. Chính sách dữ liệu theo [quy định chung](../../docs/data/configuration-and-data.md).
 
 ## Realtime và kiểm thử
 

@@ -1,5 +1,19 @@
 # Hợp đồng giao tiếp
 
+## Hợp đồng API và sự kiện nền tảng
+
+| Ranh giới | Hợp đồng |
+| --- | --- |
+| Web → Core | [API nghiệp vụ, danh tính và phân quyền](../docs/architecture/overview.md#auth-và-business-api-local), [OpenAPI](../docs/operations/getting-started.md#6-cổng-và-url) và [contract Customer](../docs/ui/customer/plans/README.md), [contract Staff](../docs/ui/staff/plans/README.md). |
+| Core ↔ Agent | [API, Business Tools và callback](agent-v1.md#4-core--agent), [JSON Schema](agent-v1.schema.json), [fixture giao tiếp](fixtures/agent-v1.json) và [vector HMAC](fixtures/hmac-v1.json). |
+| Core → Web | [Sự kiện hội thoại và WebSocket](../docs/ui/staff/plans/inbox/06-realtime-routing.md), [outbox và thông báo Ticket](../docs/ui/staff/plans/tickets/05-notification-events.md). |
+
+Các hợp đồng chức năng ghi trạng thái triển khai theo từng luồng. Sự kiện Agent báo kết quả về Core. Core kiểm quyền, lưu kết quả hoặc thay đổi nghiệp vụ, rồi phát các sự kiện cho Web khi giao dịch đã commit.
+
+## Các quyết định thiết kế đã ghi nhận
+
+Các ghi chú dưới đây lưu bối cảnh tại thời điểm từng quyết định được ghi nhận. Bảng trên dẫn tới hợp đồng đang dùng để đối chiếu triển khai.
+
 [Cách gọi thống nhất](../docs/specifications/Agent_Design.md#rag-terminology): tool truy xuất Public/Private trả bằng chứng và trạng thái; Agentic RAG là toàn bộ luồng có Agent/LLM tạo câu trả lời. Kết quả truy xuất gửi Agent khác với kết quả cuối Agent gửi Core.
 
 Nơi đặt đặc tả API và sự kiện dùng giữa Web, Core và Agent theo [bản tổng thể đã thống nhất](../docs/specifications/Agent_Design.md#design-overview). Hiện chưa có schema hoặc client sinh tự động; [công việc đặc tả](../docs/specifications/Agent_Design.md#remaining-work) không có nghĩa phải brainstorm lại các ranh giới/hành vi đã chốt.
@@ -12,7 +26,7 @@ Core quản lý vòng đời lượt: tiếp nhận, xếp thứ tự và lưu t
 
 Hai chiều chỉ trả [ACK thành công sau khi lưu bền vững](../docs/specifications/Agent_Design.md#durable-ack). Đã chốt [ba mã run/attempt/event và luật chống gửi trùng](../docs/specifications/Agent_Design.md#run-attempt-event-ids), [sequence riêng từng attempt và xử lý sự kiện muộn](../docs/specifications/Agent_Design.md#callback-ordering), [bộ trạng thái lượt](../docs/specifications/Agent_Design.md#agent-run-status); mã phản hồi, state machine, retry và cơ chế lưu/khôi phục còn cần chốt.
 
-[Lưu/giao kết quả đã chốt](../docs/specifications/Agent_Design.md#durable-result-delivery): Agent lưu kết quả cuối đã qua Finalize và sự kiện trước khi gửi Core. Mất ACK/khởi động lại thì giao lại cùng sự kiện, không chạy lại LLM/tool; Core chống trùng và chặn attempt đã vô hiệu hóa. Phía Agent đã có store bền vững; tích hợp Core, tính nguyên tử toàn luồng và lịch/hạn retry còn phải nghiệm thu. Dữ liệu khôi phục MVP theo [chính sách lưu chung](../docs/configuration-and-data.md#mvp-agent-recovery-retention).
+[Lưu/giao kết quả đã chốt](../docs/specifications/Agent_Design.md#durable-result-delivery): Agent lưu kết quả cuối đã qua Finalize và sự kiện trước khi gửi Core. Mất ACK/khởi động lại thì giao lại cùng sự kiện, không chạy lại LLM/tool; Core chống trùng và chặn attempt đã vô hiệu hóa. Phía Agent đã có store bền vững; tích hợp Core, tính nguyên tử toàn luồng và lịch/hạn retry còn phải nghiệm thu. Dữ liệu khôi phục MVP theo [chính sách lưu chung](../docs/data/configuration-and-data.md#mvp-agent-recovery-retention).
 
 [Kết quả Agent](../docs/specifications/Agent_Design.md#agent-result) gồm `response_type`, `message`, `citations`, `actions`. Action là đề xuất; Core kiểm quyền/nghiệp vụ và xác nhận Ticket trước khi ghi. Schema chi tiết chưa có.
 
@@ -65,7 +79,7 @@ Retry hai tool đọc: code adapter chỉ thử lại tối đa một lần khi 
 
 ## Agent contracts v1 — đề xuất chờ review G1
 
-[`agent-v1.md`](agent-v1.md), [`agent-v1.schema.json`](agent-v1.schema.json) và [`fixtures/agent-v1.json`](fixtures/agent-v1.json) đặc tả các kiểu Web ↔ Core, Core ↔ Agent, tool, kết quả truy xuất/kết quả Agent và state checkpoint theo Task 1 của [kế hoạch Agent/RAG](../docs/superpowers/plans/2026-10-31-agent-rag-implementation.md). Kiểm bằng `node --test apps/core/test/agent-contracts.test.cjs`. Profile HMAC/framework đã chọn theo code Agent hiện có ở mục 12.9–12.10; các phần G1/G2/G3 còn lại tiếp tục review. Phía Agent có store/HTTP, tích hợp Core thật chưa hoàn tất. Các điểm cần chốt nằm ở [mục 11](agent-v1.md#11-cần-chốt-ở-review-g1). Task 2 thêm [mục 12](agent-v1.md#12-protocol-bền-vững-và-tích-hợp--gói-đề-xuất-g2g3-task-2): gói đề xuất G2/G3 (state machine run/attempt, fencing checkpoint, ledger, crash matrix, HMAC, DDL), kiểm bằng reference model `node --test apps/core/test/agent-protocol.test.cjs`; các kiểm tra này không thay nghiệm thu DB/mạng/Core thật.
+[`agent-v1.md`](agent-v1.md), [`agent-v1.schema.json`](agent-v1.schema.json) và [`fixtures/agent-v1.json`](fixtures/agent-v1.json) đặc tả các kiểu Web ↔ Core, Core ↔ Agent, tool, kết quả truy xuất/kết quả Agent và state checkpoint theo Task 1 của [kế hoạch Agent/RAG](../docs/agent/plans/2026-10-31-agent-rag-implementation.md). Kiểm bằng `node --test apps/core/test/agent-contracts.test.cjs`. Profile HMAC/framework đã chọn theo code Agent hiện có ở mục 12.9–12.10; các phần G1/G2/G3 còn lại tiếp tục review. Phía Agent có store/HTTP, tích hợp Core thật chưa hoàn tất. Các điểm cần chốt nằm ở [mục 11](agent-v1.md#11-cần-chốt-ở-review-g1). Task 2 thêm [mục 12](agent-v1.md#12-protocol-bền-vững-và-tích-hợp--gói-đề-xuất-g2g3-task-2): gói đề xuất G2/G3 (state machine run/attempt, fencing checkpoint, ledger, crash matrix, HMAC, DDL), kiểm bằng reference model `node --test apps/core/test/agent-protocol.test.cjs`; các kiểm tra này không thay nghiệm thu DB/mạng/Core thật.
 
 ## Trạng thái 30/10/2026
 

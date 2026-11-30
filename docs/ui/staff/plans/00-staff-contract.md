@@ -6,7 +6,7 @@ UI Staff không hiển thị các hướng dẫn thao tác thừa như “Press 
 
 ## 1. Nguồn và trạng thái
 
-Requirement FR-001/002/003/006/007/008/010/011/012/013, NFR-001–008; [SRS](../../../specifications/Requirement.md), [Data Model](../../../specifications/Data_Model.md), [kiến trúc](../../../architecture.md), [quyết định local](../../../source-review.md). Prisma trong apps/core/prisma/schema.prisma và controller/service hiện hành dùng để xác minh runtime; UI mẫu không là nguồn quyền/nghiệp vụ.
+Requirement FR-001/002/003/006/007/008/010/011/012/013, NFR-001–008; [SRS](../../../specifications/Requirement.md), [Data Model](../../../specifications/Data_Model.md), [kiến trúc](../../../architecture/overview.md), [quyết định local](../../../project/source-review.md). Prisma trong apps/core/prisma/schema.prisma và controller/service hiện hành dùng để xác minh runtime; UI mẫu không là nguồn quyền/nghiệp vụ.
 
 **E** là code đã có, **P** là đề xuất/chưa implement. Các AU/CU/PL/NO bổ sung mô tả cho code đã làm, không phải code mới hoặc test vừa chạy. I01–I06/P01–P03 và TK01–TK05 đã có; producer Ticket I07/Copilot và phần nghiệm thu còn mở ghi đúng phase. FR-007/012 chưa hoàn tất từ Agent chưa chạy; không suy toàn MVP đã đạt từ route hoặc fixture.
 

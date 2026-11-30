@@ -4,7 +4,7 @@ Ngày 03/11/2026 · **Đã triển khai 04/11/2026 — REST hai chiều; realtim
 
 ## Bổ sung bảo vệ dữ liệu Customer — 12/11/2026
 
-Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../configuration-and-data.md#customer-sensitive-data).
+Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../data/configuration-and-data.md#customer-sensitive-data).
 
 **Thay đổi của phase:** Giữ message nguồn và command hash/idempotency, không sửa văn bản trước lưu theo policy chưa chốt. Bản gửi Agent thuộc CH02; send error/receipt/audit không echo body hoặc contact dư.
 

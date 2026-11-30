@@ -2,7 +2,7 @@
 
 Hướng dẫn dùng chung cho thành viên clone repo. Chạy các lệnh tại thư mục gốc có `compose.yaml`. Ví dụ dùng PowerShell trên Windows; cổng bên dưới là mặc định.
 
-Web/Core chạy bằng Docker Compose qua gateway. Chức năng hiện có và phần còn làm xem [tiến độ Application](ui/implementation-status.md).
+Web/Core chạy bằng Docker Compose qua gateway. Chức năng hiện có và phần còn làm xem [tiến độ Application](../ui/implementation-status.md).
 
 Mục lục: [1. Chuẩn bị](#prerequisites) · [2. Cấu hình](#environment) · [3. Chạy Docker](#full-docker) · [3.5. MinIO](#35-storage-minio-local) · [4. Cập nhật source](#source-updates) · [5. Tool admin](#admin-tool) · [6. Cổng/URL](#ports) · [7. Tài khoản mẫu](#dev-accounts) · [8. Dữ liệu](#database) · [9. Kiểm tra/dừng](#commands) · [10. Xử lý lỗi](#troubleshooting) · [11. Cấu trúc](#project-layout).
 
@@ -325,7 +325,7 @@ Customer tới `/customer`, Staff tới `/staff/customers`; `/staff` redirect v�
 
 Password mới khác cũ, tối thiểu 6 ký tự/tối đa 72 byte UTF-8. Đổi thành công tắt lời nhắc, thu hồi mọi phiên cũ và cấp phiên mới cho thiết bị hiện tại. Phiên website có hạn tuyệt đối 8 giờ.
 
-Customer chỉ xem hồ sơ mình; Staff chỉ xem khách được phân công. Phạm vi search đã chốt 13/11: chỉ tên/mã Customer trên toàn tập assignment trước phân trang, 10/trang; URL giữ search/page, lỗi tải có Try again. Theo [CU01/CU02](ui/staff/plans/02-customers-contract.md), Staff nhận email/phone đã che; bấm Show mới lấy riêng trường liên hệ qua API kiểm quyền, Hide xóa khỏi UI. Staff detail dùng birthYear/provinceCity nullable, hiện chưa có nguồn xác minh nên hiển thị Not provided. Policy trong hồ sơ khách đã nối list/detail, PDF chính và tài liệu kèm theo.
+Customer chỉ xem hồ sơ mình; Staff chỉ xem khách được phân công. Phạm vi search đã chốt 13/11: chỉ tên/mã Customer trên toàn tập assignment trước phân trang, 10/trang; URL giữ search/page, lỗi tải có Try again. Theo [CU01/CU02](../ui/staff/plans/02-customers-contract.md), Staff nhận email/phone đã che; bấm Show mới lấy riêng trường liên hệ qua API kiểm quyền, Hide xóa khỏi UI. Staff detail dùng birthYear/provinceCity nullable, hiện chưa có nguồn xác minh nên hiển thị Not provided. Policy trong hồ sơ khách đã nối list/detail, PDF chính và tài liệu kèm theo.
 
 Staff có Products và Policy Lookup riêng trong Tools. Tickets hiển thị danh sách rồi mở chi tiết riêng; dropdown status hỗ trợ resolve/close/reopen đúng workflow Core. Notifications ở toolbar chung, popup không nằm trong cột cuộn. Search Products/Customers/Policy Lookup dùng Enter; xóa nội dung rồi Enter để bỏ từ khóa, không có nút Search/Clear. Products tự mở PDF đầu tiên và bộ chọn khi nhiều tài liệu; phiên bản mới chuyển chủ động. Inbox tìm tên/mã khách bằng debounce/Enter, All/Requests/Active không counts. Pending chỉ metadata; Customer đồng ý chia sẻ và Staff Accept mới mở toàn bộ lịch sử Customer-facing của cuộc đó. Direct hợp lệ là luồng riêng; phân công không cho Staff đọc chat AI riêng. Không nút Refresh Inbox/chat hoặc “Message saved.”; ACK/realtime cập nhật đúng vùng, Retry khi lỗi. Handoff/Accept không tạo Ticket.
 
@@ -459,12 +459,14 @@ Down/up và thay container giữ volumes. Mất credential volume khi DB/storage
 
 **Đồng bộ source 16/11.** Verify đối chiếu toàn bộ bảng thực tế qua pg_catalog với Prisma schema, kiểm quyền bảng/cột của Core và viewer. Fixture verify dùng namespace riêng theo lượt và rollback toàn bộ dữ liệu test. Reset liệt kê đủ 21 bảng, gồm ticket_drafts và conversation_notification_states; không dùng CASCADE hoặc xóa migration metadata. Kiểm seed/reset bằng `docker compose --profile tests run --rm -T --no-deps dev-seed-tests`: harness tạo database riêng, nạp dữ liệu synthetic trên baseline đã có draft, kiểm upgrade/rerun, quyền/reset/rollback rồi tự dọn database đó. Không chạy maintenance reset trên dữ liệu đang dùng để kiểm thử.
 
-Source model tại [schema.prisma](../apps/core/prisma/schema.prisma), migration tại [prisma/migrations](../apps/core/prisma/migrations). `InsurancePolicy`/`PolicyStatus`/`insurance_policies` được rename bằng migration `202610300001_rename_insurance_policies`, giữ dữ liệu và ba migration trước. Staff policy APIs và Customer owner list/detail/catalog/view/download APIs đã có; UI hai role dùng API đúng scope riêng. Bảng tồn tại không đồng nghĩa có đầy đủ API, nhất là SupportTicket. ConversationStatus hiện AI_ACTIVE/PENDING_HANDOFF/STAFF_ACTIVE; TicketStatus giữ CLOSED riêng. Migration Inbox/handoff/outbox áp bằng Compose như các migration khác, không reset DB.
+Source model tại [schema.prisma](../../apps/core/prisma/schema.prisma), migration tại [prisma/migrations](../../apps/core/prisma/migrations). `InsurancePolicy`/`PolicyStatus`/`insurance_policies` được rename bằng migration `202610300001_rename_insurance_policies`, giữ dữ liệu và ba migration trước. Staff policy APIs và Customer owner list/detail/catalog/view/download APIs đã có; UI hai role dùng API đúng scope riêng. Bảng tồn tại không đồng nghĩa có đầy đủ API, nhất là SupportTicket. ConversationStatus hiện AI_ACTIVE/PENDING_HANDOFF/STAFF_ACTIVE; TicketStatus giữ CLOSED riêng. Migration Inbox/handoff/outbox áp bằng Compose như các migration khác, không reset DB.
 
 Người sửa backend có thể chạy `npm run db:validate --workspace @life-insurance/core` và `npm run db:generate --workspace @life-insurance/core`. Generate không sửa DB. Thay schema cần migration mới và giữ CHECK/partial indexes; không sửa migration đã apply hoặc dùng db push/migrate reset trên DB cần giữ.
 
 <a id="commands"></a>
 ## 9. Kiểm tra và dừng dự án
+
+[CI cơ bản](../../.github/workflows/ci.yml) chạy lint Core/Web và kiểm thử contract, HMAC, giao thức Core–Agent khi có push hoặc pull request vào `main`. Các bước này chỉ cần mã nguồn và dependency Node, không bật ứng dụng hoặc gọi Gemini.
 
 Sau khi khởi động, kiểm tra các service và kết nối qua gateway:
 
@@ -476,7 +478,7 @@ npm run storage:check
 
 Các helper trên cần Node/npm; có thể kiểm trạng thái trực tiếp bằng `docker compose ps --all`. `check:connection` lấy cổng gateway từ Compose; CHECK_WEB_ORIGIN/CHECK_CORE_URL dùng khi chủ động kiểm endpoint khác.
 
-Lệnh và tiêu chí kiểm thử dành cho người phát triển nằm tại [tài liệu chức năng Application](ui/README.md).
+Lệnh và tiêu chí kiểm thử dành cho người phát triển nằm tại [tài liệu chức năng Application](../ui/README.md).
 
 ### 9.1. Dừng và xem trạng thái
 
@@ -523,7 +525,7 @@ docs/           Hướng dẫn, thiết kế và đặc tả
 
 Core chia theo tính năng auth/customers/policies/products/conversations/tickets/notifications; model ORM ở Prisma schema. Accounts/admin dùng entrypoint quản trị riêng. Public AppModule tách khỏi AdminModule. Chỉ dùng dữ liệu hoàn toàn synthetic. Core sở hữu danh tính/phân quyền/nghiệp vụ; Agent gọi Business API, không truy cập trực tiếp business DB.
 
-Đọc thêm: [kiến trúc](architecture.md), [quy tắc cấu hình/dữ liệu](configuration-and-data.md), [UI và checklist](ui/README.md), [hướng tiếp theo](next-steps.md), [đối chiếu nguồn](source-review.md), [đặc tả](specifications), [cấu trúc repo](adr/0001-repository-layout.md). Phần Agent và hạ tầng cloud theo tài liệu thiết kế riêng.
+Đọc thêm: [kiến trúc](../architecture/overview.md), [quy tắc cấu hình/dữ liệu](../data/configuration-and-data.md), [UI và checklist](../ui/README.md), [hướng tiếp theo](../project/next-steps.md), [đối chiếu nguồn](../project/source-review.md), [đặc tả](../specifications), [cấu trúc repo](../adr/0001-repository-layout.md). Phần Agent và hạ tầng cloud theo tài liệu thiết kế riêng.
 
 ### PDF trong Staff workspace
 

@@ -4,7 +4,7 @@
 
 ## Bổ sung bảo vệ dữ liệu Customer — 12/11/2026
 
-Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../configuration-and-data.md#customer-sensitive-data).
+Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../data/configuration-and-data.md#customer-sensitive-data).
 
 **Thay đổi của phase:** customer-policies chỉ render DTO PO01 đã được phép, không giữ raw dự phòng ở tooltip/copy/hidden DOM. Phân biệt thiếu dữ liệu với dữ liệu đã che; PDF là kênh riêng.
 

@@ -8,15 +8,17 @@ Gemini API đã được chọn ngày 13/11/2026 cho model sinh và embedding c�
 
 MVP dùng **7 sản phẩm Manulife: 4 chính và 3 bổ trợ**; xem [danh sách và phạm vi dữ liệu](docs/specifications/Agent_Design.md#mvp-products).
 
-- [Hướng dẫn thiết lập và sử dụng dự án](docs/getting-started.md) — env, Docker, admin, cổng, Swagger và tài khoản seed.
-- [Kiến trúc và baseline local](docs/architecture.md).
+- [Mục lục tài liệu dự án](docs/README.md).
+- [Hướng dẫn thiết lập và sử dụng dự án](docs/operations/getting-started.md) — env, Docker, admin, cổng, Swagger và tài khoản seed.
+- [Kiến trúc và baseline local](docs/architecture/overview.md).
 - [Kiến trúc Cloud và trách nhiệm thành phần](docs/specifications/Cloud_Architecture.md) — sơ đồ capability đích, đã loại Scheduled Task Execution; không phải bản kiểm kê hạ tầng đang chạy.
 - [Đặc thù hệ thống và phân tích tải](docs/specifications/Workload_Analysis.md) — giả định P1–P3, phép tính capacity, nút thắt mở rộng và chi phí model.
 - [Bản tổng thể Agent/RAG](docs/specifications/Agent_Design.md#design-overview) — các quyết định đã thống nhất; phân biệt đặc tả thực thi và lựa chọn còn mở.
 - [Tài liệu UI và thứ tự đọc](docs/ui/README.md), [checklist đã làm/còn thiếu và gap](docs/ui/implementation-status.md), [menu MVP](docs/ui/menu.md).
-- [Đặc tả nguồn](docs/specifications) và [đối chiếu nguồn](docs/source-review.md).
-- [Quy tắc cấu hình và dữ liệu](docs/configuration-and-data.md).
+- [Kế hoạch và tiến độ theo tuần](docs/specifications/tiến%20độ%20project.md).
+- [Đặc tả nguồn](docs/specifications) và [đối chiếu nguồn](docs/project/source-review.md).
+- [Quy tắc cấu hình và dữ liệu](docs/data/configuration-and-data.md).
 
 Mặc định chỉ dùng dữ liệu sinh hoàn toàn giả lập; ngoại lệ được phép lưu Git là [hợp đồng đã khử định danh có dữ liệu demo](data/private/manulife-demo-full-v1/README.md), chưa được duyệt cho RAG. Core sở hữu danh tính, phân quyền và nghiệp vụ; Agent gọi Business API của Core.
 
-Chạy local bằng `docker compose up -d --build --wait` qua gateway. Cấu hình dùng `.env` root từ `.env.example`; runtime credentials và dữ liệu lưu trong Docker volumes. Tool host dùng thư mục dữ liệu người dùng ngoài repo. Cài đặt, tài khoản và vận hành tại [Getting Started](docs/getting-started.md).
+Chạy local bằng `docker compose up -d --build --wait` qua gateway. Cấu hình dùng `.env` root từ `.env.example`; runtime credentials và dữ liệu lưu trong Docker volumes. Tool host dùng thư mục dữ liệu người dùng ngoài repo. Cài đặt, tài khoản và vận hành tại [Getting Started](docs/operations/getting-started.md).

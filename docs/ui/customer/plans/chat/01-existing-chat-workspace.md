@@ -4,7 +4,7 @@
 
 ## Bổ sung bảo vệ dữ liệu Customer — 12/11/2026
 
-Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../configuration-and-data.md#customer-sensitive-data).
+Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../data/configuration-and-data.md#customer-sensitive-data).
 
 **Thay đổi của phase:** Rà subject/preview/composer; văn bản khách tự nhập vẫn có thể chứa PII. Không rewrite lịch sử/consent vì masking profile; bản dùng model thuộc CH02, browser không gửi raw history sang provider.
 
@@ -144,7 +144,7 @@ Quy ước kiểm thử: [dữ liệu, các lớp kiểm tra và dọn fixture](
 
 **P — ca hồi quy bổ sung chưa chạy.** Fixture synthetic có cuộc/tin cũ hơn 30 ngày và notification đủ điều kiện cleanup. Mở list/detail/messages nhiều trang, reload/reconnect, tạo New AI chat rồi đọc lại cuộc cũ. Chạy cleanup Notification trên fixture cô lập, kiểm owner khác và Staff bị revoke.
 
-**Kết quả mong đợi.** Lịch sử Conversation/Message còn đầy đủ theo quyền, thứ tự/cursor ổn định và không biến mất do tuổi dữ liệu, New AI chat hoặc Notification cleanup. Notification vẫn theo retention 30 ngày. Ngoài quyền/revoke bị chặn dù bản ghi còn lưu. Fixture của suite được dọn theo quy trình kiểm thử hiện hành. [Chính sách A ngày 14/11](../../../../configuration-and-data.md#mvp-chat-history-retention).
+**Kết quả mong đợi.** Lịch sử Conversation/Message còn đầy đủ theo quyền, thứ tự/cursor ổn định và không biến mất do tuổi dữ liệu, New AI chat hoặc Notification cleanup. Notification vẫn theo retention 30 ngày. Ngoài quyền/revoke bị chặn dù bản ghi còn lưu. Fixture của suite được dọn theo quy trình kiểm thử hiện hành. [Chính sách A ngày 14/11](../../../../data/configuration-and-data.md#mvp-chat-history-retention).
 
 ## Sequence diagram
 

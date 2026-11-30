@@ -52,7 +52,7 @@ sequenceDiagram
 
 ## 4. Bổ sung bảo vệ dữ liệu — P
 
-Render DTO self-read do Core cấp, không ghép raw profile từ endpoint Staff. Rà label, tooltip, copy và state theo [ma trận dữ liệu Customer](../../../../configuration-and-data.md#customer-sensitive-data). Masking còn là phần chuẩn bị triển khai.
+Render DTO self-read do Core cấp, không ghép raw profile từ endpoint Staff. Rà label, tooltip, copy và state theo [ma trận dữ liệu Customer](../../../../data/configuration-and-data.md#customer-sensitive-data). Masking còn là phần chuẩn bị triển khai.
 
 ## 5. Test cases
 

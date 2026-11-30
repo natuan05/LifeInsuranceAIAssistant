@@ -23,7 +23,7 @@ Hai phase dùng schema hiện có. `assignment_version` là routing fence cho ph
 - `/customer` và `/account` hiển thị hồ sơ chỉ đọc. Dữ liệu thiếu hiển thị `Not provided`.
 - Account dùng `POST /api/v1/auth/change-password` và `POST /api/v1/auth/logout`.
 - Refresh/retry giữ nội dung đúng actor và cập nhật tại chỗ; logout/401 xóa dữ liệu riêng, bỏ response đến muộn.
-- Phần giảm/che thông tin theo vai trò còn P tại [đặc tả bảo vệ dữ liệu](../../../configuration-and-data.md#customer-sensitive-data).
+- Phần giảm/che thông tin theo vai trò còn P tại [đặc tả bảo vệ dữ liệu](../../../data/configuration-and-data.md#customer-sensitive-data).
 
 ## 4. Trạng thái và kiểm chứng
 

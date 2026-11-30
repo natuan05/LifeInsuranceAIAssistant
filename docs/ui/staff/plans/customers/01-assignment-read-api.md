@@ -39,7 +39,7 @@ Prefix REST `/api/v1`; `E` là runtime, không endpoint đề xuất mới.
 <a id="customer-privacy-api"></a>
 ### Projection và Hiện/Ẩn liên hệ — 14/11/2026, E
 
-Theo [ma trận Customer](../../../../configuration-and-data.md#customer-sensitive-data), Core tách self-read và Staff DTO. List/detail Staff chỉ nhận email giữ ký tự Unicode đầu + `***`, phone `***` + hai chữ số cuối; thiếu null, chuỗi quá ngắn `***`. Không gửi kèm raw. Họ tên/mã Customer giữ đầy đủ trong active assignment.
+Theo [ma trận Customer](../../../../data/configuration-and-data.md#customer-sensitive-data), Core tách self-read và Staff DTO. List/detail Staff chỉ nhận email giữ ký tự Unicode đầu + `***`, phone `***` + hai chữ số cuối; thiếu null, chuỗi quá ngắn `***`. Không gửi kèm raw. Họ tên/mã Customer giữ đầy đủ trong active assignment.
 
 Detail dùng birthYear/provinceCity nullable, không birth/address. Hiện chưa có metadata xác minh nên từng trường trả null; không suy năm sinh từ birth hoặc parse address tự do. Không migration, không sửa dữ liệu gốc; Customer self-read giữ nguyên.
 

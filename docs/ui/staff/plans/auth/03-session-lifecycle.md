@@ -1,6 +1,6 @@
 # Việc 01 — Retry khôi phục phiên không tải lại trang
 
-Ngày **03/11/2026**. Trạng thái: **đã triển khai và kiểm chứng ngày 03/11/2026**. Thứ tự hôm nay: 01 → [02 Policy/PDF](../policies/04-viewer-lifecycle.md) → [03 chốt Inbox](../03-inbox-contract.md). Phạm vi/nghiệm thu chung tại [kế hoạch hôm nay](../../../../next-steps.md#kế-hoạch-hôm-nay--03112026).
+Ngày **03/11/2026**. Trạng thái: **đã triển khai và kiểm chứng ngày 03/11/2026**. Thứ tự hôm nay: 01 → [02 Policy/PDF](../policies/04-viewer-lifecycle.md) → [03 chốt Inbox](../03-inbox-contract.md). Phạm vi/nghiệm thu chung tại [kế hoạch hôm nay](../../../../project/next-steps.md#kế-hoạch-hôm-nay--03112026).
 
 ## Data model và phạm vi ảnh hưởng
 
@@ -145,7 +145,7 @@ Quy ước kiểm thử: [dữ liệu, các lớp kiểm tra và dọn fixture](
 
 Tối ưu tiếp ngày 03/11: [kiểm phiên khi quay lại tab](../01-auth-contract.md#kiểm-phiên-khi-quay-lại-tab) dùng freshness 30 giây cho focus/visibility/ready, vẫn bypass initial/retry/invalidate/expiry.
 
-Việc 01 đã đạt gate. Trạng thái các việc tiếp theo được cập nhật tại [phạm vi hôm nay](../../../../next-steps.md#kế-hoạch-hôm-nay--03112026).
+Việc 01 đã đạt gate. Trạng thái các việc tiếp theo được cập nhật tại [phạm vi hôm nay](../../../../project/next-steps.md#kế-hoạch-hôm-nay--03112026).
 
 **Focus khi bootstrap lỗi:** Chỉ đưa focus về Try again khi loading đã kết thúc, request không còn pending và lỗi vẫn hiện. Lên lịch sau frame render, hủy callback khi lifecycle đổi; không chỉ phụ thuộc cờ refreshingSession vì phản hồi rất nhanh có thể được React batch. Kiểm trên WebKit cùng Chromium/Firefox, giữ single-flight và không kéo focus khỏi form đang sửa.
 

@@ -5,12 +5,12 @@
 - Cấu hình local tập trung trong `.env` root theo `.env.example`; Compose chỉ truyền biến cần thiết cho từng service. Credential runtime vẫn tách volume và role, không gộp quyền giữa các thành phần.
 - Không tạo lại env riêng cho Web/Core. `.env.example` ghi biến bắt buộc, bên sử dụng và giá trị synthetic local đã được cho phép; secrets thật vẫn ngoài Git.
 - `.env` và các biến thể thật không được commit. `.gitignore` đã loại chúng, chỉ cho phép mẫu có hậu tố `.example` theo quy ước trên.
-- Baseline local đã chốt Node/npm và npm workspaces Web/Core, dùng một package-lock.json root. Phiên bản/lệnh chuẩn ở [getting-started](getting-started.md); không tạo lockfile riêng từng app. Không áp dụng các lựa chọn AI/cloud đề xuất thành mặc định.
+- Baseline local đã chốt Node/npm và npm workspaces Web/Core, dùng một package-lock.json root. Phiên bản/lệnh chuẩn ở [getting-started](../operations/getting-started.md); không tạo lockfile riêng từng app. Không áp dụng các lựa chọn AI/cloud đề xuất thành mặc định.
 - Tách cấu hình local/PoC và production. Không đưa ngưỡng timeout, số chiều embedding hoặc sizing đang đề xuất thành mặc định.
 
 ## Secrets
 
-- Không ghi API key, password, token, private key, connection string có mật khẩu hoặc URL đã ký vào Git, prompt, fixture, ảnh chụp hay log. Ngoại lệ được người dùng duyệt cho đúng 5 tài khoản synthetic dev ở [dev accounts](getting-started.md#dev-accounts) và bộ DB/MinIO synthetic local cố định trong [.env.example](../.env.example)/[tài khoản hạ tầng local](getting-started.md#local-infrastructure-accounts). Không áp dụng với credential ngẫu nhiên hiện có, operator, cloud hoặc dữ liệu thật.
+- Không ghi API key, password, token, private key, connection string có mật khẩu hoặc URL đã ký vào Git, prompt, fixture, ảnh chụp hay log. Ngoại lệ được người dùng duyệt cho đúng 5 tài khoản synthetic dev ở [dev accounts](../operations/getting-started.md#dev-accounts) và bộ DB/MinIO synthetic local cố định trong [.env.example](../../.env.example)/[tài khoản hạ tầng local](../operations/getting-started.md#local-infrastructure-accounts). Không áp dụng với credential ngẫu nhiên hiện có, operator, cloud hoặc dữ liệu thật.
 - FE/BE local chỉ chạy Docker Compose. `.env` root cấu hình cổng, Core/CORS/Swagger, build args công khai của Web, MinIO và credential khởi tạo tùy chọn; `.env.example` có cấu hình mặc định, biến tùy chọn trống và đúng bộ credential DB/MinIO synthetic local đã được cho phép. `.env` thật bị Git/build ignore; không chia sẻ đầu ra `docker compose config` có secret. Runtime vẫn mount credential từ named volumes tách role; prepare từ chối khi env không khớp volume cũ, không rotate ngầm. File riêng tư của tool host ở thư mục dữ liệu người dùng ngoài repo: `%LOCALAPPDATA%/LifeInsuranceAIAssistant` trên Windows, Application Support trên macOS, XDG state trên Linux. Không tạo `.local` trong repo cho runtime. Cloud dùng cấu hình dịch vụ và quản lý secrets khi triển khai.
 - Frontend chỉ nhận cấu hình công khai cần thiết. Biến `NEXT_PUBLIC_*` phải được coi là công khai; model key và DB credential chỉ ở phía server có thẩm quyền.
 - Tách quyền Core business, retrieval chỉ đọc, chuẩn bị dữ liệu và checkpoint. Không tái dùng credential quản trị cho ứng dụng.
@@ -39,7 +39,7 @@
 
 - Ngoại lệ bổ sung ngày 03/11/2026: người dùng yêu cầu commit cả bản Private demo đầy đủ. Chỉ cho phép `data/private/manulife-demo-full-v1/{contract.md,README.md,manifest.json}` và README thư mục cha vào Git. Bản nguồn thật đã khử định danh vẫn `synthetic=false`, chưa human/RAG approval; không kèm PDF, ảnh, bản thô hoặc định danh thật. Ngoại lệ này thay hạn chế Git của bản demo ngày 02/11, không tự cho phép seed/chunk/embedding.
 
-Xem [bộ Private được phép lưu Git](../data/private/manulife-demo-full-v1/README.md); các dữ liệu Private khác vẫn theo quy tắc mặc định.
+Xem [bộ Private được phép lưu Git](../../data/private/manulife-demo-full-v1/README.md); các dữ liệu Private khác vẫn theo quy tắc mặc định.
 
 <a id="mvp-chat-history-retention"></a>
 **Lịch sử chat MVP — A đã chốt ngày 14/11/2026.** Core lưu Conversation/Message để người dùng xem lại, chưa tự động xóa theo thời gian trong giai đoạn MVP. Mở New AI chat vẫn giữ lịch sử cuộc cũ, quyền đọc/gửi theo owner, session và grant/phân công hiện hành.
@@ -81,7 +81,7 @@ UI chỉ tạo copy/mailto/tel từ response reveal hợp lệ. Raw chỉ nằm 
 <a id="staff-policy-number"></a>
 **Số hợp đồng cho Staff — A đã chốt 14/11/2026:** hiển thị đầy đủ policyNumber trong scope, khớp source hiện tại. PL01/PL03/PL05 và TK02/TK04 giữ hồi quy khi thay projection liên hệ.
 
-**Dữ liệu gửi model — B:** dùng sáu quy tắc system prompt và dữ liệu synthetic theo [chính sách Agent](specifications/Agent_Design.md#mvp-model-data-policy). Không bổ sung bộ lọc định danh bằng code. Prompt không phải cơ chế che dữ liệu; quyền reveal Staff phục vụ liên hệ trên UI.
+**Dữ liệu gửi model — B:** dùng sáu quy tắc system prompt và dữ liệu synthetic theo [chính sách Agent](../specifications/Agent_Design.md#mvp-model-data-policy). Không bổ sung bộ lọc định danh bằng code. Prompt không phải cơ chế che dữ liệu; quyền reveal Staff phục vụ liên hệ trên UI.
 
 ### Luồng xử lý
 
@@ -96,7 +96,7 @@ UI chỉ tạo copy/mailto/tel từ response reveal hợp lệ. Raw chỉ nằm 
 | Phần | Vị trí từ root repo | Phạm vi |
 | --- | --- | --- |
 | Core | `apps/core/src/customers/services/customer.service.ts`, `controllers/customer.controller.ts`, `dto/customer-query.dto.ts` | Projection Staff/self-read, search, reveal/audit; users/customer_profiles/staff_assignments |
-| Web | `apps/web/src/lib/customer-api.ts`, `components/staff-customer-directory.tsx`, `components/customer-account.tsx` | DTO, Hiện/Ẩn và cleanup theo [CU01](ui/staff/plans/customers/01-assignment-read-api.md#customer-privacy-api)/[CU02](ui/staff/plans/customers/02-directory-profile-ui.md#customer-privacy-ui) |
+| Web | `apps/web/src/lib/customer-api.ts`, `components/staff-customer-directory.tsx`, `components/customer-account.tsx` | DTO, Hiện/Ẩn và cleanup theo [CU01](../ui/staff/plans/customers/01-assignment-read-api.md#customer-privacy-api)/[CU02](../ui/staff/plans/customers/02-directory-profile-ui.md#customer-privacy-ui) |
 | Caller | `apps/core/src/policies/services/policy-snapshot.ts`, `conversations/services/conversation-message.service.ts`, `tickets/services/ticket.service.ts`, `realtime/realtime.service.ts` | Cùng projection/gate, không phá binding/version/transcript grant |
 | Agent | `apps/agent/src/life_agent/prompts.py`, `context.py`, `graph.py`, `model.py` | System prompt/quyền/scope/Finalize theo phạm vi B |
 
@@ -108,12 +108,12 @@ Thứ tự kỹ thuật: đặc tả nguồn xác minh → Core projection/searc
 - [x] CU01-T05/T06/T07 và CU02-T06: projection, nguồn xác minh, Unicode/null/chuỗi ngắn, search/count/scope, reveal/audit/no-store, lỗi và response muộn.
 - [ ] PL01-T05 cùng caller Policy/Inbox/Ticket: số hợp đồng đầy đủ đúng scope, contact mặc định che.
 - [x] Browser/API: raw không có trong DTO/DOM/tooltip/copy trước reveal; hide/revoke/logout/đổi Customer xóa state.
-- [x] Phase 0–2 hồi quy gateway/Core/browser Customers, policy PDF và Ticket bằng fixture synthetic cô lập theo [tài liệu chức năng Application](ui/README.md).
+- [x] Phase 0–2 hồi quy gateway/Core/browser Customers, policy PDF và Ticket bằng fixture synthetic cô lập theo [tài liệu chức năng Application](../ui/README.md).
 - [ ] Nghiệm thu Agent tích hợp về sáu quy tắc prompt/quyền/contract; ngoài Phase 0–2. Không coi test DTO hoặc prompt là nghiệm thu che PDF hay bộ lọc model.
 
 ## Đồng bộ UI và dữ liệu local — 04/11/2026
 
-[Checklist UI/gap](ui/implementation-status.md) theo dõi phần đã nối API và placeholder. UI không giữ fixture policy/Ticket/Claim như kết quả thật; dữ liệu thiếu không biến thành 0 hoặc xác nhận chi trả. Customer/Staff dev fixtures ở `apps/core/src/cli/dev-accounts.ts`; bootstrap đã có policy/PDF synthetic và corpus Markdown đã chuẩn bị riêng. Chat hai đầu I01–I06, handoff notification và Staff Ticket TK01–TK05 đã có; Customer Ticket đã có source API/UI cho tạo thủ công và draft/edit/confirm; I07 theo dõi lỗi review và tích hợp nguồn Agent. Dữ liệu/RAG do nhánh riêng phụ trách, không coi fixture app là bằng chứng retrieval.
+[Checklist UI/gap](../ui/implementation-status.md) theo dõi phần đã nối API và placeholder. UI không giữ fixture policy/Ticket/Claim như kết quả thật; dữ liệu thiếu không biến thành 0 hoặc xác nhận chi trả. Customer/Staff dev fixtures ở `apps/core/src/cli/dev-accounts.ts`; bootstrap đã có policy/PDF synthetic và corpus Markdown đã chuẩn bị riêng. Chat hai đầu I01–I06, handoff notification và Staff Ticket TK01–TK05 đã có; Customer Ticket đã có source API/UI cho tạo thủ công và draft/edit/confirm; I07 theo dõi lỗi review và tích hợp nguồn Agent. Dữ liệu/RAG do nhánh riêng phụ trách, không coi fixture app là bằng chứng retrieval.
 
 Policy dùng model InsurancePolicy/bảng insurance_policies; không sửa tên trong migration lịch sử. WebSocket local gửi invalidation account/profile/assignment và I06 chat/scope/notification, không payload Private; Web đọc lại REST theo quyền. Không ghi cookie/CSRF/URL xem tài liệu vào log sự kiện hay browser storage. Các artifact kiểm tra local không thay test suite được quản lý trong repo.
 
@@ -124,4 +124,4 @@ Policy dùng model InsurancePolicy/bảng insurance_policies; không sửa tên 
 - Docker đã có MinIO Community AGPL-3.0 build source pin commit/checksum/base digest, bucket `life-insurance-documents` private, data volume và root/reader/writer credential volumes riêng. Prepare không rotate credential; dữ liệu đã có nhưng thiếu credential thì dừng để khôi phục. Init chạy lại giữ object. Reader chỉ GetObject; writer đọc/ghi/multipart trong bucket, không xóa/quản trị. Core runtime đã mount reader cho Staff PDF API; job seed giữ writer riêng. Agent/Web không nhận storage writer credential. `storage:credentials` xuất console root credential vào thư mục dữ liệu người dùng ngoài repo (`storage/console.json`), không log giá trị. Chỉ local, chưa tạo AWS S3/cloud.
 - Metadata chỉ công bố khi file đã nạp/kiểm checksum thành công. DB và storage không atomic cùng nhau; cần manifest/định danh ổn định và retry/reconcile không tạo trùng hoặc ghi đè version cũ. Không tự sửa dữ liệu người dùng đã đổi khi seed lại.
 - Không lưu URL ký trong DB như địa chỉ tài liệu bền vững; lưu bucket/key/version/checksum theo contract, chỉ cấp quyền truy cập sau auth. Không log nội dung PDF, credential hoặc URL ký. PDF/volume/cache/bản xuất vẫn ở local/kho dữ liệu bị ignore.
-- Mapping policy–phiên bản điều khoản, loại tài liệu và dữ liệu snapshot phát hành cần rà schema/DTO; không tự lấy tài liệu mới nhất hoặc coi app version là S3 versionId. Chi tiết tại [Policy/PDF dùng chung](ui/customer/plans/05-documents-contract.md#hướng-triển-khai-policypdf-đã-thống-nhất--31102026).
+- Mapping policy–phiên bản điều khoản, loại tài liệu và dữ liệu snapshot phát hành cần rà schema/DTO; không tự lấy tài liệu mới nhất hoặc coi app version là S3 versionId. Chi tiết tại [Policy/PDF dùng chung](../ui/customer/plans/05-documents-contract.md#hướng-triển-khai-policypdf-đã-thống-nhất--31102026).

@@ -6,7 +6,7 @@ Cập nhật 04/11/2026 · **Đã triển khai và kiểm chứng I03** · [Cont
 
 ## Bổ sung bảo vệ dữ liệu Customer — 12/11/2026
 
-Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../configuration-and-data.md#customer-sensitive-data).
+Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../data/configuration-and-data.md#customer-sensitive-data).
 
 **Thay đổi của phase:** Giữ lịch sử Customer-facing sau gate hiện hành, không tự rewrite nguồn để mask profile. Quyền đọc transcript khác quyền gửi model; CP01/CH02 dựng context riêng. Staff transcript đã che nếu cần phải chốt contract riêng.
 
@@ -14,7 +14,7 @@ Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../configurati
 
 **Chat mới sau Staff — đã chốt 14/11/2026.** Customer muốn hỏi AI sau khi trao đổi với Staff thì chủ động chọn New AI chat. Core tạo conversation mới qua luồng create hiện có, Agent dùng thread/context riêng của cuộc mới. Cuộc cũ nằm trong lịch sử, quyền đọc/gửi tiếp tục theo allowedActions và grant hiện hành. ConversationStatus giữ AI_ACTIVE/PENDING_HANDOFF/STAFF_ACTIVE. Dừng trao đổi sau khi đã hỗ trợ xong không tạo trạng thái Close hoặc command kết thúc, cũng không tự khóa composer thành chỉ đọc. I03 dùng create/receipt/history và grant hiện có. Cuộc AI mới có gate riêng, Staff chỉ xem sau consent/Accept hợp lệ. New AI chat/create đã có, kiểm tích hợp Agent còn P ở CH02/CH03. [Quyết định chuẩn](../../../../specifications/Agent_Design.md#new-ai-chat-after-staff).
 
-**Lưu lịch sử MVP — A đã chốt 14/11/2026.** Core giữ Conversation/Message để xem lại, chưa tự xóa theo thời gian. Staff chỉ đọc khi grant/session/phân công còn hiệu lực, tuổi dữ liệu không thay quyền hoặc mở cuộc AI riêng. Notification cleanup theo 30 ngày riêng và không xóa transcript. Kiểm cùng CH01-T06. [Chính sách chuẩn](../../../../configuration-and-data.md#mvp-chat-history-retention).
+**Lưu lịch sử MVP — A đã chốt 14/11/2026.** Core giữ Conversation/Message để xem lại, chưa tự xóa theo thời gian. Staff chỉ đọc khi grant/session/phân công còn hiệu lực, tuổi dữ liệu không thay quyền hoặc mở cuộc AI riêng. Notification cleanup theo 30 ngày riêng và không xóa transcript. Kiểm cùng CH01-T06. [Chính sách chuẩn](../../../../data/configuration-and-data.md#mvp-chat-history-retention).
 
 ## Data model và phạm vi ảnh hưởng
 

@@ -106,7 +106,7 @@ Replay cùng key/payload trả kết quả đã lưu; khác payload trả confli
 
 T02 có popup xem/sửa/xác nhận draft và form tạo thủ công trên trang Tickets. Cancel không tạo Ticket. Draft đổi nội dung/version thì phải xem lại trước xác nhận. Staff list/detail/Accept/status theo TK01–TK05. Xác nhận tạo Ticket không là consent chia sẻ transcript.
 
-Review và snapshot phải khớp bản Customer đã xác nhận; audit/outbox chỉ mang metadata cần thiết. Nội dung Agent theo system prompt [chính sách B](../../../../specifications/Agent_Design.md#mvp-model-data-policy); projection liên hệ Staff theo [ma trận Customer](../../../../configuration-and-data.md#customer-sensitive-data).
+Review và snapshot phải khớp bản Customer đã xác nhận; audit/outbox chỉ mang metadata cần thiết. Nội dung Agent theo system prompt [chính sách B](../../../../specifications/Agent_Design.md#mvp-model-data-policy); projection liên hệ Staff theo [ma trận Customer](../../../../data/configuration-and-data.md#customer-sensitive-data).
 
 ## 6. Test cases cần kiểm chứng
 

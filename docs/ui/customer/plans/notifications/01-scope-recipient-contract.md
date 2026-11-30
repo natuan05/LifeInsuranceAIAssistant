@@ -65,4 +65,4 @@ NotificationsService cleanup khi Core khởi động và mỗi 24 giờ trong pr
 - [x] Gộp theo chu kỳ chưa đọc chat, giữ id và bật lại unread khi có tin mới đã duyệt.
 - [x] Chu kỳ/watermark và cleanup hằng ngày đã triển khai, kiểm theo N02.
 
-Bảo vệ PII bổ sung còn P theo [ma trận dữ liệu chung](../../../../configuration-and-data.md#customer-sensitive-data). Kiểm JSON/WS/log bằng canary synthetic, không dùng fixture popover làm bằng chứng nghiệm thu.
+Bảo vệ PII bổ sung còn P theo [ma trận dữ liệu chung](../../../../data/configuration-and-data.md#customer-sensitive-data). Kiểm JSON/WS/log bằng canary synthetic, không dùng fixture popover làm bằng chứng nghiệm thu.

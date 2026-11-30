@@ -20,7 +20,7 @@ Vũ Thu Trang chưa có hợp đồng. Không tạo 12 bản sao cho một khác
 - PDF chính gồm giấy chứng nhận/thông tin, các bên, thời hạn/phí, quyền lợi/phạm vi, lịch thu giả lập và danh mục tài liệu. Điều khoản đầy đủ nằm trong tài liệu Public gắn đúng sản phẩm/phiên bản; PDF Public là bản dựng từ Markdown, không phải PDF gốc, chưa human approval.
 - Bootstrap từ JSON này tạo bốn `InsurancePolicy`, bốn PDF chính `portfolio-v2.1` và dùng 13 PDF Public `public-text-v2`: tổng 17 tài liệu/version. Mã tài khoản/email/phí/lịch tham gia cố định theo repo; UUID owner runtime thuộc DB mỗi môi trường.
 - Không thêm bảng/cột, chunks/embeddings, Agent workflow hoặc nội dung từ `data/private`. Khi vận hành thật phải nhận hồ sơ phát hành, chứng cứ ký và quy tắc/biểu phí được doanh nghiệp duyệt; seed không thay quy trình phát hành.
-- Chạy lại bootstrap giữ chỉnh sửa, không ghi đè tài khoản/hồ sơ hoặc hợp đồng. Lệnh maintenance thay bộ nhân bản cũ chỉ xóa policy/PDF của fixture đã xác minh, giữ public catalog và dữ liệu khác. Chi tiết tại [Getting Started](../../../docs/getting-started.md#76-thay-bộ-hợp-đồng-mẫu-nhân-bản-cũ).
+- Chạy lại bootstrap giữ chỉnh sửa, không ghi đè tài khoản/hồ sơ hoặc hợp đồng. Lệnh maintenance thay bộ nhân bản cũ chỉ xóa policy/PDF của fixture đã xác minh, giữ public catalog và dữ liệu khác. Chi tiết tại [Getting Started](../../../docs/operations/getting-started.md#76-thay-bộ-hợp-đồng-mẫu-nhân-bản-cũ).
 
 ## Fixture tham chiếu cũ — không dùng để seed runtime
 

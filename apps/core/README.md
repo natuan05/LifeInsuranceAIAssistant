@@ -1,6 +1,6 @@
 # Core
 
-NestJS modular monolith sở hữu danh tính, phân quyền và nghiệp vụ. Chạy bằng Docker Compose qua gateway; xem [Getting Started](../../docs/getting-started.md). Phần đã có/còn thiếu theo [tiến độ Application](../../docs/ui/implementation-status.md).
+NestJS modular monolith sở hữu danh tính, phân quyền và nghiệp vụ. Chạy bằng Docker Compose qua gateway; xem [Getting Started](../../docs/operations/getting-started.md). Phần đã có/còn thiếu theo [tiến độ Application](../../docs/ui/implementation-status.md).
 
 ## Tổ chức source
 

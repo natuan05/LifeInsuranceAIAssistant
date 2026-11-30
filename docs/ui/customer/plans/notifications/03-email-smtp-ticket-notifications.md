@@ -14,7 +14,7 @@ Dịch vụ Email Notification qua SMTP đảm bảo khách hàng (Customer) nh�
 
 ## 2. Nguyên tắc an toàn dữ liệu và bảo vệ quyền riêng tư (PII Protection)
 
-Theo quy tắc trong [AGENTS.md](../../../../AGENTS.md) và [configuration-and-data.md](../../../../docs/configuration-and-data.md):
+Theo quy tắc trong [AGENTS.md](../../../../../AGENTS.md) và [configuration-and-data.md](../../../../data/configuration-and-data.md):
 - **Nội dung Generic (Không để lộ thông tin nhạy cảm):** Giao thức SMTP qua Internet không mã hóa đầu cuối. Email **chỉ chứa thông tin tóm lược/mã tham chiếu an toàn** (`ticketCode`, `title` tóm tắt không chứa PII, ngày giờ tạo, họ tên người nhận).
 - **Tuyệt đối cấm:** Không đưa bệnh án, tiền sử y khoa, số CCCD/CMND, địa chỉ nhà chi tiết hoặc số tiền bồi thường bảo hiểm vào nội dung email.
 - **Deep-link bảo mật:** Mọi thông báo đều đính kèm nút/link dẫn người dùng đăng nhập vào Customer Portal (`http://localhost:8080/tickets/:id`) để xem toàn văn chi tiết sau khi đã xác thực phiên.

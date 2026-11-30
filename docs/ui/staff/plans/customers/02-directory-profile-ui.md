@@ -46,7 +46,7 @@ Staff detail dùng Birth year/Province or city, null hiện Not provided. Source
 
 Mỗi trường liên hệ có Show/Hide riêng. Show mới gọi API reveal với CSRF; pending/cancel/error tại chỗ. Response hợp lệ cho hiển thị, Copy và mailto/tel; Hide xóa raw. Không prefetch, browser storage hoặc URL. State chỉ thuộc actor/Customer/request đang mở; đổi Customer, logout, revoke/invalidation hủy request và bỏ response muộn. Quyền vẫn do Core kiểm lại.
 
-Policy/Inbox/Ticket hiện dùng tên/mã Customer, không có contact card raw. Nếu thêm contact card, phải dùng cùng policy [Hiện/Ẩn](../../../../configuration-and-data.md#staff-contact-reveal). Kiểm network/DOM tại CU02-T06; mock kiểm race UI, gateway thật kiểm Core/DB, không dùng mock thay nghiệm thu quyền.
+Policy/Inbox/Ticket hiện dùng tên/mã Customer, không có contact card raw. Nếu thêm contact card, phải dùng cùng policy [Hiện/Ẩn](../../../../data/configuration-and-data.md#staff-contact-reveal). Kiểm network/DOM tại CU02-T06; mock kiểm race UI, gateway thật kiểm Core/DB, không dùng mock thay nghiệm thu quyền.
 
 ## 4. Luồng và trạng thái
 

@@ -22,14 +22,14 @@ async function main() {
       return { accounts };
     }, { timeout: 60000, maxWait: 60000 });
     console.log('Local dev seed: ' + result.accounts.filter(row => row.created).length + ' created, ' + result.accounts.filter(row => !row.created).length + ' preserved.');
-    console.log('Public LOCAL fixture password: ' + sharedDevPassword + '. Account list: docs/getting-started.md (section 7) in Git.');
+    console.log('Public LOCAL fixture password: ' + sharedDevPassword + '. Account list: docs/operations/getting-started.md (section 7) in Git.');
     const different = result.accounts.filter(row => !row.initialPasswordValid).map(row => row.accountCode);
-    if (different.length) console.log('Existing passwords preserved for: ' + different.join(', ') + '. Shared initial password does not match; see upgrade note in docs/getting-started.md (section 7).');
+    if (different.length) console.log('Existing passwords preserved for: ' + different.join(', ') + '. Shared initial password does not match; see upgrade note in docs/operations/getting-started.md (section 7).');
     const storage = localFixtureStorage();
     try {
       const policies = await client.$transaction(tx => seedPoliciesInTransaction(tx, storage), { timeout: 120000, maxWait: 120000 });
       console.log(`Synthetic policy seed: ${policies.productsCreated} products, ${policies.policiesCreated} policies, ${policies.documentsCreated} documents, ${policies.versionsCreated} versions created; ${policies.policiesPreserved} policies preserved; ${policies.objectsCreated} PDFs uploaded/restored.`);
-      console.log('PDFs stay private in the MinIO Docker volume; no host PDF or credential file was created. Open the gateway Staff Customers page; access URLs and account commands are in docs/getting-started.md.');
+      console.log('PDFs stay private in the MinIO Docker volume; no host PDF or credential file was created. Open the gateway Staff Customers page; access URLs and account commands are in docs/operations/getting-started.md.');
     } finally { storage.close(); }
   } finally { await client.$disconnect(); }
 }

@@ -2,22 +2,41 @@
 
 > **Đối chiếu source 16/11/2026:** Prisma có 21 model ứng dụng và 18 migrations; mới nhất 202611160004_reconcile_closed_notification_cycles. Ticket có requestFingerprint và snapshot xác nhận; Notification có chu kỳ/watermark bền vững trong conversation_notification_states. Verify/reset bao phủ schema hiện hành theo Phase 5. Sáu nhóm/source registry Agent thuộc phạm vi triển khai riêng.
 
-> **Cập nhật local 03/11/2026 — đã migration enum:** ConversationStatus chỉ còn AI_ACTIVE/PENDING_HANDOFF/STAFF_ACTIVE; TicketStatus.CLOSED giữ nguyên. Migration 202611030001_remove_conversation_closed chuyển Customer Support CLOSED cũ về AI_ACTIVE/controller NULL, bảo toàn lịch sử/liên kết/thời gian và audit trạng thái/controller cũ; không tạo consent/Accept/grant. Copilot CLOSED chưa review sẽ chặn migration và rollback. Assignment/assignedStaffId đơn lẻ không đủ quyền xem lịch sử AI: pending chỉ metadata, sau Accept mới toàn bộ transcript Customer-facing trong cuộc đó. Inbox không counts/conversationCode; handoff khác SupportTicket. [Spec](../ui/staff/plans/inbox/00-inbox-spec.md#2-data-model-hiện-có-và-đích-thay-đổi), [quyết định nguồn](../source-review.md#quyết-định-inbox-và-quyền-chat--03112026).
+> **Cập nhật local 03/11/2026 — đã migration enum:** ConversationStatus chỉ còn AI_ACTIVE/PENDING_HANDOFF/STAFF_ACTIVE; TicketStatus.CLOSED giữ nguyên. Migration 202611030001_remove_conversation_closed chuyển Customer Support CLOSED cũ về AI_ACTIVE/controller NULL, bảo toàn lịch sử/liên kết/thời gian và audit trạng thái/controller cũ; không tạo consent/Accept/grant. Copilot CLOSED chưa review sẽ chặn migration và rollback. Assignment/assignedStaffId đơn lẻ không đủ quyền xem lịch sử AI: pending chỉ metadata, sau Accept mới toàn bộ transcript Customer-facing trong cuộc đó. Inbox không counts/conversationCode; handoff khác SupportTicket. [Spec](../ui/staff/plans/inbox/00-inbox-spec.md#2-data-model-hiện-có-và-đích-thay-đổi), [quyết định nguồn](../project/source-review.md#quyết-định-inbox-và-quyền-chat--03112026).
 
 > **Mốc lịch sử30/10/2026:** Có17 bảng/4 migrations; sau enum03/11 là5, I01 là6, I06 là7, TK01 là8, TK05 notification constraints là9, mở rộng status notification là10. Staff policy/product/chat/notification APIs đã triển khai thêm sau mốc này; không dùng snapshot cũ đưa chúng về backlog. Dictionary/schema và [tiến độ](../ui/implementation-status.md) phân biệt bảng đã có với API/nghiệp vụ còn P. Nguồn bên dưới giữ truy vết, không sửa tài liệu online.
 
-> Cập nhật local 25/10/2026 theo thống nhất: giữ 16 bảng nguồn và bổ sung bảng 17 `AUTH_SESSIONS` để quản lý phiên đăng nhập. Không dùng bảng `ADMIN_REQUESTS`. Các khác biệt triển khai còn lại được ghi trong [baseline data model](../architecture.md#local-data-model); bản nguồn bên ngoài repo không tự thay đổi.
+> Cập nhật local 25/10/2026 theo thống nhất: giữ 16 bảng nguồn và bổ sung bảng 17 `AUTH_SESSIONS` để quản lý phiên đăng nhập. Không dùng bảng `ADMIN_REQUESTS`. Các khác biệt triển khai còn lại được ghi trong [baseline data model](../architecture/overview.md#local-data-model); bản nguồn bên ngoài repo không tự thay đổi.
 
 > **Đã chốt 30/10/2026:** [dữ liệu hợp đồng tối thiểu](Contract_Data_Design.md) giữ `product_id` cho sản phẩm chính, dùng `benefits_snapshot` cho danh sách mã bổ trợ và mức đầy đủ. Chi tiết khác tra qua RAG đúng quyền/phiên bản. Không bổ sung bảng/cột cho portfolio dev; Core read/PDF và seed synthetic đã có, validation thương mại/Agent vẫn theo kế hoạch riêng.
 
 > **Hệ thống:** Enterprise Customer Service AI Agent — Bảo hiểm Nhân thọ (SRS-BHNT)  
-> **Cơ sở dữ liệu:** PostgreSQL 16+ tích hợp pgvector. Baseline application có `business` và `rag`; checkpoint/runtime Agent dự kiến có schema, role, pool và migration riêng, tên/cấu trúc chờ G2.
+> **Cơ sở dữ liệu:** PostgreSQL 16+ tích hợp pgvector. Dữ liệu nghiệp vụ nằm trong `business`, chỉ mục tài liệu trong `rag` và trạng thái xử lý Agent trong `agent_runtime` với role và migration riêng.
 
 > Bổ sung local 03/11/2026: ERD và từ điển CONVERSATIONS dưới đây đã bỏ CLOSED theo Prisma/migration mới; nguồn online cũ từng có giá trị này, không sửa nguồn online.
 
 > Cập nhật local 30/10/2026 theo yêu cầu người dùng: chuẩn hóa InsurancePolicy / INSURANCE_POLICIES / business.insurance_policies, enum PolicyStatus; giữ policy_number, policy_id, linked_policy_id. Áp dụng bằng migration mới 202610300001_rename_insurance_policies, không sửa lịch sử migration hoặc Google Docs nguồn.
 
 ---
+
+## Sơ đồ dữ liệu và tích hợp
+
+```mermaid
+flowchart LR
+    WEB["Web Customer / Staff"] -->|REST theo phiên, WebSocket| CORE["Core API"]
+    CORE -->|Đọc và ghi nghiệp vụ| BUSINESS[("PostgreSQL · business")]
+    CORE -->|Giao lượt AI| AGENT["Agent"]
+    AGENT -->|Business API, phạm vi nguồn, callback| CORE
+    AGENT -->|Checkpoint và kết quả lưu bền| RUNTIME[("PostgreSQL · agent_runtime")]
+    AGENT -->|Truy xuất theo phạm vi Core cấp| RAG[("PostgreSQL · rag / pgvector")]
+    INDEX["Pipeline nạp nguồn được phép"] -->|Nạp chỉ mục theo tài liệu và phiên bản| RAG
+    CORE -->|Kiểm quyền và cấp liên kết có hạn| WEB
+    WEB -->|Xem hoặc tải PDF qua liên kết được cấp| STORAGE[("Kho PDF · MinIO")]
+    BUSINESS -->|Outbox sau commit| DISPATCH["Outbox dispatcher trong Core"]
+    DISPATCH -->|Thông báo và cập nhật hội thoại| WEB
+```
+
+Core sở hữu dữ liệu nghiệp vụ, quyền truy cập và phiên bản PDF. Agent ghi trạng thái xử lý vào schema riêng và đọc dữ liệu nghiệp vụ qua API của Core. Ticket và outbox cùng được ghi trong giao dịch Core. Xem [bảng quyền đọc và ghi](#41-bảng-writer-và-nơi-chịu-ảnh-hưởng) và [hợp đồng API, sự kiện](../../contracts/README.md).
 
 ## I. Sơ đồ Quan hệ Thực thể (Entity Relationship Diagram - ERD)
 
@@ -327,7 +346,7 @@ erDiagram
 
 ### Bảng 2: `CUSTOMER_PROFILES`
 
-**Projection liên hệ 14/11/2026.** Staff mặc định nhận email/phone đã che, Hiện/Ẩn dùng API reauthorize riêng trường và audit metadata. Chức năng đọc/projection dùng dữ liệu gốc hiện có, DTO/API reveal còn P trong CU01/CU02. policyNumber trong InsurancePolicy hiển thị đầy đủ theo scope đã duyệt riêng. [Policy liên hệ](../configuration-and-data.md#staff-contact-reveal), [số hợp đồng](../configuration-and-data.md#staff-policy-number).
+**Projection liên hệ 14/11/2026.** Staff mặc định nhận email/phone đã che, Hiện/Ẩn dùng API reauthorize riêng trường và audit metadata. Chức năng đọc/projection dùng dữ liệu gốc hiện có, DTO/API reveal còn P trong CU01/CU02. policyNumber trong InsurancePolicy hiển thị đầy đủ theo scope đã duyệt riêng. [Policy liên hệ](../data/configuration-and-data.md#staff-contact-reveal), [số hợp đồng](../data/configuration-and-data.md#staff-policy-number).
 > **Mục đích:** Hồ sơ định danh cá nhân và thông tin KYC pháp lý của khách hàng tham gia bảo hiểm (FR-002, NFR-002).
 
 | Tên cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa & Nghiệp vụ chi tiết |
@@ -488,7 +507,7 @@ erDiagram
 
 ### Bảng 12: `MESSAGES`
 
-**Lưu lịch sử MVP — A đã chốt 14/11/2026.** Conversation/Message được giữ để xem lại, chưa đặt TTL/job tự xóa theo thời gian. API history vẫn lọc quyền và audience/cursor như contract hiện hành. Notification có retention 30 ngày riêng, checkpoint/biên nhận/kết quả Agent giữ trong MVP theo A ngày 14/11, log/audit/cache và production còn theo review. [Chính sách chuẩn](../configuration-and-data.md#mvp-chat-history-retention).
+**Lưu lịch sử MVP — A đã chốt 14/11/2026.** Conversation/Message được giữ để xem lại, chưa đặt TTL/job tự xóa theo thời gian. API history vẫn lọc quyền và audience/cursor như contract hiện hành. Notification có retention 30 ngày riêng, checkpoint/biên nhận/kết quả Agent giữ trong MVP theo A ngày 14/11, log/audit/cache và production còn theo review. [Chính sách chuẩn](../data/configuration-and-data.md#mvp-chat-history-retention).
 > **Mục đích:** Lưu trữ nội dung chi tiết từng tin nhắn qua lại trong phòng chat, kèm nguồn trích dẫn tài liệu của AI (FR-011, NFR-003).
 
 | Tên cột | Kiểu dữ liệu | Ràng buộc | Ý nghĩa & Nghiệp vụ chi tiết |
@@ -690,9 +709,9 @@ Index (customer_id,state) và (conversation_id,state). SupportTicket.source_draf
 
 **Logout/hết phiên — B chốt 14/11/2026.** Run đã được Core nhận tiếp tục theo actor/target/grant tin cậy đã lưu và quyền hiện hành, trạng thái auth_sessions vẫn dùng cho Web/API/WS. Re-login không đổi owner của run hoặc sao chép task sang actor mới. Tích hợp transaction accept/logout, discovery và quyền service/run còn P theo CH02/Auth. [Chính sách chuẩn](Agent_Design.md#agent-logout-session-policy).
 
-**Dữ liệu khôi phục Agent trong MVP — A đã chốt 14/11/2026.** Giữ checkpoint, biên nhận xử lý và kết quả/sự kiện do Agent lưu để khôi phục, chống trùng và đối soát, gồm dữ liệu đã giao/ACK. MVP chưa đặt TTL hoặc lịch tự xóa các bản ghi này theo thời gian. Quyền đọc/ghi, trạng thái run/attempt, writer fence và điều kiện giao lại tiếp tục theo protocol. Cơ chế lưu bền hiện có tại schema agent_runtime. Lịch ACK/retry và quyền/fence theo contract, Notification/nonce/log có chính sách riêng. [Chính sách chuẩn](../configuration-and-data.md#mvp-agent-recovery-retention).
+**Dữ liệu khôi phục Agent trong MVP — A đã chốt 14/11/2026.** Giữ checkpoint, biên nhận xử lý và kết quả/sự kiện do Agent lưu để khôi phục, chống trùng và đối soát, gồm dữ liệu đã giao/ACK. MVP chưa đặt TTL hoặc lịch tự xóa các bản ghi này theo thời gian. Quyền đọc/ghi, trạng thái run/attempt, writer fence và điều kiện giao lại tiếp tục theo protocol. Cơ chế lưu bền hiện có tại schema agent_runtime. Lịch ACK/retry và quyền/fence theo contract, Notification/nonce/log có chính sách riêng. [Chính sách chuẩn](../data/configuration-and-data.md#mvp-agent-recovery-retention).
 
-Đồng bộ 06/11/2026 theo [Agent Design](Agent_Design.md), [plan Tasks 2–4, 6–8](../superpowers/plans/2026-10-31-agent-rag-implementation.md) và [contract Task 1 đề xuất G1](../../contracts/agent-v1.md). Phần này không tăng số bảng baseline hoặc tự cấp quyền migration. Tên bảng/cột, DDL/constraints và ownership cuối cùng chờ review G2; metadata index chờ Task 7/G4/G5.
+Đồng bộ 06/11/2026 theo [Agent Design](Agent_Design.md), [plan Tasks 2–4, 6–8](../agent/plans/2026-10-31-agent-rag-implementation.md) và [contract Task 1 đề xuất G1](../../contracts/agent-v1.md). Phần này không tăng số bảng baseline hoặc tự cấp quyền migration. Tên bảng/cột, DDL/constraints và ownership cuối cùng chờ review G2; metadata index chờ Task 7/G4/G5.
 
 | Nhóm lưu trữ | Owner / yêu cầu dữ liệu | Phần phải đặc tả trước code |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # Kết quả xử lý tài liệu Manulife
 
-Ngày **28/10/2026**. Bộ Public hiện có **13/13 PDF, 243/243 trang** sau khi bổ sung một sản phẩm chính. Phần lịch sử bên dưới mô tả đợt 12 PDF/218 trang trước đó. [Mục lục](README.md) · [Manifest](../manifest-manulife-text.json) · [Workflow](../../../docs/document-processing-workflow.md).
+Ngày **28/10/2026**. Bộ Public hiện có **13/13 PDF, 243/243 trang** sau khi bổ sung một sản phẩm chính. Phần lịch sử bên dưới mô tả đợt 12 PDF/218 trang trước đó. [Mục lục](README.md) · [Manifest](../manifest-manulife-text.json) · [Workflow](../../../docs/data/document-processing-workflow.md).
 
 ## Đợt bổ sung Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ
 

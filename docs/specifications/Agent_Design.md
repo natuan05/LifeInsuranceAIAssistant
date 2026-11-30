@@ -62,7 +62,7 @@ Giới hạn thử đã chốt: **3 lần retrieval/tin**; riêng hai tool đọ
 | [Orchestrator v0.2](https://docs.google.com/document/d/1k-4z72QclUwmn4hR71K3tPktRwebv7Q-mS-3y5glGW8/edit?tab=t.f13sz2idv62j) | Điều phối nhiều bước, truy xuất Public/Private, phân quyền và phối hợp bằng chứng |
 | [RAG v0.1](https://docs.google.com/document/d/1k-4z72QclUwmn4hR71K3tPktRwebv7Q-mS-3y5glGW8/edit?tab=t.x474gnkpxrd8) | Chuẩn bị corpus, truy xuất, trích dẫn, xử lý lỗi và đánh giá |
 
-Nguồn còn **Draft — chờ review**; đưa vào repo không phê duyệt đề xuất. AI Agent Module v0.1 khác Orchestrator v0.2: dùng phạm vi chức năng v0.2, ghi khác biệt mục 10. Đã đối chiếu văn bản, ba sơ đồ nhúng, comment. Repo bổ sung checkpoint/Ticket/takeover qua [kiến trúc](../architecture.md), UC-004–007 qua [SRS](Requirement.md), [đối chiếu nguồn](../source-review.md).
+Nguồn còn **Draft — chờ review**; đưa vào repo không phê duyệt đề xuất. AI Agent Module v0.1 khác Orchestrator v0.2: dùng phạm vi chức năng v0.2, ghi khác biệt mục 10. Đã đối chiếu văn bản, ba sơ đồ nhúng, comment. Repo bổ sung checkpoint/Ticket/takeover qua [kiến trúc](../architecture/overview.md), UC-004–007 qua [SRS](Requirement.md), [đối chiếu nguồn](../project/source-review.md).
 
 Cập nhật Agent tại đây; README, architecture, source-review, ADR nguồn chỉ tham chiếu. Quy tắc repo/SRS/quyền/schema Core vẫn ở tài liệu tương ứng; không thay đặc tả toàn hệ thống. Xung đột mới phải ghi/xử lý rõ; không tự mở quyền hoặc biến đề xuất thành mặc định.
 
@@ -319,7 +319,7 @@ Customer chủ động chọn New AI chat để tạo conversation mới qua lu�
 
 - Ý định tạo mới dùng clientRequestId mới; retry cùng intent giữ key và đối soát receipt để nhận cùng conversation. GET/list/read/reload không tự tạo cuộc hoặc run.
 - Agent ánh xạ thread từ conversation mới (`conv:<conversation_id>`), context độc lập; không tự sao chép history/summary/checkpoint của cuộc Staff cũ. Run/attempt/message/callback luôn gắn đúng cuộc; callback cuộc cũ không được ghi sang cuộc mới.
-- Cuộc cũ giữ lịch sử theo [chính sách Core](../configuration-and-data.md#mvp-chat-history-retention). Core kiểm quyền đọc và điều khiển cho từng cuộc. Theo thiết kế 23/11, Staff được đọc cuộc AI mới theo phân công hiện hành; quyền điều khiển của cuộc cũ không chuyển sang cuộc mới. Copilot/internal/tool trace nằm ngoài context Customer. [Đặc tả Inbox](../ui/staff/plans/inbox/00-inbox-spec.md#4-quyền-và-hành-vi-trạng-thái)
+- Cuộc cũ giữ lịch sử theo [chính sách Core](../data/configuration-and-data.md#mvp-chat-history-retention). Core kiểm quyền đọc và điều khiển cho từng cuộc. Theo thiết kế 23/11, Staff được đọc cuộc AI mới theo phân công hiện hành; quyền điều khiển của cuộc cũ không chuyển sang cuộc mới. Copilot/internal/tool trace nằm ngoài context Customer. [Đặc tả Inbox](../ui/staff/plans/inbox/00-inbox-spec.md#4-quyền-và-hành-vi-trạng-thái)
 
 UI New AI chat và Core create/receipt đã có source; tích hợp Agent/context isolation còn P. CH01-T05, I03-T06 và CH02/CH03 kiểm create/replay/timeout/reload, thread/context và callback/grant độc lập; có policy không đồng nghĩa các ca đã nghiệm thu toàn luồng.
 
@@ -392,9 +392,9 @@ Loại tài liệu đề xuất: `TERMS` (quy tắc/điều khoản), `TERMS_APP
 
 **Phạm vi đã chọn theo code hiện có:** dùng sáu quy tắc system prompt trong `prompts.py` và dữ liệu khách hàng/hợp đồng hoàn toàn synthetic; không bổ sung processor redaction/DLP, alias mapping hoặc bộ lọc định danh bằng code trong MVP này. Giữ Core authorization, scope đúng tài liệu/phiên bản, context chỉ gồm phần cần thiết và Finalize kiểm schema/tham chiếu/action. Tích hợp Core và đánh giá hành vi model còn phải nghiệm thu.
 
-Prompt không che dữ liệu và không bảo đảm ngăn thông tin khách tự gõ tới model/checkpoint hoặc bị lặp lại trong output. Che email/phone và Hiện/Ẩn liên hệ cho Staff là projection UI/Core theo [ma trận Customer](../configuration-and-data.md#customer-sensitive-data), không phải bộ lọc model hoặc cơ chế che PDF/transcript. Giữ provenance nguồn, tách khách khai/đã xác minh và snapshot Ticket đúng nội dung đã duyệt.
+Prompt không che dữ liệu và không bảo đảm ngăn thông tin khách tự gõ tới model/checkpoint hoặc bị lặp lại trong output. Che email/phone và Hiện/Ẩn liên hệ cho Staff là projection UI/Core theo [ma trận Customer](../data/configuration-and-data.md#customer-sensitive-data), không phải bộ lọc model hoặc cơ chế che PDF/transcript. Giữ provenance nguồn, tách khách khai/đã xác minh và snapshot Ticket đúng nội dung đã duyệt.
 
-Chỉ corpus được phép mới được chunk/embed/gửi provider. Bản Private đầy đủ `synthetic=false` vẫn chưa được duyệt cho RAG; quyền lưu Git không cho phép gửi model hoặc index. Không secrets/chữ ký/session hoặc toàn bộ ExecutionContext vào model/checkpoint; log tiếp tục theo allowlist và không chứa nội dung Private không cần thiết. Lưu dữ liệu khôi phục theo [chính sách chung](../configuration-and-data.md#mvp-agent-recovery-retention). Thêm bộ lọc hoặc mở dữ liệu thật cần phạm vi/đặc tả riêng.
+Chỉ corpus được phép mới được chunk/embed/gửi provider. Bản Private đầy đủ `synthetic=false` vẫn chưa được duyệt cho RAG; quyền lưu Git không cho phép gửi model hoặc index. Không secrets/chữ ký/session hoặc toàn bộ ExecutionContext vào model/checkpoint; log tiếp tục theo allowlist và không chứa nội dung Private không cần thiết. Lưu dữ liệu khôi phục theo [chính sách chung](../data/configuration-and-data.md#mvp-agent-recovery-retention). Thêm bộ lọc hoặc mở dữ liệu thật cần phạm vi/đặc tả riêng.
 
 <a id="clarification-sensitive-data"></a>
 ### Hỏi làm rõ và dữ liệu nhạy cảm
@@ -511,7 +511,7 @@ Tham khảo [EDB Postgres — embedding outage và FTS fallback](https://www.ent
 
 ### Chuẩn bị dữ liệu ngoài ứng dụng
 
-Quy trình tham chiếu nguồn; chuyển đổi/hiệu đính thực tế theo [workflow tài liệu](../document-processing-workflow.md), [báo cáo corpus](../../data/public/manulife/processing-review.md). Có Markdown Public/fixture synthetic; chưa đăng ký dữ liệu/chunk/embedding. Tham số/chỉ tiêu nguồn dưới chưa được chốt nghiệm thu.
+Quy trình tham chiếu nguồn; chuyển đổi/hiệu đính thực tế theo [workflow tài liệu](../data/document-processing-workflow.md), [báo cáo corpus](../../data/public/manulife/processing-review.md). Có Markdown Public/fixture synthetic; chưa đăng ký dữ liệu/chunk/embedding. Tham số/chỉ tiêu nguồn dưới chưa được chốt nghiệm thu.
 
 1. Chọn PDF Public từ nguồn chính thức, ghi `source_url` và số công văn phê chuẩn; tạo tài liệu Private cùng bộ đáp án từ dữ liệu sinh hoàn toàn giả lập. Fixture hiện tại là Markdown/JSON; không yêu cầu tạo PDF chỉ để có số trang.
 2. Core nhập/seed có kiểm soát `DOCUMENTS`, `DOCUMENT_VERSIONS`: `storage_object_key`, `checksum_sha256`, `version_number`; giữ nguồn theo phiên bản/kiểm checksum khi nạp. Private vẫn kiểm ownership/scope. Quét chỉ dẫn AI/chữ ẩn trắng hoặc rất nhỏ; bất thường chờ duyệt. PDF ảnh xử lý/đối chiếu ngoài ứng dụng, không tự loại; chưa chọn ingestion/OCR runtime.
@@ -519,7 +519,7 @@ Quy trình tham chiếu nguồn; chuyển đổi/hiệu đính thực tế theo 
 4. Chia theo Chương/Điều/khoản; giữ câu, định nghĩa, bảng và quan hệ quyền lợi–loại trừ. Với bảng phải tách, lặp tiêu đề; bệnh lý phải giữ giai đoạn và loại trừ tương ứng.
 5. Embed `heading_path` + nội dung; ghi trọn phiên bản trong **một transaction**, tài khoản chuẩn bị riêng. Checksum cùng document/version chống nhập trùng. Query tiêu đề Điều phải tìm đúng chunk **top 3**; manifest giữ trang/chunk/độ dài trung bình/phiên bản dataset.
 
-Chunk cần ID/tài liệu/phiên bản/thứ tự/nội dung/phạm vi/trang. Metadata đề xuất: `doc_type`, `title`, `heading_path`, `clause_ref`, `chunk_type`, `section_key`, `refs`, `page_end`, `embedding_model`, `dataset_version`. Chưa chốt schema; xem [kiến trúc](../architecture.md#local-data-model).
+Chunk cần ID/tài liệu/phiên bản/thứ tự/nội dung/phạm vi/trang. Metadata đề xuất: `doc_type`, `title`, `heading_path`, `clause_ref`, `chunk_type`, `section_key`, `refs`, `page_end`, `embedding_model`, `dataset_version`. Chưa chốt schema; xem [kiến trúc](../architecture/overview.md#local-data-model).
 
 Nguồn thử chunk: khoản dưới 500 ký tự gộp khoản sau **trong cùng Điều**; trên 1000 tách tại a)/b), không giữa câu. Một chunk/định nghĩa hoặc mục hợp đồng giả (thông tin, sản phẩm/quyền lợi, điều kiện/loại trừ riêng). Mỗi bệnh giữ định nghĩa/giai đoạn/loại trừ; `heading_path` ghi sớm/giữa/cuối. Chunk loại trừ có `refs` tới Điều quyền lợi. Quy tắc thử; cần ngoại lệ bảng/định nghĩa dài.
 
@@ -773,7 +773,7 @@ Kiểm tích hợp theo CH02-T07/CH03 và Task 3/6/10: lưu lỗi/history, reloa
 - **Core → Agent:** Agent kiểm tra yêu cầu, lưu mã lượt và thông tin tiếp nhận/thực thi cần thiết rồi mới ACK. ACK có nghĩa đã tiếp nhận, chưa phải đã hoàn thành; bản ghi này không chuyển quyền sở hữu vòng đời lượt khỏi Core.
 - **Agent → Core:** kiểm callback/lưu bền vững sự kiện–kết quả rồi ACK. Đã lưu nhưng mất ACK: nhận diện sự kiện giao lại, xác nhận lại, không thêm kết quả; theo ID/chống trùng dưới.
 - Bên gửi cần phân biệt không nhận ACK với việc bên nhận chưa thực hiện. Cần thiết kế gửi lại/đối soát và phục hồi sau lỗi; ACK không thay bộ điều phối hoặc chứng minh xử lý sẽ thành công.
-- Mã HTTP/payload ACK, dữ liệu tối thiểu cần lưu, transaction, cơ chế phục hồi và tích hợp Core còn theo review. Bản ghi chống trùng/khôi phục Agent trong MVP giữ theo [chính sách lưu chung](../configuration-and-data.md#mvp-agent-recovery-retention).
+- Mã HTTP/payload ACK, dữ liệu tối thiểu cần lưu, transaction, cơ chế phục hồi và tích hợp Core còn theo review. Bản ghi chống trùng/khôi phục Agent trong MVP giữ theo [chính sách lưu chung](../data/configuration-and-data.md#mvp-agent-recovery-retention).
 
 <a id="durable-result-delivery"></a>
 ### Lưu kết quả trước khi gửi callback
@@ -784,7 +784,7 @@ Kiểm tích hợp theo CH02-T07/CH03 và Task 3/6/10: lưu lỗi/history, reloa
 - Nếu Core đã lưu nhưng ACK bị mất, Core nhận diện bản trùng và xác nhận lại theo luật ACK/chống trùng. Không tạo câu trả lời hoặc thao tác nghiệp vụ mới vì callback được giao lại.
 - Core vẫn kiểm tra trạng thái hiện hành. Sự kiện của attempt đã vô hiệu hóa không được thay đổi kết quả/hội thoại hiện hành; có bản lưu không cấp quyền công bố.
 - Gửi lại callback là phục hồi giao kết quả, khác thực thi lại graph. Chưa nhận ACK không đủ để kết luận Agent cần tạo lại câu trả lời hoặc Core chưa lưu kết quả.
-- Còn nơi/schema lưu, nguyên tử kết quả–sự kiện, checkpoint hoàn tất, lỗi trước lưu, lịch/hạn retry. Retention khôi phục MVP theo [chính sách lưu chung](../configuration-and-data.md#mvp-agent-recovery-retention). Giữ ranh giới checkpoint–business/đường tách database; chưa outbox/queue/bảng/dịch vụ mới. Không log payload Private thay lưu kết quả.
+- Còn nơi/schema lưu, nguyên tử kết quả–sự kiện, checkpoint hoàn tất, lỗi trước lưu, lịch/hạn retry. Retention khôi phục MVP theo [chính sách lưu chung](../data/configuration-and-data.md#mvp-agent-recovery-retention). Giữ ranh giới checkpoint–business/đường tách database; chưa outbox/queue/bảng/dịch vụ mới. Không log payload Private thay lưu kết quả.
 
 <a id="run-attempt-event-ids"></a>
 ### Định danh và chống gửi trùng
@@ -800,7 +800,7 @@ Kiểm tích hợp theo CH02-T07/CH03 và Task 3/6/10: lưu lỗi/history, reloa
 - Mất ACK yêu cầu: gửi lại cùng `run_id`/`attempt_id`/nội dung; Agent nhận diện bản đã nhận, không chạy thêm. Phải chống trùng/nhận quyền thực thi khi nhiều tiến trình; cơ chế còn mở.
 - Giao lại callback giữ `event_id`, `run_id`/`attempt_id`, nội dung. Core nhận diện bản đã lưu/ACK lại, không thêm kết quả. Cùng khóa khác nội dung: xung đột; HTTP/fingerprint chưa chốt.
 - Luồng chủ động chạy lại trong tương lai (chưa bật trong MVP) phải đặc tả riêng: giữ `run_id`, cấp `attempt_id` mới sau vô hiệu hóa cũ. MVP không tự tạo attempt mới khi run `FAILED`, theo [chính sách lượt lỗi](#failed-turn-policy). Callback cũ không ghi đè trạng thái/kết quả. Cần cơ chế vô hiệu hóa/chặn thao tác–checkpoint/khôi phục; đổi ID không tự chặn hai lượt chạy.
-- ID format/state còn theo review; dữ liệu chống trùng/khôi phục Agent trong MVP theo [chính sách lưu chung](../configuration-and-data.md#mvp-agent-recovery-retention); [ánh xạ hội thoại/thread](#conversation-thread-mapping) đã chốt. ID liên kết/đối soát, không danh tính/quyền. Ba mã chưa giải quyết Web gửi trùng hoặc idempotency Ticket: ranh giới riêng.
+- ID format/state còn theo review; dữ liệu chống trùng/khôi phục Agent trong MVP theo [chính sách lưu chung](../data/configuration-and-data.md#mvp-agent-recovery-retention); [ánh xạ hội thoại/thread](#conversation-thread-mapping) đã chốt. ID liên kết/đối soát, không danh tính/quyền. Ba mã chưa giải quyết Web gửi trùng hoặc idempotency Ticket: ranh giới riêng.
 
 <a id="callback-ordering"></a>
 ### Phạm vi và thứ tự sự kiện callback
@@ -947,7 +947,7 @@ Actor/scope phải tin cậy, không tin client/LLM tự khai role/Customer ID. 
 ## 7. Trạng thái, Ticket và tiếp quản
 
 - Core giữ lịch sử hội thoại và trạng thái takeover; Agent giữ checkpoint workflow bền vững. Conversation context giúp hiểu câu hỏi, không chứng minh quyền.
-- Checkpoint không phải nghiệp vụ/xác nhận Ticket. PostgreSQL hiện có riêng schema/tài khoản, [mỗi hội thoại một thread](#conversation-thread-mapping); còn actor/quyền resume/tên schema–role/graph version theo review; retention khôi phục MVP theo [chính sách chung](../configuration-and-data.md#mvp-agent-recovery-retention). Phiên AgentCore Runtime không thay checkpoint.
+- Checkpoint không phải nghiệp vụ/xác nhận Ticket. PostgreSQL hiện có riêng schema/tài khoản, [mỗi hội thoại một thread](#conversation-thread-mapping); còn actor/quyền resume/tên schema–role/graph version theo review; retention khôi phục MVP theo [chính sách chung](../data/configuration-and-data.md#mvp-agent-recovery-retention). Phiên AgentCore Runtime không thay checkpoint.
 - Agent thu thập/trình tóm tắt Ticket cho Customer duyệt. Core kiểm xác nhận gắn nội dung/quyền/idempotency rồi ghi Ticket + outbox cùng transaction. Chỉ báo mã sau commit; lỗi thông báo không mất Ticket.
 - Staff tiếp quản: Core chuyển luồng/ngừng dispatch Agent/chặn thao tác–kết quả muộn không hợp lệ. Không expose tool tiếp quản cho LLM. Vô hiệu hóa/đồng bộ/tín hiệu dừng/resume/retry timeout cần đặc tả; dừng UI chưa đủ.
 
@@ -1028,7 +1028,7 @@ Cơ sở: [LangGraph checkpointers — threads](https://docs.langchain.com/oss/p
 - Pool/kết nối checkpoint riêng business/retrieval; graph qua checkpointer, không rải SQL vào nghiệp vụ. Tên schema/role/thư viện/cấu hình schema cần kiểm với phiên bản chọn.
 - Không FK/join/view/trigger/transaction liên schema checkpoint → business/rag. Hội thoại/actor chỉ ID; Core kiểm hợp lệ/quyền, không dựa FK/checkpoint. Migration/state format version riêng, dựng database đích độc lập.
 - **Đã chốt ngày 29/10/2026:** tách checkpoint bằng bảo trì, tạm dừng Agent. Dựng đích tương thích schema/checkpointer → ngừng nhận lượt → đợi/dừng an toàn lượt chạy, ngừng ghi → chuyển checkpoint cần giữ/role/quyền/phụ thuộc → kiểm số liệu/thử restore hội thoại → đổi kết nối/mở lại. Giữ ranh giới Business APIs/graph. Chính sách tương lai, chưa di chuyển/dừng dịch vụ.
-- Chưa ghi đích: kiểm thất bại có thể quay nguồn nguyên vẹn. Đã ghi đích: rollback phải xử lý dữ liệu mới, không chỉ đổi kết nối. Còn thời gian bảo trì/xử lý lượt chạy/thông báo/tiêu chí kiểm. Retention khôi phục MVP theo [chính sách chung](../configuration-and-data.md#mvp-agent-recovery-retention). Chấp nhận gián đoạn chuyển Agent; không yêu cầu dual-write/CDC.
+- Chưa ghi đích: kiểm thất bại có thể quay nguồn nguyên vẹn. Đã ghi đích: rollback phải xử lý dữ liệu mới, không chỉ đổi kết nối. Còn thời gian bảo trì/xử lý lượt chạy/thông báo/tiêu chí kiểm. Retention khôi phục MVP theo [chính sách chung](../data/configuration-and-data.md#mvp-agent-recovery-retention). Chấp nhận gián đoạn chuyển Agent; không yêu cầu dual-write/CDC.
 
 Nguồn: [LangGraph Postgres checkpointer](https://docs.langchain.com/oss/python/langgraph/add-memory#use-in-production); [PostgreSQL pg_dump](https://www.postgresql.org/docs/current/app-pgdump.html) chọn schema, không tự giữ mọi phụ thuộc ngoài schema. Kiểm restore độc lập/quyền/tương thích phiên bản trước chuyển.
 
@@ -1041,7 +1041,7 @@ Nguồn: [LangGraph Postgres checkpointer](https://docs.langchain.com/oss/python
 - **Đã chốt hướng thiết kế tối thiểu ngày 30/10/2026:** theo luồng thực tế, chỉ thêm dữ liệu bước sau cần. State: tin/hợp đồng/chủ đề, pending clarification, kết quả tool/bằng chứng, bộ đếm/lỗi/tiến trình. Nhóm logic, chưa tên trường/schema/reset–resume chi tiết; không cần hệ quản lý state/dịch vụ mới.
 - **Đã chốt cách thu gọn ngày 29/10/2026:** chỉ tóm tắt lịch sử cũ khi vượt token threshold cấu hình; giữ nguyên lượt gần nhất. Không mặc định tóm tắt mỗi lượt. Giữ nguồn/điều kiện/phủ định/sửa ý khách; không thay lịch sử Core. Chọn ngưỡng/số lượt/token sau chọn model; dành chỗ tool output/câu trả lời.
 - Tóm tắt/lời trước không tự thành nghiệp vụ. Tách khách khai/kết quả xác minh, giữ nguồn. Quyền/phiên bản/dữ liệu động phải kiểm lại khi dùng; context không cấp quyền. Đổi hợp đồng/chủ đề/thu hồi quyền: bỏ nội dung không phù hợp khỏi model context.
-- Cần chốt cập nhật/kiểm tóm tắt/token budget/schema state/ID; retention checkpoint MVP theo [chính sách chung](../configuration-and-data.md#mvp-agent-recovery-retention). Đã chốt [mỗi hội thoại một thread](#conversation-thread-mapping), [tạo query theo context khi chọn tool](#contextual-rag-query); không mặc định model rewrite call riêng mọi lượt. Backend PostgreSQL như trên; memory xuyên hội thoại ngoài phạm vi.
+- Cần chốt cập nhật/kiểm tóm tắt/token budget/schema state/ID; retention checkpoint MVP theo [chính sách chung](../data/configuration-and-data.md#mvp-agent-recovery-retention). Đã chốt [mỗi hội thoại một thread](#conversation-thread-mapping), [tạo query theo context khi chọn tool](#contextual-rag-query); không mặc định model rewrite call riêng mọi lượt. Backend PostgreSQL như trên; memory xuyên hội thoại ngoài phạm vi.
 
 State phục vụ node tiếp tục; không phải mọi trường đều vào model/đã xác minh. Node LLM lưu diễn giải; node Core/RAG lưu kết quả nguồn; code quản lý bộ đếm. Kiểm cấu trúc/tham chiếu/quyền không chứng minh LLM hiểu đúng. Kiểm cập nhật từng trường cần thiết kế; không coi đề xuất cũ đã chốt hết.
 
@@ -1157,7 +1157,7 @@ Rà **31/10/2026**: [bản tổng thể](#design-overview) đã chốt hướng 
 | Vận hành và nghiệm thu model | [Bộ model MVP đã chọn](#managed-model-api), adapter Gemini REST đã có. Còn đo limits, timeout, chất lượng, độ trễ và chi phí theo G4/Task 9; chưa bật prompt cache Private hoặc nghiệm thu production |
 | Chi tiết xác nhận Ticket | Đã chốt [nhóm nội dung tóm tắt kèm bối cảnh bàn giao](#ticket-handoff-summary). Còn schema nội dung khách duyệt, hiệu lực khi nội dung đổi/hết thời gian, quyền Staff và hành vi khi chưa rõ kết quả tạo. Nguyên tắc Core xác nhận/chống trùng/Ticket + outbox đã chốt, không bàn lại |
 | Chính sách quyền khi phiên/trạng thái thay đổi | Logout/hết phiên theo [chính sách tiếp tục run đã nhận](#agent-logout-session-policy); còn triển khai/kiểm tích hợp Core–Agent. Sau Staff dùng [New AI chat riêng](#new-ai-chat-after-staff); giữ kiểm quyền hiện hành/chặn attempt cũ |
-| Chính sách sử dụng/lưu dữ liệu | Đã chốt [system prompt cho hỏi làm rõ/dữ liệu nhạy cảm](#clarification-sensitive-data) ngày 01/11/2026. Phạm vi prompt/synthetic và không thêm bộ lọc định danh đã chốt theo [chính sách model](#mvp-model-data-policy). Còn duyệt corpus/lỗi nguồn, quyền xem và retention log/cache/production. Dữ liệu khôi phục Agent trong MVP theo [chính sách chung](../configuration-and-data.md#mvp-agent-recovery-retention); lịch sử Core theo chính sách riêng. Bắt buộc Private synthetic; không secrets/Private không cần vào prompt/log/Git |
+| Chính sách sử dụng/lưu dữ liệu | Đã chốt [system prompt cho hỏi làm rõ/dữ liệu nhạy cảm](#clarification-sensitive-data) ngày 01/11/2026. Phạm vi prompt/synthetic và không thêm bộ lọc định danh đã chốt theo [chính sách model](#mvp-model-data-policy). Còn duyệt corpus/lỗi nguồn, quyền xem và retention log/cache/production. Dữ liệu khôi phục Agent trong MVP theo [chính sách chung](../data/configuration-and-data.md#mvp-agent-recovery-retention); lịch sử Core theo chính sách riêng. Bắt buộc Private synthetic; không secrets/Private không cần vào prompt/log/Git |
 
 Chi tiết xác nhận Ticket và các chính sách còn mở giữ phạm vi review riêng. Gom chính sách khác với đặc tả kỹ thuật nhưng không tự chọn thay nghiệp vụ. Chỉ hỏi người dùng khi ảnh hưởng quyền/hành vi/dữ liệu hoặc thêm thành phần đáng kể.
 

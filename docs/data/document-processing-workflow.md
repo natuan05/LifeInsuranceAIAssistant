@@ -1,12 +1,12 @@
 # Workflow xử lý tài liệu sản phẩm
 
-Cập nhật **28/10/2026**. Đã thực hiện luồng dưới đây cho toàn bộ bộ nguồn rút gọn; xem [kết quả và giới hạn kiểm tra](../data/public/manulife/processing-review.md). Đầu ra đã được AI hiệu đính/đối chiếu, chưa có người duyệt nghiệp vụ xác nhận.
+Cập nhật **28/10/2026**. Đã thực hiện luồng dưới đây cho toàn bộ bộ nguồn rút gọn; xem [kết quả và giới hạn kiểm tra](../../data/public/manulife/processing-review.md). Đầu ra đã được AI hiệu đính/đối chiếu, chưa có người duyệt nghiệp vụ xác nhận.
 
 ## Phạm vi và ưu tiên
 
-[Bộ nguồn Public hiện tại](../data/public/manulife/README.md) có **13 PDF, 243 trang**: 8 bản điều khoản và 5 ImportantNote. Đã có đủ 13 Markdown: 10 bản từ lớp chữ và 3 bản đọc ảnh (30 trang ảnh). Bản điều khoản mới Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ chiếm 25 trang ảnh.
+[Bộ nguồn Public hiện tại](../../data/public/manulife/README.md) có **13 PDF, 243 trang**: 8 bản điều khoản và 5 ImportantNote. Đã có đủ 13 Markdown: 10 bản từ lớp chữ và 3 bản đọc ảnh (30 trang ảnh). Bản điều khoản mới Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ chiếm 25 trang ảnh.
 
-Phạm vi MVP là **7 sản phẩm: 4 chính, 3 bổ trợ**, theo [danh sách chuẩn](specifications/Agent_Design.md#mvp-products). Hai lựa chọn điều khoản Xanh Ước Mơ xử lý riêng, vẫn tính là một sản phẩm.
+Phạm vi MVP là **7 sản phẩm: 4 chính, 3 bổ trợ**, theo [danh sách chuẩn](../specifications/Agent_Design.md#mvp-products). Hai lựa chọn điều khoản Xanh Ước Mơ xử lý riêng, vẫn tính là một sản phẩm.
 
 TnC là nguồn chính để tra quy tắc, quyền lợi, điều kiện, loại trừ và phí. ImportantNote là nguồn bổ sung; không dùng phần tóm tắt thay điều khoản chi tiết. Giữ riêng sản phẩm, lựa chọn và phiên bản; TnC không thay toàn bộ hợp đồng cá nhân.
 

@@ -6,7 +6,7 @@ Cập nhật **28/10/2026**: **13 PDF, 243 trang, 7 nhóm sản phẩm**; gồm 
 
 - [Kết quả hiệu đính, kiểm tra và vấn đề còn mở](processing-review.md).
 - [Manifest nguồn, đầu ra và từng trang](../manifest-manulife-text.json).
-- [Workflow đang áp dụng](../../../docs/document-processing-workflow.md).
+- [Workflow đang áp dụng](../../../docs/data/document-processing-workflow.md).
 - Đã có đủ 13 Markdown, gồm hai ImportantNote trước đây cần đọc ảnh. Trạng thái là AI đã kiểm tra, chưa được người duyệt nghiệp vụ xác nhận; chưa chia chunk/embedding.
 - TnC UL049 có câu nguồn bị ngắt tại PDF trang 29, đã đánh dấu trong bản trích và manifest.
 

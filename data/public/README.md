@@ -16,7 +16,7 @@ Corpus công khai không có nghĩa ứng dụng cho phép truy cập ẩn danh.
 - Nguồn local: `C:\Users\Admin\Documents\TaiLieuManulife`; giữ nguyên PDF gốc và cấu trúc nhóm sản phẩm.
 - [Danh sách bản trích và kết quả kiểm tra](manulife/README.md).
 - [Manifest truy vết nguồn/trang/checksum](manifest-manulife-text.json).
-- [Workflow xử lý bộ nguồn hiện tại](../../docs/document-processing-workflow.md).
+- [Workflow xử lý bộ nguồn hiện tại](../../docs/data/document-processing-workflow.md).
 - [Kết quả hiệu đính 12 tài liệu và vấn đề nguồn còn mở](manulife/processing-review.md).
 - Ưu tiên lớp chữ; 5 trang ảnh của hai ImportantNote đã được Luna chép và đối chiếu ngày 28/10/2026. Không tự suy đoán phần nguồn thiếu, không coi kiểm tra bằng AI là xác nhận nghiệp vụ.
 - Mỗi bản trích giữ số trang PDF để đối chiếu. Bảng nhiều cột/ô gộp phải giữ cấu trúc hoặc ghi rõ cần kiểm tra; không ghép dữ liệu theo phỏng đoán.

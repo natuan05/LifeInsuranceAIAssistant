@@ -4,7 +4,7 @@
 
 ## Bổ sung bảo vệ dữ liệu Customer — 12/11/2026
 
-Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../configuration-and-data.md#customer-sensitive-data).
+Thông tin liên hệ theo [Ma trận dữ liệu chung](../../../../data/configuration-and-data.md#customer-sensitive-data).
 
 **Thay đổi của phase:** SignedPdfPreview/customer-policies không ghi PDF đã che chỉ vì summary mask. Giữ grant theo actor/version trong memory, không URL ký hoặc profile trong analytics/URL ứng dụng.
 
