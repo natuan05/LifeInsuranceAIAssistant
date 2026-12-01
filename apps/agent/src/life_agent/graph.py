@@ -16,6 +16,7 @@ import json
 import math
 import re
 import unicodedata
+from dataclasses import replace
 from typing import Any, Callable, Mapping, Protocol
 
 from langgraph.graph import END, START, StateGraph
@@ -23,11 +24,11 @@ from langgraph.runtime import Runtime
 
 from . import contracts
 from .config import AgentConfig, ConfigError, RunLimits
-from .context import ModelContext, assemble_context, compact_item
+from .context import ModelContext, assemble_context, compact_item, named_public_products, normalized_words, public_multipart_topics
 from .core_client import BusinessReads, Clock, CoreClient, CoreError, SystemClock, seconds_left
-from .model import ModelAdapter
+from .model import ModelAdapter, ModelReply, ProviderError, TokenUsage
 from .state import STATE_SCHEMA_VERSION, AgentState, TrustedContext, new_conversation, new_work
-from .store import AttemptInvalid, BudgetExhausted, RuntimeStore
+from .store import PROGRESS_STAGES, AttemptInvalid, BudgetExhausted, RuntimeStore
 
 BUSINESS_TOOLS = ("list_contracts", "get_contract_overview")
 RETRIEVAL_TOOLS = ("retrieve_public", "retrieve_private")
@@ -46,6 +47,29 @@ FULL_CHAT_SUMMARY = re.compile(
 SUMMARY_SCOPE_LIMIT = ("Chưa thể tóm tắt từ đầu đến mốc của lượt này. "
                        "Bạn có thể yêu cầu tóm tắt diễn biến gần đây hoặc một đoạn cụ thể.")
 SUMMARY_SCOPE_DRAFT = {"response_type": "CLARIFICATION", "message": SUMMARY_SCOPE_LIMIT, "citations": [], "actions": []}
+_CATALOG_REQUEST = re.compile(r"\b(?:liet ke|bao nhieu|danh sach)\b")
+
+
+def _requests_catalog(question: str) -> bool:
+    words = normalized_words(question)
+    return ("san pham" in words and ("danh muc" in words or "dang hoat dong" in words)
+            and bool(_CATALOG_REQUEST.search(words)))
+
+
+def _catalog_answer(catalog: Mapping[str, Any]) -> dict:
+    total = catalog["total"]
+    lines = [f"Có {total} sản phẩm đang hoạt động."]
+    used_chars = len(lines[0])
+    for product in catalog["products"]:
+        line = "- " + " ".join(product["name"].split())
+        if used_chars + len(line) > 7800:
+            break
+        lines.append(line)
+        used_chars += len(line) + 1
+    shown = len(lines) - 1
+    if shown < total:
+        lines.append(f"Hiển thị {shown} sản phẩm trong phạm vi câu trả lời.")
+    return {"response_type": "ANSWER", "message": "\n".join(lines), "citations": [], "actions": []}
 
 
 def requests_full_chat_summary(text: str) -> bool:
@@ -57,7 +81,7 @@ class RetrievalTools(Protocol):
     """Task 8 engine behind the two retrieval tools. It obtains scope from Core itself; the graph never passes
     document lists, and an AttemptInvalid from Core propagates."""
 
-    def retrieve_public(self, execution: Mapping[str, Any], query: str) -> dict: ...
+    def retrieve_public(self, execution: Mapping[str, Any], query: str, *, product_codes: tuple[str, ...] = ()) -> dict: ...
 
     def retrieve_private(self, execution: Mapping[str, Any], query: str, policy_number: str) -> dict: ...
 
@@ -114,6 +138,104 @@ def check_draft(draft: Mapping[str, Any], channel_type: str, evidence: Mapping[s
     return issues
 
 
+_PERCENT = re.compile(r"(?<![\d.,])\d+(?:[.,]\d+)?\s*(?=\*{0,2}\s*%)")
+_INLINE_REFERENCE = re.compile(r"\[(?:\d+|op-\d+-e\d+(?:\s*,\s*op-\d+-e\d+)*)\]", re.IGNORECASE)
+
+
+def _percentages(text: str) -> set[str]:
+    return {value.strip().replace(",", ".") for value in _PERCENT.findall(text)}
+
+
+def _quote_match_text(text: str) -> str:
+    return " ".join(unicodedata.normalize("NFC", text).replace("*", "").casefold().split())
+
+
+def _matching_paragraphs(content: str, quote: str) -> list[str]:
+    paragraphs = [(p.strip(), _quote_match_text(p)) for p in re.split(r"\n\s*\n", content) if p.strip()]
+    text = " ".join(normalized for _, normalized in paragraphs)
+    start = text.find(quote)
+    if start < 0 or text.find(quote, start + 1) >= 0:
+        return []
+    end = start + len(quote)
+    offset = 0
+    matched = []
+    for paragraph, normalized in paragraphs:
+        next_offset = offset + len(normalized)
+        if offset < end and next_offset > start:
+            matched.append(paragraph)
+        offset = next_offset + 1
+    return matched
+
+
+def _terms_paragraphs(section: dict, evidence: Mapping[str, dict], product_code: str) -> tuple[str, list[str]]:
+    quotes = section.get("verbatim_quotes")
+    if not isinstance(quotes, list) or not quotes:
+        return "", []
+    passages: dict[str, str] = {}
+    refs: dict[tuple, str] = {}
+    for item in quotes:
+        if not isinstance(item, dict):
+            continue
+        ref, quote = item.get("evidence_id"), item.get("quote")
+        source = evidence.get(ref) if isinstance(ref, str) else None
+        if (not source or source.get("product_code") != product_code or source["document_type"] != "TERMS"
+                or not isinstance(quote, str) or not _percentages(quote)):
+            continue
+        matches = _matching_paragraphs(source["content"], _quote_match_text(quote))
+        if not matches:
+            continue
+        passages.update((_quote_match_text(passage), passage) for passage in matches)
+        location = source["location"]
+        citation_key = (source["document_id"], source["document_version"],
+                        tuple(location.get("pages", [])), location.get("anchor"))
+        refs.setdefault(citation_key, ref)
+    return "\n\n".join(passages.values()), list(refs.values())
+
+
+def _public_product_draft(draft: dict, sections: Any, context: ModelContext) -> dict:
+    """Compose only from product sections whose source IDs were visible to the model in this call."""
+    evidence = {item["evidence_id"]: item for output in context.retrieval_results
+                if output["tool"] == "retrieve_public" for item in output["evidence"]}
+    topics = context.public_topics
+    group_field = "topic_code" if topics else "product_code"
+    targets = topics or context.public_products
+    by_group: dict[str, list[dict]] = {}
+    for section in sections if isinstance(sections, list) else []:
+        if isinstance(section, dict) and isinstance(section.get(group_field), str):
+            by_group.setdefault(section[group_field], []).append(section)
+    citations: list[dict] = []
+    paragraphs = [f"**{context.public_products[0]['name']}**"] if topics else []
+    for target in targets:
+        heading = f"**{target['name']}**"
+        product_code = context.public_products[0]["code"] if topics else target["code"]
+        missing = target["name"].lower() if topics else "quyền lợi được hỏi"
+        body = f"Chưa xác định được {missing} từ tài liệu hiện có."
+        choices = by_group.get(target["code"], [])
+        if len(choices) == 1:
+            item = choices[0]
+            message, refs = item.get("message"), item.get("evidence_ids")
+            if context.public_rate_quotes:
+                message, refs = _terms_paragraphs(item, evidence, product_code)
+            if isinstance(message, str) and message.strip() and isinstance(refs, list) and refs and all(
+                isinstance(ref, str) and ref in evidence and evidence[ref].get("product_code") == product_code
+                for ref in refs
+            ):
+                refs = list(dict.fromkeys(refs))
+                source_text = "\n".join(evidence[ref]["content"] for ref in refs)
+                numbers = {c["evidence_id"]: number for number, c in enumerate(citations, start=1)}
+                added = [ref for ref in refs if ref not in numbers]
+                message = _INLINE_REFERENCE.sub("", message).strip()
+                if message and _percentages(message) <= _percentages(source_text) and len(numbers) + len(added) <= 20:
+                    numbers.update((ref, number) for number, ref in enumerate(added, start=len(numbers) + 1))
+                    markers = " ".join(f"[{numbers[ref]}]" for ref in refs)
+                    rendered = f"{message} {markers}"
+                    if len(rendered) <= 7000 // len(targets):
+                        body = rendered
+                        citations.extend({"evidence_id": ref} for ref in added)
+        paragraphs.append(f"{heading}\n\n{body}")
+    return {**draft, "message": "\n\n".join(paragraphs), "citations": citations}
+
+
 def _namespace_evidence(result: dict, operation_id: str) -> dict:
     """Evidence ids are unique per message: prefix them with the operation that produced them."""
     mapping = {e["evidence_id"]: f"{operation_id}-E{position}"
@@ -157,8 +279,29 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
         if store.usage(message_id).get("model_tokens", 0) > limits.turn_token_budget:
             raise _Stop("BUDGET_EXHAUSTED")
 
-    def add_error(work: dict, source: str, code: str, operation_id: str | None) -> None:
-        work["errors"] = (work["errors"] + [{"source": source, "code": code, "operation_id": operation_id}])[-20:]
+    def add_error(work: dict, source: str, code: str, operation_id: str | None, *, http_status: int | None = None) -> None:
+        error = {"source": source, "code": code, "operation_id": operation_id}
+        if http_status is not None:
+            error["http_status"] = http_status
+        work["errors"] = (work["errors"] + [error])[-20:]
+
+    def record_model_usage(work: dict, message_id: str, operation: str, usage: TokenUsage) -> None:
+        # Gemini can omit usage metadata. Keep the estimate when actual usage is unknown.
+        if usage.total > 0:
+            store.settle(message_id, "model_tokens", operation, usage.total)
+        work["counters"]["input_tokens"] += usage.input_tokens
+        work["counters"]["output_tokens"] += usage.output_tokens
+        work["counters"]["thinking_tokens"] += usage.thinking_tokens
+
+    def record_provider_error(work: dict, message_id: str, operation: str, error: ProviderError) -> None:
+        add_error(work, "MODEL", error.code, operation, http_status=error.status)
+        if error.usage is not None:
+            record_model_usage(work, message_id, operation, error.usage)
+
+    def record_progress(work: dict, execution: Mapping[str, Any], stage: str) -> None:
+        emitted = store.persist_progress(execution, stage)
+        if emitted is not None or PROGRESS_STAGES.index(stage) > PROGRESS_STAGES.index(work["progress"]):
+            work["progress"] = stage
 
     # ------------------------------------------------------------------ Prepare
     def prepare(state: AgentState, runtime: Runtime[TrustedContext]) -> dict:
@@ -193,13 +336,13 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
         linked_status = state.get("linked_status", "NONE")
         try:
             guard(work, limits)
+            record_progress(work, execution, "PREPARING")
             recent = _sync_history(execution, conversation, recent, limits)
             linked, linked_status, linked_tail_sync = _sync_linked(execution, conversation, linked, linked_tail_sync, limits)
             _reconcile_pending(conversation, recent)
             recent = _summarize_if_needed(work, conversation, recent, message_id, limits)
         except _Stop as stop:
             update["failure"] = stop.failure
-        work["progress"] = "PREPARING"
         sync_counters(work, message_id)
         return {**update, "work": work, "conversation": conversation, "recent_history": recent,
                 "linked_history": linked, "linked_status": linked_status, "linked_tail_sync": linked_tail_sync,
@@ -373,10 +516,12 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                 return None
             try:
                 reply = model.summarize(part, max_chars=max_output)
+            except ProviderError as error:
+                record_provider_error(work, message_id, operation, error)
+                return None
             except Exception:
                 return None
-            store.settle(message_id, "model_tokens", operation, reply.usage.total)
-            _count_tokens(work, reply)
+            record_model_usage(work, message_id, operation, reply.usage)
             check_model_limits(message_id, limits)
             if not reply.complete or not isinstance(reply.output, str) or not reply.output.strip() or len(reply.output) > max_output:
                 return None
@@ -420,11 +565,13 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
         max_output = min(4000, config.history_summary_threshold_chars)
         try:
             reply = model.summarize(material, max_chars=max_output)
+        except ProviderError as error:
+            record_provider_error(work, message_id, operation, error)
+            return recent
         except Exception:
             add_error(work, "MODEL", "SUMMARY_FAILED", None)
             return recent
-        store.settle(message_id, "model_tokens", operation, reply.usage.total)
-        _count_tokens(work, reply)
+        record_model_usage(work, message_id, operation, reply.usage)
         check_model_limits(message_id, limits)
         if not reply.complete or not isinstance(reply.output, str) or not reply.output.strip() or len(reply.output) > max_output:
             add_error(work, "MODEL", "SUMMARY_FAILED", None)
@@ -433,10 +580,24 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
         conversation["history_summary"] = {"text": reply.output, "covers_through": covers}
         return [i for i in recent if int(i["position"]) > int(covers)]
 
-    def _count_tokens(work, reply) -> None:
-        work["counters"]["input_tokens"] += reply.usage.input_tokens
-        work["counters"]["output_tokens"] += reply.usage.output_tokens
-        work["counters"]["thinking_tokens"] += reply.usage.thinking_tokens
+    def request_decision(context: ModelContext, work: dict, message_id: str, limits: RunLimits,
+                         operation: str) -> ModelReply:
+        remaining = seconds_left(clock, limits)
+        if remaining <= 0:
+            raise _Stop("DEADLINE_EXCEEDED")
+        try:
+            reply = model.decide(replace(context, request_timeout_s=remaining))
+        except ProviderError as error:
+            record_provider_error(work, message_id, operation, error)
+            check_model_limits(message_id, limits)
+            raise
+        except Exception:
+            add_error(work, "MODEL", "MODEL_ERROR", operation)
+            check_model_limits(message_id, limits)
+            raise _Stop("MODEL_ERROR", retryable=True) from None
+        record_model_usage(work, message_id, operation, reply.usage)
+        check_model_limits(message_id, limits)
+        return reply
 
     # ------------------------------------------------------------------ Agent
     def agent(state: AgentState, runtime: Runtime[TrustedContext]) -> dict:
@@ -451,6 +612,20 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
         full_summary_requested = bool(state.get("full_summary_requested"))
         try:
             guard(work, limits)
+            if execution["channel_type"] == "CUSTOMER_SUPPORT" and _requests_catalog(work["original_question"]):
+                record_progress(work, execution, "LOOKING_UP")
+                try:
+                    catalog = reads.active_catalog(execution, limits, f"catalog-{work['counters']['graph_steps']}")
+                except BudgetExhausted:
+                    raise _Stop("BUDGET_EXHAUSTED") from None
+                if isinstance(catalog, CoreError):
+                    code = {"NOT_AUTHORIZED": "PERMISSION_DENIED", "INVALID_ATTEMPT": "ATTEMPT_INVALID"}.get(
+                        catalog.code, "SOURCE_UNAVAILABLE")
+                    raise _Stop(code, retryable=catalog.transient)
+                record_progress(work, execution, "COMPOSING")
+                sync_counters(work, message_id)
+                return {"draft": _catalog_answer(catalog), "decision": None, "work": work,
+                        "conversation": conversation, "trace": trace, "finishing": True}
             usage = store.usage(message_id)
             available = []
             if usage.get("retrieval_calls", 0) < limits.retrieval_calls_max:
@@ -461,9 +636,19 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                 finishing = True
             view_state = {**state, "work": work, "conversation": conversation}
             context = assemble_context(view_state, execution, config, finishing=finishing, available_tools=available)
+            searched = {output["arguments"]["query"] for output in context.retrieval_results
+                        if output["tool"] == "retrieve_public"}
+            if searched and "retrieve_public" in context.tools:
+                next_query = next((topic["query"] for topic in context.public_topics if topic["query"] not in searched), None)
+                if next_query:
+                    sync_counters(work, message_id)
+                    return {"decision": {"tool": "retrieve_public", "arguments": {"query": next_query}}, "draft": None,
+                            "work": work, "conversation": conversation, "trace": trace}
             copilot = execution["channel_type"] == "STAFF_COPILOT"
             full_summary = copilot and (full_summary_requested
                                         or requests_full_chat_summary(work["original_question"]))
+            if work["source_outputs"] or finishing or full_summary:
+                record_progress(work, execution, "COMPOSING")
             if full_summary:
                 linked = context.linked_source
                 if linked and linked["status"] == "SYNCED" and (context.overflow or not linked["coverage"]["includes_start"]) and not rollup:
@@ -481,6 +666,7 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
             tokens_left = limits.turn_token_budget - usage.get("model_tokens", 0)
             if not finishing and tokens_left - estimate < limits.finish_reserve_tokens:
                 finishing = True
+                record_progress(work, execution, "COMPOSING")
                 context = assemble_context(view_state, execution, config, finishing=True, available_tools=available)
                 estimate = tokens_for(context.size_chars)
             operation = f"model-{usage.get('model_calls', 0) + 1}"
@@ -494,12 +680,35 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                             "work": work, "conversation": conversation, "trace": trace}
                 raise _Stop("BUDGET_EXHAUSTED")
             try:
-                reply = model.decide(context)
-            except Exception:
-                raise _Stop("MODEL_ERROR", retryable=True)
-            store.settle(message_id, "model_tokens", operation, reply.usage.total)
-            _count_tokens(work, reply)
-            check_model_limits(message_id, limits)
+                reply = request_decision(context, work, message_id, limits, operation)
+            except ProviderError as error:
+                if not error.retry_generation:
+                    raise _Stop("MODEL_ERROR") from None
+                usage = store.usage(message_id)
+                calls_left = limits.model_calls_max - usage.get("model_calls", 0)
+                tokens_left = limits.turn_token_budget - usage.get("model_tokens", 0)
+                if not finishing and (calls_left == 1 or tokens_left - estimate < limits.finish_reserve_tokens):
+                    finishing = True
+                    context = assemble_context(view_state, execution, config, finishing=True, available_tools=available)
+                    estimate = tokens_for(context.size_chars)
+                if calls_left <= 0 or tokens_left < estimate:
+                    raise _Stop("MODEL_ERROR", retryable=True) from None
+                check_model_limits(message_id, limits)
+                # The per-message ledger keeps this retry spent across graph replays and worker restarts.
+                operation = "model-retry"
+                try:
+                    reservation = store.reserve(message_id, "model_calls", operation)
+                    if not reservation.created:
+                        raise _Stop("MODEL_ERROR", retryable=True)
+                    store.reserve(message_id, "model_tokens", operation, estimate)
+                except BudgetExhausted:
+                    raise _Stop("MODEL_ERROR", retryable=True) from None
+                if finishing:
+                    record_progress(work, execution, "COMPOSING")
+                try:
+                    reply = request_decision(context, work, message_id, limits, operation)
+                except ProviderError as retry_error:
+                    raise _Stop("MODEL_ERROR", retryable=retry_error.retry_generation) from None
             output = reply.output
             linked = context.linked_source
             summary_scope = reply.notes.get("summary_scope")
@@ -515,6 +724,17 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                 output = copy.deepcopy(SUMMARY_SCOPE_DRAFT)
             else:
                 _apply_notes(reply.notes, work, conversation, state)
+            if isinstance(output, dict) and "tool" not in output and output.get("response_type") == "ANSWER" and context.public_products:
+                public_results = [o for o in work["source_outputs"] if o["tool"] == "retrieve_public" and not o["replaced"]]
+                legacy = bool(public_results) and all(
+                    o["result"]["evidence"] and all("product_code" not in e for e in o["result"]["evidence"])
+                    for o in public_results
+                )
+                if (not public_results or legacy) and "retrieve_public" in context.tools:
+                    output = {"tool": "retrieve_public", "arguments": {"query": context.question[:1000]}}
+                else:
+                    section_key = "topic_sections" if context.public_topics else "product_sections"
+                    output = _public_product_draft(output, reply.notes.get(section_key), context)
             if not contracts.is_valid("AgentDecision", output):
                 raise _Stop("OUTPUT_INVALID")  # e.g. several tools, unknown tool, identity/scope fields
             if "tool" in output and finishing:
@@ -522,7 +742,6 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
             update = {"decision": output, "draft": None} if "tool" in output else {"draft": output, "decision": None}
         except _Stop as stop:
             update = {"failure": stop.failure}
-        work["progress"] = "COMPOSING" if update.get("draft") else work["progress"]
         sync_counters(work, message_id)
         return {**update, "work": work, "conversation": conversation, "finishing": finishing, "trace": trace,
                 "linked_rollup": rollup, "full_summary_requested": full_summary_requested}
@@ -561,6 +780,7 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
         update: dict[str, Any] = {"decision": None}
         try:
             guard(work, limits)
+            record_progress(work, execution, "LOOKING_UP")
             # Unique per execution: a replay after a crash runs Prepare again, so the step number (and therefore the
             # ledger operation id) differs and a reservation spent before the crash is never granted again.
             operation = f"op-{work['counters']['graph_steps']}"
@@ -573,7 +793,22 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                     store.reserve(message_id, "retrieval_calls", operation)
                     try:
                         if tool == "retrieve_public":
-                            raw = retrieval.retrieve_public(execution, arguments["query"])
+                            query = arguments["query"]
+                            targets = named_public_products(work["original_question"])
+                            if execution["channel_type"] == "CUSTOMER_SUPPORT" and targets:
+                                if not work["source_outputs"]:
+                                    topics = public_multipart_topics(work["original_question"])
+                                    if topics:
+                                        query = topics[0]["query"]
+                                        arguments = {**arguments, "query": query}
+                                mentions = {p["code"] for p in named_public_products(query)}
+                                prior = any(o["tool"] == "retrieve_public" and not o["replaced"]
+                                            for o in work["source_outputs"])
+                                codes = tuple(p["code"] for p in targets if not prior or p["code"] in mentions)
+                                raw = retrieval.retrieve_public(execution, query,
+                                                                product_codes=codes or tuple(p["code"] for p in targets))
+                            else:
+                                raw = retrieval.retrieve_public(execution, query)
                         else:
                             raw = retrieval.retrieve_private(execution, arguments["query"], arguments["policy_number"])
                         result = _namespace_evidence(contracts.validate("RetrievalResult", raw), operation)
@@ -606,7 +841,6 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                     add_error(work, "TOOL", f"{tool.upper()}_{result['status']}", operation)
         except _Stop as stop:
             update["failure"] = stop.failure
-        work["progress"] = "LOOKING_UP"
         sync_counters(work, message_id)
         return {**update, "work": work, "conversation": conversation, "trace": trace}
 
@@ -644,8 +878,8 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
         if failure is not None:
             event = store.persist_final(execution, {"failure": failure})
             return {"event": event, "failure": failure, "result": None, "finalize_issue": None, "work": work, "trace": trace}
+        record_progress(work, execution, "COMPOSING")
         _update_pending(conversation, work, execution, result)
-        work["progress"] = "COMPOSING"
         sync_counters(work, message_id)
         contracts.validate("MessageWork", work)
         contracts.validate("ConversationContext", conversation)

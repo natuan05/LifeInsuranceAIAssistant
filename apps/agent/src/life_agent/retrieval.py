@@ -3,6 +3,7 @@
 
 - Scope is Core's DocumentScope: exact document/version pairs (plus policy for Private). Every SQL statement — keyword,
   vector, row fetch, parent and reference expansion — joins those pairs before ranking or capping.
+- For named Public products, search each product inside the granted pairs and interleave the rankings within one result.
 - PostgreSQL full-text search + pgvector + Reciprocal Rank Fusion. No BM25. FTS config, query mode, candidate counts,
   RRF constant and expansion caps come from a versioned SearchConfig; none is an approved default.
 - Embedding outage -> keyword-only with degraded=true. Keyword/database failure -> ERROR (vector-only is not chosen).
@@ -15,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import dataclass, fields
+from itertools import zip_longest
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from . import contracts
@@ -89,6 +91,9 @@ class IndexReader(Protocol):
     def profile(self, pairs: Sequence[ScopePair], access_scope: str) -> dict[tuple[str, str], list[dict[str, Any]]]:
         """(document, version) -> complete embedding identities plus stored_dimensions of child rows."""
 
+    def product_codes(self, pairs: Sequence[ScopePair], access_scope: str, timeout_ms: int) -> dict[ScopePair, str]:
+        """Product metadata consistent across the index rows of each granted pair."""
+
     def keyword(self, query: str, pairs: Sequence[ScopePair], access_scope: str, config: SearchConfig) -> list[str]: ...
 
     def vector(self, values: Sequence[float], embedding_identity: Mapping[str, Any], pairs: Sequence[ScopePair], access_scope: str,
@@ -132,7 +137,8 @@ class SearchEngine:
         self._embedding = embedding_config
         self.last_trace: dict[str, Any] = {}
 
-    def search(self, query: str, scope: Mapping[str, Any], config: SearchConfig) -> dict[str, Any]:
+    def search(self, query: str, scope: Mapping[str, Any], config: SearchConfig, *,
+               product_codes: Sequence[str] = ()) -> dict[str, Any]:
         """query + Core DocumentScope -> RetrievalResult (six fields)."""
         self.last_trace = {"degraded": False}
         if scope["decision"] == "DENIED":
@@ -141,7 +147,22 @@ class SearchEngine:
         pairs = [ScopePair(d["document_id"], d["document_version"], d["policy_id"]) for d in scope["documents"]]
         if not pairs:
             return _result("NO_SOURCE")
+        scoped_products = access == "PUBLIC" and bool(product_codes)
+        products_by_document: dict[tuple[str, str], str] = {}
         try:
+            groups = [pairs]
+            if scoped_products:
+                products = self._index.product_codes(pairs, access, config.statement_timeout_ms)
+                grouped_pairs: dict[str, list[ScopePair]] = {code: [] for code in product_codes}
+                for pair in pairs:
+                    code = products.get(pair)
+                    if code is not None and code in grouped_pairs:
+                        grouped_pairs[code].append(pair)
+                        products_by_document[(pair.document_id, pair.document_version)] = code
+                groups = [group for group in grouped_pairs.values() if group]
+                pairs = [pair for group in groups for pair in group]
+                if not pairs:
+                    return _result("NO_SOURCE")
             profile = self._index.profile(pairs, access)
         except SearchUnavailable:
             return _error("SEARCH_UNAVAILABLE", True)
@@ -155,7 +176,7 @@ class SearchEngine:
                     "reason": "Tài liệu trong phạm vi chưa được lập chỉ mục tìm kiếm."}
                    for p in pairs if p not in indexed]
 
-        degraded, vector_ids = False, []
+        degraded = False
         try:
             vector = self._embedder.embed_query(query, self._embedding)
         except Exception as error:  # noqa: BLE001 - only provider outages fall back
@@ -166,19 +187,30 @@ class SearchEngine:
                 return _error("INTERNAL", False)
         if vector is not None and {k: vector[k] for k in self._embedding.identity()} != self._embedding.identity():
             return _error("EMBEDDING_INCOMPATIBLE", False)
+        keyword_ids, vector_ids, group_rankings = [], [], []
+        indexed_pairs = set(indexed)
         try:
-            keyword_ids = self._index.keyword(query, indexed, access, config)
-            if vector is not None:
-                vector_ids = self._index.vector(vector["values"], self._embedding.identity(), indexed, access, config)
+            for group in groups:
+                available = [pair for pair in group if pair in indexed_pairs]
+                if not available:
+                    continue
+                keyword = self._index.keyword(query, available, access, config)
+                semantic = (self._index.vector(vector["values"], self._embedding.identity(), available, access, config)
+                            if vector is not None else [])
+                keyword_ids.extend(keyword)
+                vector_ids.extend(semantic)
+                group_rankings.append([item for item, _ in rrf([keyword, semantic], config.rrf_k)])
         except SearchUnavailable:
             return _error("SEARCH_UNAVAILABLE", True)
-        fused = rrf([keyword_ids, vector_ids], config.rrf_k)[: config.fused_candidates]
+        # Interleave before the global cap so one product cannot consume another product's initial candidates.
+        fused = [item for candidates in zip_longest(*group_rankings) for item in candidates
+                 if item is not None][:config.fused_candidates]
         self.last_trace = {"degraded": degraded, "keyword": keyword_ids, "vector": vector_ids,
-                           "fused": [i for i, _ in fused]}
+                           "fused": fused}
         if not fused:
             return _result("NO_MATCH", degraded=degraded)
         try:
-            evidence, issues = self._assemble([i for i, _ in fused], indexed, access, config)
+            evidence, issues = self._assemble(fused, indexed, access, config, products_by_document=products_by_document)
         except SearchUnavailable:
             return _error("SEARCH_UNAVAILABLE", True)
         if not evidence:
@@ -187,49 +219,68 @@ class SearchEngine:
 
     # ------------------------------------------------------------------ evidence assembly
 
-    def _assemble(self, ranked: list[str], pairs: list[ScopePair], access: str, config: SearchConfig
+    def _assemble(self, ranked: list[str], pairs: list[ScopePair], access: str, config: SearchConfig, *,
+                  products_by_document: Mapping[tuple[str, str], str] | None = None
                   ) -> tuple[list[dict], list[dict]]:
         rows = self._index.rows(ranked, pairs, access)
-        children = [rows[i] for i in ranked if i in rows]
+        children = [rows[i] for i in ranked if i in rows and _matches_product(rows[i], products_by_document)]
         parents: dict[str, Row] = {}
         if config.parent_expansion:
             keys = list(dict.fromkeys(r.metadata["parent_key"] for r in children if r.metadata.get("parent_key")))
-            parents = self._index.parents(keys, pairs, access)
+            parents = {key: row for key, row in self._index.parents(keys, pairs, access).items()
+                       if _matches_product(row, products_by_document)}
+        first_child_sizes: dict[str, int] = {}
+        if products_by_document:
+            for child in children:
+                code = products_by_document[(child.document_id, child.document_version)]
+                first_child_sizes.setdefault(code, len(child.content))
         evidence, issues, used_chars = [], [], 0
         emitted_parents: set[str] = set()
-        seen_content: set[str] = set()
+        seen_content: set[tuple[str | None, str]] = set()
         emitted_keys: set[str] = set()
         chosen_rows: list[Row] = []
         for child in children:
             if len(evidence) >= config.max_evidence:
                 break
             parent = parents.get(child.metadata.get("parent_key") or "")
+            if products_by_document and parent is not None and (parent.document_id, parent.document_version) != (
+                    child.document_id, child.document_version):
+                parent = None
             if parent is not None and parent.metadata["chunk_key"] in emitted_parents:
                 continue  # already covered by its parent passage
             unit = parent if parent is not None and len(parent.content) <= config.parent_max_chars else child
-            digest = hashlib.sha256(unit.content.encode()).hexdigest()
+            digest = _content_key(unit, products_by_document)
             if digest in seen_content:
                 continue
-            if evidence and used_chars + len(unit.content) > config.max_evidence_chars:
-                if unit is parent and used_chars + len(child.content) <= config.max_evidence_chars:
-                    unit = child
-                    digest = hashlib.sha256(unit.content.encode()).hexdigest()
-                else:
+            room = config.max_evidence_chars - used_chars
+            if products_by_document:
+                code = products_by_document[(child.document_id, child.document_version)]
+                first_size = first_child_sizes.pop(code, None)
+                if first_size is not None:
+                    # Prefer the parent only if there is room for the other groups' first child passages too.
+                    room -= min(sum(first_child_sizes.values()), max(0, room - first_size))
+            if (evidence or products_by_document) and len(unit.content) > room:
+                if unit is not parent or len(child.content) > room:
+                    continue
+                unit = child
+                digest = _content_key(unit, products_by_document)
+                if products_by_document and digest in seen_content:
                     continue
             seen_content.add(digest)
             if unit is parent:
                 emitted_parents.add(parent.metadata["chunk_key"])
-            evidence.append(_evidence(unit))
+            evidence.append(_evidence(unit, access))
             chosen_rows.append(unit)
             emitted_keys.add(unit.metadata["chunk_key"])
             used_chars += len(unit.content)
             issues.extend(_source_issues(unit))
         issues.extend(self._expand_refs(chosen_rows, pairs, access, config, evidence, emitted_keys,
-                                        seen_content, used_chars))
+                                        seen_content, used_chars, products_by_document))
         return evidence, _dedupe(issues)
 
     def _expand_refs(self, chosen: list[Row], pairs: list[ScopePair], access: str, config: SearchConfig,
-                     evidence: list[dict], emitted_keys: set[str], seen: set[str], used_chars: int
+                     evidence: list[dict], emitted_keys: set[str], seen: set[tuple[str | None, str]], used_chars: int,
+                     products_by_document: Mapping[tuple[str, str], str] | None
                      ) -> list[dict]:
         issues: list[dict] = []
         in_scope = {(p.document_id, p.document_version) for p in pairs}
@@ -264,7 +315,8 @@ class SearchEngine:
                                      "Chưa lấy mục được dẫn chiếu vì đã đạt giới hạn mở rộng."))
                 continue
             expanded += 1  # the cap bounds database lookups too, including missing targets
-            rows = self._index.section(doc, ver, section_key, pairs, access)
+            rows = [row for row in self._index.section(doc, ver, section_key, pairs, access)
+                    if _matches_product(row, products_by_document)]
             if not rows:
                 issues.append(_issue("REFERENCE_TARGET_MISSING", origin, raw, "Mục được dẫn chiếu không có trong chỉ mục."))
                 continue
@@ -272,7 +324,7 @@ class SearchEngine:
             if not rows:
                 continue
             for target in rows:
-                digest = hashlib.sha256(target.content.encode()).hexdigest()
+                digest = _content_key(target, products_by_document)
                 if digest in seen:
                     continue
                 if len(evidence) >= config.max_evidence or used_chars + len(target.content) > config.max_evidence_chars:
@@ -280,7 +332,7 @@ class SearchEngine:
                                          "Mục được dẫn chiếu chỉ lấy được một phần do giới hạn ngữ cảnh."))
                     break
                 seen.add(digest)
-                evidence.append(_evidence(target))
+                evidence.append(_evidence(target, access))
                 emitted_keys.add(target.metadata["chunk_key"])
                 used_chars += len(target.content)
                 issues.extend(_source_issues(target))
@@ -307,10 +359,33 @@ def _location(row: Row) -> dict[str, Any]:
     return location or {"anchor": meta["section_key"][:200]}
 
 
-def _evidence(row: Row) -> dict[str, Any]:
-    return {"evidence_id": row.metadata["evidence_key"], "document_id": row.document_id,
-            "document_version": row.document_version, "title": row.metadata["title"][:255],
-            "document_type": row.metadata["doc_type"], "location": _location(row), "content": row.content[:8000]}
+def _product_code(row: Row) -> str | None:
+    product = row.metadata.get("product")
+    code = product.get("code") if isinstance(product, dict) else None
+    return code if isinstance(code, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,49}", code) else None
+
+
+def _matches_product(row: Row, products_by_document: Mapping[tuple[str, str], str] | None) -> bool:
+    if not products_by_document:
+        return True
+    # An index version may be replaced between lookup and assembly. Only emit rows with the resolved product.
+    code = products_by_document.get((row.document_id, row.document_version))
+    return code is not None and _product_code(row) == code
+
+
+def _content_key(row: Row, products_by_document: Mapping[tuple[str, str], str] | None) -> tuple[str | None, str]:
+    code = products_by_document.get((row.document_id, row.document_version)) if products_by_document else None
+    return code, hashlib.sha256(row.content.encode()).hexdigest()
+
+
+def _evidence(row: Row, access_scope: str) -> dict[str, Any]:
+    evidence = {"evidence_id": row.metadata["evidence_key"], "document_id": row.document_id,
+                "document_version": row.document_version, "title": row.metadata["title"][:255],
+                "document_type": row.metadata["doc_type"], "location": _location(row), "content": row.content[:8000]}
+    code = _product_code(row) if access_scope == "PUBLIC" else None
+    if code is not None:
+        evidence["product_code"] = code
+    return evidence
 
 
 def _issue(code: str, row: Row, reference: str | None, reason: str) -> dict[str, Any]:
@@ -398,6 +473,17 @@ class PgIndexReader:
         for doc, ver, identity, dimensions in rows:
             out.setdefault((doc, ver), []).append({**(identity or {}), "stored_dimensions": dimensions})
         return out
+
+    def product_codes(self, pairs, access_scope, timeout_ms):
+        product = "c.metadata #>> '{product,code}'"
+        rows = self._query(
+            f"SELECT c.document_id::text, c.document_version, c.policy_id::text, min({product}) "
+            f"FROM rag.rag_knowledge_chunks c {_SCOPE_JOIN} WHERE c.access_scope = %(access)s "
+            f"GROUP BY 1, 2, 3 HAVING count({product}) = count(*) AND min({product}) = max({product}) "
+            "AND bool_and(jsonb_typeof(c.metadata #> '{product,code}') = 'string')",
+            self._params(pairs, access_scope), timeout_ms,
+        )
+        return {ScopePair(doc, ver, policy): code for doc, ver, policy, code in rows}
 
     def keyword(self, query, pairs, access_scope, config):
         terms = query_terms(query)
@@ -500,14 +586,16 @@ class RetrievalService:
             return None
         return scope
 
-    def _run(self, execution, kind, query, policy_number) -> dict[str, Any]:
+    def _run(self, execution, kind, query, policy_number, *, product_codes=()) -> dict[str, Any]:
         scope = self._scope(execution, kind, policy_number)
         if scope is None:
             return _error("SCOPE_UNAVAILABLE", True)
-        return contracts.validate("RetrievalResult", self._engine.search(query, scope, self._config))
+        return contracts.validate("RetrievalResult", self._engine.search(query, scope, self._config,
+                                                                         product_codes=product_codes))
 
-    def retrieve_public(self, execution: Mapping[str, Any], query: str) -> dict[str, Any]:
-        return self._run(execution, "PUBLIC", query, None)
+    def retrieve_public(self, execution: Mapping[str, Any], query: str, *,
+                        product_codes: Sequence[str] = ()) -> dict[str, Any]:
+        return self._run(execution, "PUBLIC", query, None, product_codes=product_codes)
 
     def retrieve_private(self, execution: Mapping[str, Any], query: str, policy_number: str) -> dict[str, Any]:
         return self._run(execution, "PRIVATE", query, policy_number)

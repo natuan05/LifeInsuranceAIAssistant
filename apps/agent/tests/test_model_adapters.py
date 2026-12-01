@@ -11,6 +11,7 @@ from life_agent import contracts
 from life_agent.context import ModelContext
 from life_agent.model import (EmbeddingConfig, GeminiEmbedding, GeminiHttp, GeminiModel, GenerationConfig, ProviderError,
                               envelope_to_decision)
+from fakes import Harness, ManualClock, config, run_request
 
 KEY = "test-key-not-real"
 
@@ -25,7 +26,7 @@ class Opener:
         step = self.responses.pop(0)
         if isinstance(step, BaseException):
             raise step
-        return io.BytesIO(json.dumps(step).encode())
+        return io.BytesIO(step if isinstance(step, bytes) else json.dumps(step).encode())
 
 
 def body(opener, i=0):
@@ -121,10 +122,7 @@ def test_answer_envelope_becomes_a_valid_draft_with_proposals():
     assert notes["assessment"]["sufficiency"] == "INSUFFICIENT"
 
 
-def test_unparseable_output_is_left_for_the_graph_contract_check():
-    opener = Opener({"candidates": [{"content": {"parts": [{"text": "không phải JSON"}]}}], "usageMetadata": {}})
-    out = GeminiModel(gen_config(), http=GeminiHttp(KEY, opener=opener)).decide(context())
-    assert not contracts.is_valid("AgentDecision", out.output)
+def test_envelope_kind_and_payload_mismatch_fails_contract_check():
     mismatch, _ = envelope_to_decision({**TOOL, "kind": "ANSWER"})
     assert not contracts.is_valid("AgentDecision", mismatch)
 
@@ -158,3 +156,190 @@ def test_offline_document_embedding_waits_out_outages_but_queries_never_retry():
     assert len(adapter.embed_documents(["a"], emb_config())) == 1 and adapter.retries == 1 and waits == [2.0]
     with pytest.raises(ProviderError):
         adapter.embed_query("q", emb_config())  # retrieval falls back to keyword-only instead
+
+
+_PROVIDER_DETAIL = "mock-provider-body-never-expose"
+_ANSWER = {**TOOL, "kind": "ANSWER", "tool": None, "answer": {
+    "response_type": "ANSWER", "message": "Đã nhận câu hỏi.", "citations": [], "handoff": None, "ticket": None,
+}}
+
+
+def provider_http_error(status):
+    return urllib.error.HTTPError("u", status, _PROVIDER_DETAIL, {}, io.BytesIO(_PROVIDER_DETAIL.encode()))
+
+
+@pytest.mark.parametrize("response", [b"not JSON", ["json array"], {"usageMetadata": [12]},
+                                       {"usageMetadata": {"promptTokenCount": -1}},
+                                       reply(TOOL, usage={"promptTokenCount": 2 ** 63}), {"candidates": ["invalid"]},
+                                       {"candidates": [{"content": {"parts": [{"text": 42}]}}]}])
+def test_invalid_provider_response_shapes_raise_filtered_bad_response(response):
+    model = GeminiModel(gen_config(), http=GeminiHttp(KEY, opener=Opener(response)))
+    with pytest.raises(ProviderError, match="^BAD_RESPONSE$") as error:
+        model.decide(context())
+    assert error.value.status is None and not error.value.outage
+
+
+@pytest.mark.parametrize(("failure", "code", "status"), [
+    (provider_http_error(503), "UNAVAILABLE", 503), (provider_http_error(429), "RATE_LIMITED", 429),
+    (urllib.error.URLError(socket.timeout(_PROVIDER_DETAIL)), "TIMEOUT", None),
+    (socket.timeout(_PROVIDER_DETAIL), "TIMEOUT", None),
+])
+def test_transient_provider_failure_retries_within_same_attempt_and_retains_cause(failure, code, status):
+    opener = Opener(failure, reply(_ANSWER))
+    harness = Harness(GeminiModel(gen_config(), http=GeminiHttp(KEY, opener=opener)))
+    request = run_request("provider-recovered", "Câu hỏi công khai.")
+
+    event = harness.run(request)
+
+    assert event["kind"] == "RESULT" and event["attempt_id"] == request["attempt_id"]
+    assert harness.run(request) == event and len(opener.requests) == 2
+    spent = harness.store.usage(request["message_id"])
+    assert spent["model_calls"] == 2 and spent["model_tokens"] > 127
+    [error] = harness.state()["work"]["errors"]
+    assert (error["source"], error["code"], error.get("http_status")) == ("MODEL", code, status)
+    assert error["operation_id"] is not None
+    assert _PROVIDER_DETAIL not in str(error) and KEY not in str(event)
+
+
+@pytest.mark.parametrize(("failure", "code", "status"), [
+    (provider_http_error(400), "REJECTED", 400), (_PROVIDER_DETAIL.encode(), "BAD_RESPONSE", None),
+    (provider_http_error(502), "UNAVAILABLE", 502), (urllib.error.URLError(_PROVIDER_DETAIL), "UNAVAILABLE", None),
+])
+def test_non_transient_error_keeps_internal_cause_without_retry_or_public_detail(failure, code, status):
+    opener = Opener(failure, reply(_ANSWER))
+    harness = Harness(GeminiModel(gen_config(), http=GeminiHttp(KEY, opener=opener)))
+    request = run_request("provider-terminal", "Câu hỏi công khai.")
+
+    event = harness.run(request)
+
+    assert event["kind"] == "ERROR" and event["payload"] == {"failure": {"code": "MODEL_ERROR", "retryable": False}}
+    [error] = harness.state()["work"]["errors"]
+    assert error["code"] == code and error.get("http_status") == status
+    assert _PROVIDER_DETAIL not in str(harness.state()["work"])
+    assert harness.run(request) == event and len(opener.requests) == 1
+    next_event = harness.run(run_request("provider-next", "Câu hỏi công khai mới."))
+    assert next_event["kind"] == "RESULT" and len(opener.requests) == 2
+
+
+@pytest.mark.parametrize("generated", [_PROVIDER_DETAIL, "[]", "null"])
+def test_malformed_generated_json_is_bad_response_with_known_token_usage(generated):
+    response = reply(_ANSWER)
+    response["candidates"][0]["content"]["parts"][0]["text"] = generated
+    opener = Opener(response)
+    harness = Harness(GeminiModel(gen_config(), http=GeminiHttp(KEY, opener=opener)))
+    request = run_request("generated-bad-response", "Câu hỏi công khai.")
+
+    event = harness.run(request)
+
+    assert event["payload"] == {"failure": {"code": "MODEL_ERROR", "retryable": False}}
+    [error] = harness.state()["work"]["errors"]
+    assert error["code"] == "BAD_RESPONSE" and _PROVIDER_DETAIL not in str(error)
+    assert harness.store.usage(request["message_id"])["model_tokens"] == 127
+    assert len(opener.requests) == 1
+
+
+@pytest.mark.parametrize(("generated", "outcome"), [(_PROVIDER_DETAIL, "ERROR"), (json.dumps(_ANSWER), "RESULT")])
+def test_response_without_usage_metadata_keeps_token_reservation(generated, outcome):
+    response = {"candidates": [{"content": {"parts": [{"text": generated}]}, "finishReason": "STOP"}]}
+    harness = Harness(GeminiModel(gen_config(), http=GeminiHttp(KEY, opener=Opener(response))))
+    request = run_request("provider-unmeasured-tokens", "Câu hỏi công khai.")
+
+    assert harness.run(request)["kind"] == outcome
+
+    assert harness.store.usage(request["message_id"])["model_tokens"] > 0
+
+
+def test_terminal_failure_and_legacy_work_errors_do_not_require_provider_fields():
+    legacy_error = {"source": "MODEL", "code": "SUMMARY_FAILED", "operation_id": None}
+    assert contracts.is_valid("WorkError", legacy_error)
+    assert contracts.is_valid("WorkError", {**legacy_error, "http_status": 503})
+    assert not contracts.is_valid("WorkError", {**legacy_error, "http_status": "provider body"})
+    assert not contracts.is_valid("WorkError", {**legacy_error, "http_status": 799})
+
+
+def test_second_transient_fault_in_a_later_model_node_does_not_retry_again():
+    opener = Opener(provider_http_error(503), reply(TOOL), socket.timeout(), reply(_ANSWER))
+    harness = Harness(GeminiModel(gen_config(), http=GeminiHttp(KEY, opener=opener)))
+    request = run_request("provider-single-retry", "Câu hỏi công khai.")
+
+    event = harness.run(request)
+
+    assert event["kind"] == "ERROR" and len(opener.requests) == 3
+    assert harness.store.usage(request["message_id"])["model_calls"] == 3
+    assert [e["code"] for e in harness.state()["work"]["errors"] if e["source"] == "MODEL"] == ["UNAVAILABLE", "TIMEOUT"]
+
+
+def test_retry_timeout_is_clamped_to_remaining_deadline():
+    clock = ManualClock()
+
+    class AdvancingOpener(Opener):
+        def __call__(self, request, timeout):
+            if not self.requests:
+                clock.advance(86)
+            return super().__call__(request, timeout)
+
+    opener = AdvancingOpener(socket.timeout(), reply(_ANSWER))
+    harness = Harness(GeminiModel(gen_config(), http=GeminiHttp(KEY, opener=opener)), clock=clock)
+
+    event = harness.run(run_request("provider-left", "Câu hỏi công khai."))
+
+    assert event["kind"] == "RESULT"
+    assert [timeout for _, timeout in opener.requests] == pytest.approx([10, 4])
+
+
+def test_retry_does_not_send_after_deadline_or_when_model_call_budget_is_spent():
+    clock = ManualClock()
+
+    class LateOpener(Opener):
+        def __call__(self, request, timeout):
+            clock.advance(90)
+            return super().__call__(request, timeout)
+
+    for opener, overrides in ((LateOpener(socket.timeout()), {}),
+                              (Opener(provider_http_error(503)), {"model_calls_max": 1})):
+        clock.current = ManualClock().current
+        harness = Harness(GeminiModel(gen_config(), http=GeminiHttp(KEY, opener=opener)), clock=clock)
+        request = run_request("provider-no-budget", "Câu hỏi công khai.", limits_override=overrides)
+        event = harness.run(request)
+        assert event["kind"] == "ERROR" and len(opener.requests) == 1
+        assert harness.store.usage(request["message_id"])["model_calls"] == 1
+
+
+def test_retry_does_not_consume_a_call_when_token_budget_is_spent():
+    opener = Opener(provider_http_error(503))
+    harness = Harness(GeminiModel(gen_config(), http=GeminiHttp(KEY, opener=opener)), cfg=config(max_output_tokens=7000))
+    request = run_request("provider-no-tokens", "Câu hỏi công khai.", limits_override={"turn_token_budget": 12000})
+
+    event = harness.run(request)
+
+    assert event["kind"] == "ERROR" and len(opener.requests) == 1
+    assert harness.store.usage(request["message_id"])["model_calls"] == 1
+    assert harness.state()["work"]["errors"][0]["code"] == "UNAVAILABLE"
+
+
+def test_recovery_after_a_spent_retry_reservation_does_not_send_another_retry():
+    class ProcessCrash(BaseException):
+        pass
+
+    opener = Opener(provider_http_error(503), ProcessCrash(), provider_http_error(429), reply(_ANSWER))
+    harness = Harness(GeminiModel(gen_config(), http=GeminiHttp(KEY, opener=opener)))
+    request = run_request("provider-after-interruption", "Câu hỏi công khai.")
+    with pytest.raises(ProcessCrash):
+        harness.run(request)
+
+    event = harness.run(request)
+
+    assert event["kind"] == "ERROR" and len(opener.requests) == 3
+    assert harness.store.usage(request["message_id"])["model_calls"] == 3
+
+
+def test_retry_in_final_model_slot_disables_tools():
+    opener = Opener(provider_http_error(503), reply(_ANSWER))
+    harness = Harness(GeminiModel(gen_config(), http=GeminiHttp(KEY, opener=opener)))
+    request = run_request("provider-last-model-slot", "Câu hỏi công khai.", limits_override={"model_calls_max": 2})
+
+    assert harness.run(request)["kind"] == "RESULT"
+    contexts = [json.loads(body(opener, i)["contents"][0]["parts"][0]["text"]) for i in range(2)]
+    assert contexts[0]["available_tools"] and not contexts[0]["finishing"]
+    assert contexts[1]["finishing"] and not contexts[1]["available_tools"]
+    assert all("request_timeout_s" not in value for value in contexts)

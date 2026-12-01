@@ -149,4 +149,17 @@ export class InternalAgentController {
       return this.handleError(res, error);
     }
   }
+
+  @Get('runs/:runId/products')
+  async listProducts(@Param('runId') runId: string, @Req() req: RawBodyRequest, @Res() res: ServerResponse) {
+    try {
+      const { raw } = this.rawAndParsed(req);
+      await this.transport.verifyInbound(req, raw);
+      const attemptId = this.getAttemptId(this.queryParams(req));
+      const catalog = await this.access.listProducts(runId, attemptId);
+      return this.sendJson(res, 200, catalog);
+    } catch (error) {
+      return this.handleError(res, error);
+    }
+  }
 }

@@ -98,6 +98,31 @@ def test_scope_filter_applies_before_candidate_caps(documents):
     assert {e["document_id"] for e in result["evidence"]} == {granted.document_id}
 
 
+def test_product_filter_uses_only_granted_index_versions_before_candidate_caps(documents):
+    hosp = make_version(documents, label="current")
+    accident = make_version(documents, label="current")
+    accident = dataclasses.replace(accident, product={**accident.product, "code": "HoVeXanh"})
+    prior = make_version(documents, document_id=hosp.document_id, label="previous")
+    prior = dataclasses.replace(prior, product={**prior.product, "code": "LaChanXanh"})
+    for version in (hosp, accident, prior):
+        index_version(version, writer())
+    eng, reader = engine()
+    scope = scope_of(hosp, accident)
+    config = search_config(keyword_candidates=1, vector_candidates=1, fused_candidates=2, max_evidence=2)
+    try:
+        comparison = contracts.validate("RetrievalResult", eng.search(
+            "thời gian chờ", scope, config, product_codes=("DuPhongXanh", "HoVeXanh")))
+        denied_version = contracts.validate("RetrievalResult", eng.search(
+            "thời gian chờ", scope, config, product_codes=("LaChanXanh",)))
+    finally:
+        reader.close()
+
+    assert [(e["product_code"], e["document_id"], e["document_version"]) for e in comparison["evidence"]] == [
+        ("DuPhongXanh", hosp.document_id, "current"), ("HoVeXanh", accident.document_id, "current"),
+    ]
+    assert denied_version["status"] == "NO_SOURCE" and denied_version["evidence"] == []
+
+
 def test_private_pairs_are_checked_with_policy(documents):
     shared_doc = str(uuid.uuid4())
     documents.append(shared_doc)
@@ -112,11 +137,13 @@ def test_private_pairs_are_checked_with_policy(documents):
     wrong["documents"][0]["policy_id"] = str(uuid.uuid4())  # same document/version, another policy
     eng, reader = engine()
     try:
-        ok = contracts.validate("RetrievalResult", eng.search("thời gian chờ", scope, search_config()))
+        ok = contracts.validate("RetrievalResult", eng.search("thời gian chờ", scope, search_config(),
+                                                               product_codes=("LaChanXanh",)))
         other = eng.search("thời gian chờ", wrong, search_config())
     finally:
         reader.close()
     assert ok["status"] == "OK" and {e["document_version"] for e in ok["evidence"]} == {"fixture-v1"}
+    assert all("product_code" not in e for e in ok["evidence"])
     assert other["status"] == "ERROR"  # nothing indexed for that pair: never falls back to another policy's rows
 
 

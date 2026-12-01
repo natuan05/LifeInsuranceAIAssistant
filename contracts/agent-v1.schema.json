@@ -1562,6 +1562,10 @@
         "document_type": {
           "$ref": "#/$defs/DocumentType"
         },
+        "product_code": {
+          "description": "Optional product code from indexed Public evidence metadata.",
+          "$ref": "#/$defs/ProductCode"
+        },
         "location": {
           "$ref": "#/$defs/EvidenceLocation"
         },
@@ -1856,6 +1860,19 @@
         "code",
         "name"
       ],
+      "additionalProperties": false
+    },
+    "ActiveProductCatalog": {
+      "type": "object",
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "products": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "$ref": "#/$defs/ContractProductRef" }
+        }
+      },
+      "required": ["total", "products"],
       "additionalProperties": false
     },
     "ContractSummary": {
@@ -3023,6 +3040,11 @@
         "code": {
           "type": "string",
           "pattern": "^[A-Z][A-Z0-9_]{0,39}$"
+        },
+        "http_status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
         },
         "operation_id": {
           "anyOf": [

@@ -10,12 +10,13 @@ import {
   AgentAccessService,
   type AuthorizedAttemptContext,
   agentMessageText,
+  isLegacyPublicManifestPdf,
+  isOriginalPublicManifestPdf,
   linkedMessageCursor,
   loadPublicManifestEntries,
-  publicManifestPdfVersion,
 } from './agent-access.service';
 import { AgentTransportService, type DurableAckDto } from './agent-transport.service';
-import { copilotDeadlinePassed, expireCopilotRun, fenceAgentConversation, finishAgentRun } from './agent-run-state';
+import { copilotDeadlinePassed, expireCopilotRun, fenceAgentConversation, finishAgentRun, publishCustomerAgentRunChange } from './agent-run-state';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -90,8 +91,8 @@ type AgentResultPayload = {
   >;
 };
 
-type MappedCitation = { documentId: string; versionId: string } &
-  ({ sourceLocation: AgentResultPayload['citations'][number]['location'] } | { page: number });
+type MappedCitation = { documentId: string; versionId: string; sourceLocation: AgentResultPayload['citations'][number]['location'];
+  page?: number | null; ordinal?: number };
 
 @Injectable()
 export class AgentRunService {
@@ -297,6 +298,8 @@ export class AgentRunService {
         data: {
           status: 'RUNNING',
           currentAttemptId: attemptId,
+          progressStage: null,
+          progressSequence: 0,
           historyView: historyView as Prisma.InputJsonObject,
           limits: limits as Prisma.InputJsonObject,
           startedAt: claimedAt,
@@ -517,7 +520,8 @@ export class AgentRunService {
     if (!citations.length) return { valid: true, mappedCitations: [] };
 
     const publicEntries = loadPublicManifestEntries();
-    const publicByRag = new Map(publicEntries.map(e => [`${e.ragDocumentId}:${e.ragVersion}`, e.businessDocumentId]));
+    const publicByRag = new Map(publicEntries.map(e => [`${e.ragDocumentId}:${e.ragVersion}`, e]));
+    const publicByDocument = new Map(publicEntries.map(e => [e.businessDocumentId, e]));
     const copilot = ctx.channelType === 'STAFF_COPILOT';
     const citedIds = new Set(citations.map(citation => citation.document_id));
 
@@ -550,30 +554,30 @@ export class AgentRunService {
 
     const publicDocs = await tx.document.findMany({
       where: { accessScope: 'PUBLIC', policyId: null, ownerCustomerId: null, ...(copilot ? { product: { isActive: true } } : {}) },
-      include: { versions: { where: { isActive: true } } },
+      select: { id: true, current: { select: { id: true, versionNumber: true, checksumSha256: true, isActive: true } },
+        product: { select: { isActive: true } } },
     });
-    const publicDbById = new Map<string, { documentId: string; versionId: string }>();
+    const publicDbById = new Map(publicDocs.map(doc => [doc.id, doc]));
     const publicAllowed = new Map<string, { documentId: string; versionId: string }>();
     for (const doc of publicDocs) {
-      for (const ver of doc.versions) {
-        if (doc.currentVersion === ver.versionNumber) {
-          if (!copilot || ver.versionNumber === publicManifestPdfVersion) {
-            publicDbById.set(doc.id, { documentId: doc.id, versionId: ver.id });
-          }
-          publicAllowed.set(`${doc.id}:${ver.versionNumber}`, { documentId: doc.id, versionId: ver.id });
-        }
-      }
+      const version = doc.current;
+      if (!version?.isActive) continue;
+      const entry = publicByDocument.get(doc.id);
+      if (entry && version.versionNumber === entry.ragVersion && (!doc.product?.isActive || !isOriginalPublicManifestPdf(entry, version))) continue;
+      publicAllowed.set(`${doc.id}:${version.versionNumber}`, { documentId: doc.id, versionId: version.id });
     }
 
     const mappedCitations: MappedCitation[] = [];
-    for (const c of citations) {
+    for (const [index, c] of citations.entries()) {
       const key = `${c.document_id}:${c.document_version}`;
-      const location = copilot ? { sourceLocation: c.location } : { page: c.location?.pages?.[0] ?? 1 };
-      if (publicByRag.has(key)) {
-        const businessDocId = publicByRag.get(key)!;
-        const dbMatch = publicDbById.get(businessDocId);
-        if (dbMatch) {
-          mappedCitations.push({ ...dbMatch, ...location });
+      const sourceLocation = { sourceLocation: c.location };
+      const location = copilot ? sourceLocation : { ...sourceLocation, page: c.location.pages?.[0] ?? null, ordinal: index + 1 };
+      const entry = publicByRag.get(key);
+      if (entry) {
+        const doc = publicDbById.get(entry.businessDocumentId);
+        const version = doc?.current;
+        if (version?.isActive && doc?.product?.isActive && (isOriginalPublicManifestPdf(entry, version) || isLegacyPublicManifestPdf(version.versionNumber))) {
+          mappedCitations.push({ documentId: doc.id, versionId: version.id, ...location });
         } else if (copilot) {
           return { valid: false, mappedCitations: [] };
         }
@@ -735,6 +739,9 @@ export class AgentRunService {
               progressSequence: event.sequence,
             },
           });
+          if (ctx.channelType === 'CUSTOMER_SUPPORT' && event.payload.stage !== run.progressStage) {
+            await publishCustomerAgentRunChange(tx, conversationId, run.id);
+          }
         }
         return { status: 200, body: ack('ACCEPTED') };
       }

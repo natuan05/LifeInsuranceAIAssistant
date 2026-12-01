@@ -4,13 +4,12 @@ MVP model selection follows Agent_Design.md#managed-model-api and the generation
 evaluation/trial-config.json. Adapters require explicit model, version and dimensions; no hidden defaults.
 Operational limits and quality/cost/latency acceptance remain under G4/Task 9 review.
 Calls use the public REST API with the standard library (no SDK). The API key is read from the private env file and is
-never logged; errors carry a filtered code only.
+never logged; errors carry a filtered code and optional HTTP status.
 """
 from __future__ import annotations
 
 import json
 import math
-import socket
 import time
 import urllib.error
 import urllib.request
@@ -71,15 +70,21 @@ class ProviderError(Exception):
     """Filtered provider failure. code: TIMEOUT | RATE_LIMITED | UNAVAILABLE | REJECTED | BAD_RESPONSE."""
 
     OUTAGE = ("TIMEOUT", "RATE_LIMITED", "UNAVAILABLE")
+    CODES = (*OUTAGE, "REJECTED", "BAD_RESPONSE")
 
-    def __init__(self, code: str, status: int | None = None):
-        super().__init__(code)
-        self.code = code
-        self.status = status
+    def __init__(self, code: str, status: int | None = None, *, usage: TokenUsage | None = None):
+        self.code = code if code in self.CODES else "BAD_RESPONSE"
+        super().__init__(self.code)
+        self.status = status if type(status) is int and 100 <= status <= 599 else None
+        self.usage = usage
 
     @property
     def outage(self) -> bool:
         return self.code in self.OUTAGE
+
+    @property
+    def retry_generation(self) -> bool:
+        return (self.code, self.status) in (("RATE_LIMITED", 429), ("UNAVAILABLE", 503), ("TIMEOUT", None))
 
 
 def _required(cls: type, data: Mapping[str, Any]) -> dict[str, Any]:
@@ -156,16 +161,26 @@ class GeminiHttp:
                 payload = response.read()
         except urllib.error.HTTPError as error:
             status = error.code
-            code = "RATE_LIMITED" if status == 429 else "UNAVAILABLE" if status >= 500 else "REJECTED"
+            code = "REJECTED"
+            if status == 429:
+                code = "RATE_LIMITED"
+            elif type(status) is int and 500 <= status <= 599:
+                code = "UNAVAILABLE"
+            error.close()
             raise ProviderError(code, status) from None
-        except (TimeoutError, socket.timeout):
+        except TimeoutError:
             raise ProviderError("TIMEOUT") from None
-        except (urllib.error.URLError, OSError):
+        except urllib.error.URLError as error:
+            raise ProviderError("TIMEOUT" if isinstance(error.reason, TimeoutError) else "UNAVAILABLE") from None
+        except OSError:
             raise ProviderError("UNAVAILABLE") from None
         try:
-            return json.loads(payload)
-        except ValueError:
+            result = json.loads(payload)
+        except (ValueError, RecursionError):
             raise ProviderError("BAD_RESPONSE") from None
+        if not isinstance(result, dict):
+            raise ProviderError("BAD_RESPONSE")
+        return result
 
 
 # ------------------------------------------------------------------------------------------------ embeddings
@@ -242,6 +257,7 @@ class GeminiEmbedding:
 # ------------------------------------------------------------------------------------------------ generation
 
 _TOOL_NAMES = ["list_contracts", "get_contract_overview", "retrieve_public", "retrieve_private"]
+_MAX_TOKEN_COUNT = 2 ** 31 - 1
 _NULLABLE_STR = {"type": ["string", "null"]}
 DECISION_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -281,6 +297,21 @@ DECISION_SCHEMA: dict[str, Any] = {
 }
 
 
+def _sections_schema(target_field: str, targets: Sequence[Mapping[str, str]], *, verbatim: bool = False) -> dict[str, Any]:
+    properties = {
+        target_field: {"type": "string", "enum": [target["code"] for target in targets]},
+        "message": {"type": "string"},
+        "evidence_ids": {"type": "array", "items": {"type": "string"}},
+    }
+    if verbatim:
+        properties["verbatim_quotes"] = {"type": "array", "items": {
+            "type": "object",
+            "properties": {"evidence_id": {"type": "string"}, "quote": {"type": "string"}},
+            "required": ["evidence_id", "quote"],
+        }}
+    return {"type": "array", "items": {"type": "object", "properties": properties, "required": list(properties)}}
+
+
 def envelope_to_decision(envelope: Any) -> tuple[Any, dict[str, Any]]:
     """Provider envelope -> (AgentDecision candidate, notes). Shape errors are left for the graph's contract check."""
     if not isinstance(envelope, dict):
@@ -301,6 +332,10 @@ def envelope_to_decision(envelope: Any) -> tuple[Any, dict[str, Any]]:
     answer = envelope.get("answer")
     if envelope.get("kind") != "ANSWER" or not isinstance(answer, dict):
         return {"invalid": "kind/payload mismatch"}, notes
+    if isinstance(envelope.get("product_sections"), list):
+        notes["product_sections"] = envelope["product_sections"]
+    if isinstance(envelope.get("topic_sections"), list):
+        notes["topic_sections"] = envelope["topic_sections"]
     actions: list[dict[str, Any]] = []
     if isinstance(answer.get("ticket"), dict):
         actions.append({"type": "PROPOSE_TICKET", "summary": answer["ticket"]})
@@ -319,6 +354,12 @@ def render_context(context: Any) -> str:
                "available_tools": context.tools, "finishing": context.finishing,
                "finalize_issue": context.finalize_issue, "context_overflow": context.overflow,
                "budget_notes": context.budget_notes}
+    if context.public_products:
+        payload["public_products"] = context.public_products
+        if context.public_rate_quotes:
+            payload["public_rate_quotes"] = True
+    if context.public_topics:
+        payload["public_topics"] = context.public_topics
     return json.dumps(payload, ensure_ascii=False)
 
 
@@ -332,8 +373,8 @@ class GeminiModel:
         self._clock = clock
         self.latencies_s: list[float] = []
 
-    def _generate(self, system: str, user: str, *,
-                  schema: Mapping[str, Any] | None) -> tuple[str, TokenUsage, str | None]:
+    def _generate(self, system: str, user: str, *, schema: Mapping[str, Any] | None,
+                  request_timeout_s: float | None = None) -> tuple[str, TokenUsage, str | None]:
         generation: dict[str, Any] = {"maxOutputTokens": self.config.max_output_tokens}
         if self.config.temperature is not None:
             generation["temperature"] = self.config.temperature
@@ -345,19 +386,30 @@ class GeminiModel:
         body = {"systemInstruction": {"parts": [{"text": system}]},
                 "contents": [{"role": "user", "parts": [{"text": user}]}], "generationConfig": generation}
         started = self._clock()
-        reply = self._http.post(f"models/{self.config.model_id}:generateContent", body, timeout=self.config.timeout_s)
+        timeout = self.config.timeout_s
+        if request_timeout_s is not None:
+            timeout = min(timeout, request_timeout_s)
+        reply = self._http.post(f"models/{self.config.model_id}:generateContent", body, timeout=timeout)
         self.latencies_s.append(self._clock() - started)
-        meta = reply.get("usageMetadata") or {}
-        usage = TokenUsage(int(meta.get("promptTokenCount", 0)), int(meta.get("candidatesTokenCount", 0)),
-                           int(meta.get("thoughtsTokenCount", 0)))
-        try:
-            candidates = reply.get("candidates") or []
-            candidate = candidates[0] if candidates else {}
-            parts = (candidate.get("content") or {}).get("parts") or []
-            text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
-        except (AttributeError, KeyError, IndexError, TypeError):
-            raise ProviderError("BAD_RESPONSE") from None
-        return text, usage, candidate.get("finishReason")
+        meta = reply.get("usageMetadata", {})
+        if not isinstance(meta, dict):
+            raise ProviderError("BAD_RESPONSE")
+        counts = [meta.get(key, 0) for key in ("promptTokenCount", "candidatesTokenCount", "thoughtsTokenCount")]
+        if any(type(count) is not int or not 0 <= count <= _MAX_TOKEN_COUNT for count in counts):
+            raise ProviderError("BAD_RESPONSE")
+        usage = TokenUsage(*counts)
+        candidates = reply.get("candidates", [])
+        if not isinstance(candidates, list) or (candidates and not isinstance(candidates[0], dict)):
+            raise ProviderError("BAD_RESPONSE", usage=usage)
+        candidate = candidates[0] if candidates else {}
+        content = candidate.get("content", {})
+        parts = content.get("parts", []) if isinstance(content, dict) else None
+        reason = candidate.get("finishReason")
+        if (not isinstance(parts, list)
+                or any(not isinstance(part, dict) or not isinstance(part.get("text", ""), str) for part in parts)
+                or (reason is not None and not isinstance(reason, str))):
+            raise ProviderError("BAD_RESPONSE", usage=usage)
+        return "".join(part.get("text", "") for part in parts if not part.get("thought")), usage, reason
 
     def decide(self, context: Any) -> ModelReply:
         schema = DECISION_SCHEMA
@@ -365,11 +417,27 @@ class GeminiModel:
             schema = {**schema, "properties": {**schema["properties"],
                       "summary_scope": {"type": "string", "enum": ["FULL", "RECENT", "NONE"]}},
                       "required": [*schema["required"], "summary_scope"]}
-        text, usage, reason = self._generate(context.system_prompt, render_context(context), schema=schema)
+        if context.public_topics:
+            schema = {**schema, "properties": {**schema["properties"],
+                      "topic_sections": _sections_schema("topic_code", context.public_topics)}}
+        elif context.public_products:
+            sections = _sections_schema("product_code", context.public_products, verbatim=context.public_rate_quotes)
+            schema = {**schema, "properties": {**schema["properties"],
+                      "product_sections": sections}}
+        text, usage, reason = self._generate(
+            context.system_prompt, render_context(context), schema=schema, request_timeout_s=context.request_timeout_s,
+        )
         try:
             envelope = json.loads(text)
-        except ValueError:
-            return ModelReply({"invalid": "not json"}, usage, complete=False)
+        except (ValueError, RecursionError):
+            raise ProviderError("BAD_RESPONSE", usage=usage) from None
+        if not isinstance(envelope, dict):
+            raise ProviderError("BAD_RESPONSE", usage=usage)
+        answer = envelope.get("answer")
+        if ((envelope.get("unverified_conditions") is not None and not isinstance(envelope["unverified_conditions"], list))
+                or (isinstance(answer, dict) and answer.get("citations") is not None
+                    and not isinstance(answer["citations"], list))):
+            raise ProviderError("BAD_RESPONSE", usage=usage)
         output, notes = envelope_to_decision(envelope)
         return ModelReply(output, usage, notes, complete=reason == "STOP")
 

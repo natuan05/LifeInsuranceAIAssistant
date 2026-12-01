@@ -375,7 +375,7 @@ UPDATE agent_runtime.thread_owners SET writer_epoch = writer_epoch + 1, revoked 
 | Core → Agent | `POST /internal/runs` | `RunRequest` → `DurableAck` (202 `ACCEPTED`, 200 `DUPLICATE`/`IGNORED_STALE`, 409 `CONFLICT`, 400/401 `REJECTED`) |
 | Core → Agent | `POST /internal/attempts/{attempt_id}/revoke` | `AttemptRevocation` → `RevocationAck` |
 | Agent → Core | `POST /api/v1/internal/agent/events` | `AgentEvent` → `DurableAck` |
-| Agent → Core | Các đọc nội bộ Task 3 (history, linked-history, scope, contracts) | Ký cùng profile; quyền theo attempt hiện hành |
+| Agent → Core | Các đọc nội bộ (history, linked-history, scope, contracts, products) | Ký cùng profile; quyền theo attempt hiện hành |
 
 **Phía Agent đã có code (Task 6, viết 06/11/2026, review lại và merge 15/11/2026; chờ Core ở Task 3/6):**
 
@@ -383,6 +383,8 @@ UPDATE agent_runtime.thread_owners SET writer_epoch = writer_epoch + 1, revoked 
 - Event nhận `REJECTED` từ Core vẫn được giữ và gửi lại theo backoff tới hạn tối đa (theo 12.4), payload không đổi; mục 4 "dừng, không tự sửa payload" được hiểu là không sửa nội dung. Hết hạn thì ghi `gave_up_at` và log sự cố; Core gửi lại `RunRequest` (`DUPLICATE`) mở lại việc giao. Migration `002_delivery.sql` thêm `gave_up_at`, `last_failure`.
 - **Đọc nội bộ theo đúng đường dẫn của kế hoạch Task 3** dưới `/api/v1/internal/agent`: `GET /runs/{runId}/history`, `GET /runs/{runId}/linked-history`, `POST /runs/{runId}/scope`, `GET /runs/{runId}/contracts`, `GET /runs/{runId}/contracts/{policyNumber}` (mã hợp đồng được URL-encode). Đề xuất cho phần kế hoạch chưa định (đội application xác nhận hoặc đổi): `attemptId` đi trong query đã ký, `cursor` trong query của hai đọc lịch sử; Core phân trang theo view đã lưu cho run, không nhận view từ caller. Body scope `{attempt_id, kind, policy_number}`. Trả 200 với `ConversationHistoryPage`, `DocumentScope`, `{"contracts":[ContractSummary]}`, `ContractOverview`; lỗi `{"error":{"code":…}}` với 403 `NOT_AUTHORIZED`, 404 `NOT_FOUND`, 409 `INVALID_ATTEMPT`, 400 `INVALID_INPUT`. Agent kiểm schema mọi câu trả lời; sai dạng hoặc 5xx là `UNAVAILABLE`. Bàn giao chi tiết: [handoff cho đội application](../docs/agent/plans/2026-11-07-agent-core-handoff.md).
 - Test vector chung [`fixtures/hmac-v1.json`](fixtures/hmac-v1.json) (khóa chỉ dùng cho test, công khai), kiểm bằng Python và `node --test apps/core/test/agent-hmac-vector.test.cjs` (chỉ `node:crypto`).
+
+`GET /api/v1/internal/agent/runs/{runId}/products?attemptId=…` trả `ActiveProductCatalog` gồm tổng sản phẩm đang hoạt động và tối đa 100 cặp `code`/`name` từ cùng snapshot Core. Danh mục dùng cùng bộ lọc và thứ tự với API sản phẩm. Agent hiển thị tổng và ghi rõ số mục được trình bày khi vượt giới hạn.
 
 Giao lại đề xuất: backoff mũ 1 → 60 giây có jitter. Dispatch/revoke lặp tới khi có ACK hoặc tới hạn của run. Event lặp tối đa 24 giờ rồi ghi sự cố. Dữ liệu khôi phục Agent, gồm checkpoint/receipt/ledger/kết quả và event đã ACK, giữ trong MVP, chưa tự xóa theo thời gian; theo [chính sách lưu chung](../docs/data/configuration-and-data.md#mvp-agent-recovery-retention). Giữ dữ liệu không tự mở lại delivery đã kết thúc. Các mức 3 giây/4 request/1 retry của Business Tools không áp vào callback. URL callback lấy từ cấu hình, không từ model/tài liệu/body.
 

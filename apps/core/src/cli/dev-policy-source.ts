@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { resolve, relative } from 'node:path';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { isAbsolute, resolve, relative, sep } from 'node:path';
 import type { FixturePdf } from './dev-policy-pdf';
 
 export const syntheticDataset = 'manulife-demo-v1';
 export const policyFixture = 'synthetic-manulife-v1';
 export const syntheticProductCode = 'PUB-HTHP-GTBV-V2';
 export const publicPdfVersion = 'public-text-v2';
+export const publicDerivativeVersions = [publicPdfVersion, 'public-text-v3'] as const;
 export const publicProducts = [
   { folder: 'XanhPhuQuy', code: 'PUB-XANH-PHU-QUY', name: 'Xanh Phú Quý', kind: 'Sản phẩm chính' },
   { folder: 'XanhTuongLai', code: 'PUB-XANH-TUONG-LAI', name: 'Xanh Tương Lai', kind: 'Sản phẩm chính' },
@@ -19,18 +20,55 @@ export const publicProducts = [
 export const hash = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
 export const money = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)} VND`;
 
-export function loadPublicCorpus() {
-  const root = process.env.DEV_POLICY_DATA_DIR ?? resolve(__dirname, '../../../../data');
+const packagedDataRoot = resolve(__dirname, '../../../../data');
+function dataRoot() { return process.env.DEV_POLICY_DATA_DIR ?? packagedDataRoot; }
+
+export function publicCorpusSources(root = dataRoot()) {
   const manifest = JSON.parse(readFileSync(resolve(root, 'public/manifest-manulife-text.json'), 'utf8')) as {
-    sources: Array<{ output_markdown: string; output_sha256: string; document_title: string; document_kind: string }> };
-  if (manifest.sources.length !== 13) throw new Error('Expected the reviewed 13-document Public corpus.');
+    sources: Array<{ source_relative_path: string; source_sha256: string; output_markdown: string; output_sha256: string;
+      document_title: string; document_kind: string; dev_pdf_version?: typeof publicDerivativeVersions[number] }> };
+  if (manifest.sources.length !== 13 || new Set(manifest.sources.map(source => source.output_markdown)).size !== 13
+    || new Set(manifest.sources.map(source => source.source_relative_path)).size !== 13) {
+    throw new Error('Expected the reviewed 13-document Public corpus.');
+  }
   return manifest.sources.map(source => {
+    const product = publicProducts.find(row => source.output_markdown.startsWith(`data/public/manulife/text/${row.folder}/`));
+    const derivativeVersion = source.dev_pdf_version ?? publicPdfVersion;
+    if (!product || !publicDerivativeVersions.includes(derivativeVersion)) throw new Error('Invalid Public source metadata.');
+    return { ...source, product, derivativeVersion };
+  });
+}
+
+export function loadPublicCorpus() {
+  const root = dataRoot();
+  return publicCorpusSources(root).map(source => {
     const path = resolve(root, '..', source.output_markdown);
     if (relative(resolve(root, 'public/manulife/text'), path).startsWith('..') || !path.endsWith('.md')) throw new Error('Invalid Public source path.');
     const markdown = readFileSync(path, 'utf8');
-    const product = publicProducts.find(row => source.output_markdown.includes(`/text/${row.folder}/`));
-    if (!product || hash(markdown) !== source.output_sha256) throw new Error('Public source checksum/product mismatch.');
-    return { ...source, markdown, product };
+    if (hash(markdown) !== source.output_sha256) throw new Error('Public source checksum mismatch.');
+    return { ...source, markdown };
+  });
+}
+
+export function loadOriginalPublicPdfs(directory: string, sources = publicCorpusSources(packagedDataRoot)) {
+  const root = realpathSync(directory);
+  if (!statSync(root).isDirectory()) throw new Error('Invalid Public original PDF directory.');
+  return sources.map(source => {
+    const [folder, filename, extra] = source.source_relative_path.split('/');
+    if (folder !== source.product.folder || !filename || extra !== undefined
+      || !/^[^\\:\x00-\x1f]+\.pdf$/i.test(filename) || !/^[a-f0-9]{64}$/.test(source.source_sha256)) {
+      throw new Error('Invalid Public original PDF path or checksum metadata.');
+    }
+    const path = realpathSync(resolve(root, folder, filename));
+    const fromRoot = relative(root, path);
+    if (fromRoot === '..' || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot) || !statSync(path).isFile()) {
+      throw new Error('Invalid Public original PDF path.');
+    }
+    const bytes = readFileSync(path);
+    if (!bytes.subarray(0, 5).equals(Buffer.from('%PDF-')) || hash(bytes) !== source.source_sha256) {
+      throw new Error('Public original PDF checksum mismatch.');
+    }
+    return { source, bytes, version: `sha256-${source.source_sha256.slice(0, 12)}` };
   });
 }
 
@@ -68,7 +106,8 @@ function htmlTables(markdown: string) {
   });
 }
 
-export function publicTermsPdf(terms: string, title = 'Quy tắc và điều khoản - Hành Trình Hạnh Phúc - Gia Tăng Bảo Vệ', reference: string = syntheticProductCode): FixturePdf {
+export function publicTermsPdf(terms: string, title = 'Quy tắc và điều khoản - Hành Trình Hạnh Phúc - Gia Tăng Bảo Vệ',
+  reference: string = syntheticProductCode, version: string = publicPdfVersion): FixturePdf {
   const content = htmlTables(terms.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, ''));
   const sections: FixturePdf['sections'] = [];
   let current = { title: 'Nguồn và giới hạn bản dựng', paragraphs: [
@@ -89,5 +128,5 @@ export function publicTermsPdf(terms: string, title = 'Quy tắc và điều kho
     } else { headers = []; current.paragraphs.push(line.replace(/^#{1,6}\s*/, '')); }
   }
   sections.push(current);
-  return { title, reference, version: publicPdfVersion, sourceKind: 'public-markdown', sections };
+  return { title, reference, version, sourceKind: 'public-markdown', sections };
 }

@@ -220,10 +220,9 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
         const { conversation } = await customerConversation(aiChatId, abort.signal);
         if (abort.signal.aborted || epoch !== privacyEpoch.current) return;
         setDetail(current => current?.id === aiChatId && current.controlVersion <= conversation.controlVersion ? conversation : current);
+        setLiveRevision(value => value + 1);
         if (conversation.aiReplyStatus === 'QUEUED' || conversation.aiReplyStatus === 'RUNNING') {
           timer = setTimeout(checkReply, 3000);
-        } else if (conversation.aiReplyStatus === 'COMPLETED' || conversation.status !== 'AI_ACTIVE') {
-          setLiveRevision(value => value + 1);
         }
       } catch (failure) {
         if (abort.signal.aborted || epoch !== privacyEpoch.current) return;
@@ -461,6 +460,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
                 key={visible.id}
                 id={visible.id}
                 role="CUSTOMER"
+                csrfToken={csrfToken}
                 memory={transcriptMemory}
                 incoming={incoming}
                 aiReplyStatus={visible.status === 'AI_ACTIVE' ? visible.aiReplyStatus : null}

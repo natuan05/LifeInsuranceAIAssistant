@@ -603,6 +603,8 @@ def test_restart_after_lost_ack_redelivers_without_graph(db):
     Worker(store, graph_builder(model, tools), worker_id="w1", lease_seconds=30).run_once()
     persisted = store.final_event(req["attempt_id"])
     core = CoreDouble()
+    deliver_pending(store, core, FAST, limit=2)
+    assert [event["payload"]["stage"] for event in core.sends] == ["PREPARING", "COMPOSING"]
     core.lose_acks = 1
     deliver_pending(store, core, FAST)  # Core commits, the ACK is lost
     assert store.event_delivery(persisted["event_id"])["ack_outcome"] is None
@@ -650,7 +652,9 @@ def test_crash_matrix_on_the_agent_side(db):
     fresh = open_store()
     core = CoreDouble()
     report = deliver_pending(fresh, core, FAST)
-    assert report.acked == {"ACCEPTED": 1} and core.sends == [event]
+    assert report.acked == {"ACCEPTED": 3}
+    assert [e["payload"]["stage"] for e in core.sends[:-1]] == ["PREPARING", "COMPOSING"]
+    assert core.sends[-1] == event
 
     # 16: Core already holds the same event id with other content -> CONFLICT stops resending (incident)
     req2 = ids.request("m2")
@@ -686,6 +690,8 @@ def test_takeover_while_a_tool_waits_stops_the_old_writer_and_its_late_event(db)
         Worker(worker_store, graph_builder(model, SlowCore()), worker_id="w1", lease_seconds=30).run_once()))
     thread.start()
     assert waiting.wait(10)
+    before_revoke = [d["event"] for d in store.pending_deliveries()]
+    assert [event["payload"]["stage"] for event in before_revoke] == ["PREPARING", "LOOKING_UP"]
     target = f"/internal/attempts/{req['attempt_id']}/revoke"
     status, ack = call(svc, ring, target, revocation_of(req), now=time.time())
     assert (status, ack["outcome"]) == (200, "REVOKED")
@@ -693,7 +699,7 @@ def test_takeover_while_a_tool_waits_stops_the_old_writer_and_its_late_event(db)
     thread.join(20)
     assert finished == [[]]  # the worker stopped the attempt (StaleWriter), nothing finalized
     assert store.final_event(req["attempt_id"]) is None and store.receipt(req["attempt_id"])["status"] == "REVOKED"
-    assert [d for d in store.pending_deliveries() if d["event"]["kind"] != "PROGRESS"] == []
+    assert [d["event"] for d in store.pending_deliveries()] == before_revoke
     # a progress event written before the revoke is late now: Core ignores it, delivery stops
     core = CoreDouble()
     core.stale.add(req["attempt_id"])
@@ -729,12 +735,13 @@ def test_gave_up_event_is_reopened_by_a_core_resend(db):
            lease_seconds=30).run_once()
     event = store.final_event(req["attempt_id"])
     report = deliver_pending(store, CoreDouble(), DeliveryPolicy(0.01, 0.01, 0, max_age_s=0.0001))
-    assert report.gave_up == 1 and store.event_delivery(event["event_id"])["gave_up"] is True
+    assert report.gave_up == 3 and store.event_delivery(event["event_id"])["gave_up"] is True
     assert store.pending_deliveries() == []
     assert call(svc, ring, "/internal/runs", req, now=time.time())[1]["outcome"] == "DUPLICATE"
     core = CoreDouble()
     deliver_pending(store, core, FAST)
-    assert core.sends == [event]
+    assert [e["payload"]["stage"] for e in core.sends[:-1]] == ["PREPARING", "COMPOSING"]
+    assert core.sends[-1] == event
 
 
 def test_keys_and_delivery_schedule_come_from_configuration_only():

@@ -11,7 +11,7 @@ Agent tối ưu trên Docker Compose local trong lúc App + Infra hoàn thiện 
 ### Nhóm Agent
 
 - [ ] **Public/Private RAG.** Rà soát tài liệu Public. Chuẩn bị chỉ mục hợp đồng giả lập đã duyệt theo ID và phiên bản Core cấp. Kiểm truy xuất đúng quyền và đúng phiên bản.
-- [ ] **Chất lượng AI.** Sửa và chạy hồi quy [AG-01 đến AG-06](agent/agent-quality-review.md). Phối hợp App + Infra để kiểm việc mở đúng trang PDF, trạng thái từng lượt AI và danh mục sản phẩm từ Core.
+- [x] **Chất lượng AI.** Đã sửa và chạy hồi quy [AG-01 đến AG-06](agent/agent-quality-review.md) trên Docker Compose local, gồm mở đúng trang PDF, trạng thái từng lượt AI và danh mục sản phẩm từ Core.
 - [ ] **Đề xuất Ticket.** Trả bản tóm tắt đủ sáu nhóm thông tin và nguồn để Core tạo bản nháp. [Hợp đồng xác nhận Ticket](ui/staff/plans/tickets/06-agent-confirmation.md)
 - [ ] **Kiểm thử và bàn giao.** Chạy ca hỏi đáp Customer và Staff Copilot với Gemini thật. Ghi kết quả, độ trễ, số lần gọi model và lượng token. Bàn giao mã Agent, cấu hình mẫu, cách nạp chỉ mục và bộ kiểm thử.
 
@@ -28,6 +28,11 @@ Agent tối ưu trên Docker Compose local trong lúc App + Infra hoàn thiện 
 - [ ] **Demo xuyên suốt.** Ghi commit và URL Demo 2.0. Chạy đăng nhập, tra cứu và mở PDF đúng quyền, chat nhiều lượt với AI có nguồn, Staff Copilot, tiếp quản khi AI đang trả lời, Customer xác nhận Ticket và Staff nhận thông báo rồi tiếp nhận.
 - [ ] **Kết quả nghiệm thu.** Ghi đạt/chưa đạt cho các chức năng Must và yêu cầu phi chức năng. Kiểm tình huống sai quyền, kết quả AI đến muộn, thao tác lặp và lỗi lưu hoặc gửi thông báo.
 - [ ] **Báo cáo và tổng duyệt.** Chốt báo cáo tổng kết, dữ liệu demo giả lập, kịch bản, slide, video và phương án dự phòng. Đối chiếu báo cáo theo tuần và tổng duyệt trên đúng bản sẽ trình bày. [Kế hoạch tuần 8–13](specifications/tiến%20độ%20project.md)
+
+## Agent 3.0 — nghiên cứu sau Demo 2.0
+
+- [ ] **Graph cho RAG.** Khảo sát GraphRAG và cách dùng quan hệ giữa điều khoản, quyền lợi, ngoại lệ và dẫn chiếu để tìm bằng chứng. So với [hybrid retrieval hiện tại](specifications/Agent_Design.md#hybrid-retrieval) trên cùng bộ câu hỏi, đo độ chính xác, nguồn trích dẫn, độ trễ và chi phí. Dựa vào kết quả để quyết định có cần triển khai.
+- [ ] **Che PII cho Agent.** Ghi nhận phần đang áp dụng: Core che email/số điện thoại khi Staff xem hồ sơ, Agent có quy tắc trong prompt. Khảo sát bộ lọc nhận diện và che PII bằng mã trước khi gửi câu hỏi hoặc tài liệu sang Gemini để tạo embedding hoặc sinh câu trả lời. Kiểm tra cả đầu ra và dữ liệu lưu trong log/checkpoint. Thử với dữ liệu giả lập, rồi kiểm lại khi Private RAG hoàn chỉnh. [Phạm vi bảo vệ dữ liệu trong MVP](specifications/Agent_Design.md#customer-data-redaction)
 
 ## Tra cứu tài liệu theo chức năng
 

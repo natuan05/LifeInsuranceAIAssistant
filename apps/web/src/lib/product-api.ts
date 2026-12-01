@@ -16,7 +16,7 @@ export function readProductDocuments(id: string, cursor: string | null, signal: 
   if (cursor) query.set('cursor', cursor);
   return coreRequest<ProductDocuments>(`products/${encodeURIComponent(id)}/documents?${query}`, { signal });
 }
-export const productDocumentAccess = (id: string, document: ProductDocument, intent: 'view' | 'download', csrfToken: string, signal: AbortSignal) =>
+export const productDocumentAccess = (id: string, document: Pick<ProductDocument, 'documentId' | 'versionId'>, intent: 'view' | 'download', csrfToken: string, signal: AbortSignal) =>
   coreRequest<PdfGrant>(`products/${encodeURIComponent(id)}/documents/${encodeURIComponent(document.documentId)}/versions/${encodeURIComponent(document.versionId)}/${intent}`, {
     method: 'POST', signal, headers: { 'Content-Type': 'application/json', 'X-Auth-Request': '1', 'X-CSRF-Token': csrfToken }, body: '{}',
   });

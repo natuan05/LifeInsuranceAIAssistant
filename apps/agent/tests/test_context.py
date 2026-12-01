@@ -1,11 +1,14 @@
 """Context assembly per model call: five groups, overflow order, no trusted context or credentials in the prompt."""
 import json
 
-from life_agent.context import assemble_context
+import pytest
+
+from life_agent.context import assemble_context, public_multipart_topics
 from life_agent.graph import execution_context
 from life_agent.state import new_conversation, new_work
 
 from fakes import POLICY, config, contract, evidence, result_item, retrieval_ok, run_request, uid, user_item, draft
+from test_public_rag_acceptance import PROMPTS
 
 QUESTION = "Hạn mức nội trú của Demo Bình là bao nhiêu?"
 
@@ -87,6 +90,77 @@ def test_overflow_order_keeps_question_conditions_and_latest_evidence():
     assert context.dropped_evidence >= 1 and context.question == QUESTION
     tiny = assemble_context(state, ctx(), config(max_context_chars=2000, recent_turns=2), finishing=False, available_tools=[])
     assert tiny.overflow and tiny.question == QUESTION
+
+
+def test_public_product_context_keeps_evidence_for_both_named_products():
+    ho_ve = {**evidence("op-1-E1", "Quyền lợi tử vong do tai nạn."), "product_code": "HoVeXanh"}
+    du_phong = {**evidence("op-2-E1", "Quyền lợi nằm viện."), "product_code": "DuPhongXanh"}
+    filler = {**evidence("op-1-E2", "x" * 8000), "product_code": "HoVeXanh"}
+    state = make_state(outputs=[
+        output("op-1", "retrieve_public", {"query": "tử vong"}, retrieval_ok(ho_ve, filler)),
+        output("op-2", "retrieve_public", {"query": "nằm viện"}, retrieval_ok(du_phong)),
+    ])
+    state["work"]["original_question"] = "So sánh HỘ VỆ XANH và Du Phong Xanh."
+    context = assemble_context(state, ctx(), config(max_context_chars=12000), finishing=True, available_tools=[])
+    assert [p["code"] for p in context.public_products] == ["HoVeXanh", "DuPhongXanh"]
+    assert [[item["evidence_id"] for item in source["evidence"]] for source in context.retrieval_results] == [
+        ["op-1-E1"], ["op-2-E1"],
+    ]
+    assert not context.overflow
+
+
+@pytest.mark.parametrize(("case", "expected_benefit", "expected_timing"), [
+    ("multipart", "tối đa bao nhiêu ngày trong mỗi năm hợp đồng", "tính từ mốc nào, có ngoại lệ gì?"),
+    ("lachan", "quyền lợi bắt buộc và tùy chọn", "sống sau chẩn đoán của giai đoạn cuối"),
+])
+def test_public_multipart_context_keeps_the_original_question_and_each_topic(case, expected_benefit, expected_timing):
+    question = PROMPTS[case]
+    state = make_state()
+    state["work"]["original_question"] = question
+    context = assemble_context(state, ctx(), config(), finishing=True, available_tools=[])
+    benefits, timing, *other = context.public_topics
+    assert (benefits["code"], timing["code"]) == ("benefits", "timing")
+    assert expected_benefit in benefits["query"] and expected_benefit not in timing["query"]
+    assert expected_timing in timing["query"] and expected_timing not in benefits["query"]
+    assert all(context.public_products[0]["name"] in t["query"] for t in (benefits, timing))
+    assert [topic["code"] for topic in other] == (["optional_limits"] if case == "lachan" else [])
+    if other:
+        assert "giới hạn" in other[0]["query"] and "tùy chọn" in other[0]["query"]
+    assert context.question == question
+    assert not context.public_rate_quotes
+
+
+def test_public_multipart_context_stays_out_of_private_and_two_product_queries():
+    private = PROMPTS["multipart"] + " Hãy kiểm tra hợp đồng của tôi."
+    multiple = PROMPTS["multipart"] + " So sánh với Hộ Vệ Xanh."
+    for question in (private, multiple, "Thời gian chờ của quyền lợi nằm viện Dự Phòng Xanh là bao lâu?"):
+        state = make_state()
+        state["work"]["original_question"] = question
+        assert assemble_context(state, ctx(), config(), finishing=True, available_tools=[]).public_topics == []
+    state = make_state(outputs=[output("op-1", "list_contracts", {}, {"status": "OK", "contracts": [], "error": None}, replaced=True)])
+    state["work"]["original_question"] = PROMPTS["multipart"]
+    assert assemble_context(state, ctx(), config(), finishing=True, available_tools=[]).public_topics == []
+
+
+def test_public_multipart_keeps_best_original_evidence_for_each_topic_under_budget():
+    question = "Dự Phòng Xanh có thời gian chờ bao lâu và mức chi trả ICU là bao nhiêu?"
+    benefits, timing = public_multipart_topics(question)
+    assert "mức chi trả ICU" in benefits["query"] and "thời gian chờ" not in benefits["query"]
+    assert "thời gian chờ bao lâu" in timing["query"] and "mức chi trả" not in timing["query"]
+    notice = {**evidence("op-1-E1", "Tóm tắt quyền lợi.", doc_type="NOTICE"), "product_code": "DuPhongXanh"}
+    actual = {**evidence("op-1-E2", "Mức chi trả.", doc_type="TERMS"), "product_code": "DuPhongXanh"}
+    filler = {**evidence("op-1-E3", "x" * 8000, doc_type="TERMS"), "product_code": "DuPhongXanh"}
+    wait = {**evidence("op-2-E1", "Thời gian chờ.", doc_type="TERMS"), "product_code": "DuPhongXanh"}
+    state = make_state(outputs=[
+        output("op-1", "retrieve_public", {"query": benefits["query"]}, retrieval_ok(notice, actual, filler)),
+        output("op-2", "retrieve_public", {"query": timing["query"]}, retrieval_ok(wait)),
+    ])
+    state["work"]["original_question"] = question
+    context = assemble_context(state, ctx(), config(max_context_chars=11000), finishing=True, available_tools=[])
+    assert not context.overflow and context.dropped_evidence == 1
+    assert [[item["evidence_id"] for item in source["evidence"]] for source in context.retrieval_results] == [
+        ["op-1-E2"], ["op-2-E1"],
+    ]
 
 
 def test_trusted_execution_context_never_reaches_the_model():

@@ -8,8 +8,26 @@ export type InboxCustomer = { id: string; fullName: string; accountCode: string 
 export type ConversationRow = { id: string; subject: string; status: 'AI_ACTIVE' | 'PENDING_HANDOFF' | 'STAFF_ACTIVE'; entryType: 'AI' | 'REQUEST' | 'DIRECT' | 'TRANSFERRED'; activityAt: string };
 export type Conversation = ConversationRow & { customer: InboxCustomer; controlVersion: number; request?: { id: string; sharedReason: string | null; requestedAt: string }; allowedActions: { canView: boolean; canAccept: boolean; canTakeover: boolean; canSend: boolean } };
 export type CursorPage<T> = { items: T[]; pageInfo: { hasMore: boolean; nextCursor: string | null } };
-export type ChatMessage = { id: string; sequence: string; senderType: 'CUSTOMER' | 'STAFF' | 'AI_AGENT' | 'SYSTEM'; sender: { displayName: string }; content: string; createdAt: string; readAt?: string | null; citations: { documentId: string; versionId: string; page: number | null; label: string }[] };
-export type MessagePage = { items: ChatMessage[]; pageInfo: { beforeCursor: string | null; afterCursor: string; hasMoreBefore: boolean; hasMoreAfter: boolean } };
+export type ChatCitation = {
+  documentId: string;
+  versionId: string;
+  page: number | null;
+  label: string;
+  ordinal?: number;
+  productId?: string | null;
+  pageVerified?: boolean;
+  sourceLocation?: { pages?: number[]; clause?: string; anchor?: string } | null;
+};
+export type AiReplyStatus = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+export type AgentTurn = {
+  id: string;
+  messageId: string;
+  status: AiReplyStatus;
+  progressStage?: 'PREPARING' | 'LOOKING_UP' | 'COMPOSING';
+  outcome?: { code: string };
+};
+export type ChatMessage = { id: string; sequence: string; senderType: 'CUSTOMER' | 'STAFF' | 'AI_AGENT' | 'SYSTEM'; sender: { displayName: string }; content: string; createdAt: string; readAt?: string | null; citations: ChatCitation[]; agentRun?: AgentTurn };
+export type MessagePage = { items: ChatMessage[]; agentTurns?: AgentTurn[]; pageInfo: { beforeCursor: string | null; afterCursor: string; hasMoreBefore: boolean; hasMoreAfter: boolean } };
 export class ConversationError extends Error {
   constructor(public status: number, public code: string, public requestId?: string) {
     super(status === 401 ? 'Your session has expired. Sign in again.' : status === 403 || status === 404 ? 'This conversation is no longer available to you.' : status === 409 ? 'This conversation has changed. Review its current state before continuing.' : status === 429 ? 'Too many requests. Wait a moment and retry.' : 'Unable to load the conversation. Please retry.');
@@ -38,7 +56,11 @@ function query(values: Record<string, string | undefined>) {
 export const inboxCustomers = (filter: InboxFilter, search: string, customerId: string | undefined, cursor: string | undefined, signal: AbortSignal) => request<CursorPage<{ customer: InboxCustomer; lastActivityAt: string }>>(`staff/inbox/customers?${query({ filter, search, customerId, cursor })}`, signal);
 export const inboxConversations = (id: string, filter: InboxFilter, cursor: string | undefined, signal: AbortSignal) => request<CursorPage<ConversationRow>>(`staff/inbox/customers/${encodeURIComponent(id)}/conversations?${query({ filter, cursor })}`, signal);
 export const conversationDetail = (id: string, signal?: AbortSignal) => request<{ conversation: Conversation }>(`staff/conversations/${encodeURIComponent(id)}`, signal);
-export const conversationMessages = (id: string, direction: { before?: string; after?: string }, signal: AbortSignal, role: 'STAFF' | 'CUSTOMER' = 'STAFF') => request<MessagePage>(`${role === 'STAFF' ? 'staff' : 'customers/me'}/conversations/${encodeURIComponent(id)}/messages?${query({ limit: '50', ...direction })}`, signal);
+export const conversationMessages = (id: string, direction: { before?: string; after?: string }, signal: AbortSignal,
+  role: 'STAFF' | 'CUSTOMER' = 'STAFF', turnMessageIds: string[] = []) => request<MessagePage>(
+  `${role === 'STAFF' ? 'staff' : 'customers/me'}/conversations/${encodeURIComponent(id)}/messages?${query({
+    limit: '50', ...direction, turnMessageIds: turnMessageIds.length ? turnMessageIds.join(',') : undefined,
+  })}`, signal);
 export const conversationReadState = (id: string, signal: AbortSignal) =>
   request<{ readThroughSequence: string }>(`conversations/${encodeURIComponent(id)}/read-state`, signal);
 export type AcceptIntent = { clientRequestId: string; expectedVersion: number };
@@ -49,7 +71,11 @@ export const reconcileTakeover = (id: string, intent: AcceptIntent, signal: Abor
 
 export function mergeMessages(existing: ChatMessage[], incoming: ChatMessage[]) {
   const byId = new Map(existing.map(message => [message.id, message]));
-  for (const message of incoming) byId.set(message.id, message);
+  for (const message of incoming) {
+    const agentRun = byId.get(message.id)?.agentRun;
+    // The send receipt may arrive after transcript catch-up and has no turn projection.
+    byId.set(message.id, agentRun && !message.agentRun ? { ...message, agentRun } : message);
+  }
   return [...byId.values()].sort((a, b) => BigInt(a.sequence) < BigInt(b.sequence) ? -1 : BigInt(a.sequence) > BigInt(b.sequence) ? 1 : a.id.localeCompare(b.id));
 }
 
@@ -58,7 +84,6 @@ export type MessageAck = { message: ChatMessage & { clientMessageId: string }; c
 const conversationPath = (role: 'STAFF' | 'CUSTOMER', id: string) => `${role === 'STAFF' ? 'staff' : 'customers/me'}/conversations/${encodeURIComponent(id)}`;
 export const sendMessage = (role: 'STAFF' | 'CUSTOMER', id: string, intent: SendIntent, csrf: string, signal: AbortSignal) => request<MessageAck>(`${conversationPath(role, id)}/messages`, signal, csrf, intent);
 export const lookupMessage = (role: 'STAFF' | 'CUSTOMER', id: string, key: string, signal: AbortSignal) => request<MessageAck>(`${conversationPath(role, id)}/messages/by-client-id/${encodeURIComponent(key)}`, signal);
-export type AiReplyStatus = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
 export type CustomerConversation = { id: string; subject: string; status: 'AI_ACTIVE' | 'PENDING_HANDOFF' | 'STAFF_ACTIVE'; controlVersion: number; entryType: string; activityAt?: string; aiReplyStatus?: AiReplyStatus | null; staff: { fullName: string } | null; allowedActions: { readMessages: boolean; send: boolean; requestStaff: boolean } };
 export type ChatSupport = { availability: string; assignmentVersion: number; staff: { fullName: string } | null; handoffConsent: { textVersion: string; scope: string; text: string } };
 export const customerConversations = (cursor: string | undefined, signal: AbortSignal) => request<CursorPage<CustomerConversation>>(`customers/me/conversations?${query({ cursor })}`, signal);
