@@ -37,7 +37,8 @@ async function createConversationTestApp(core, options = {}) {
         useValue: options.copilot },
     ],
   } : { controllers: [], providers: [] };
-  Module({ controllers: [...controllers, ...copilot.controllers], providers: [...conversationTestProviders(core), ...copilot.providers,
+  const extra = { controllers: options.extra?.controllers ?? [], providers: options.extra?.providers ?? [] };
+  Module({ controllers: [...controllers, ...copilot.controllers, ...extra.controllers], providers: [...conversationTestProviders(core), ...copilot.providers, ...extra.providers,
     ...(options.realtime ? [require('../../dist/realtime/realtime.service').RealtimeService] : [])] })(TestModule);
   const app = await NestFactory.create(TestModule, { logger: false });
   configureHttp(app, { origins: ['http://localhost:8080'], docsEnabled: true });

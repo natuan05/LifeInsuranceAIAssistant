@@ -11,6 +11,9 @@ export class TicketDraftPayloadDto {
   @ApiPropertyOptional() policyNumber?: string | null;
   @ApiProperty() expiresAt!: string;
   @ApiProperty() createdAt!: string;
+  @ApiProperty({ enum: ['AGENT', 'CUSTOMER'], description: 'AGENT: created by Core from an accepted PROPOSE_TICKET.' }) origin!: 'AGENT' | 'CUSTOMER';
+  @ApiProperty({ type: Object, nullable: true, description: 'AGENT drafts: six-group summary and Core-validated sources (read-only).' })
+  handoff!: Record<string, unknown> | null;
 }
 
 export class TicketConfirmationPromptDto {

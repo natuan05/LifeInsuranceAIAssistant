@@ -158,6 +158,8 @@ Metadata cần đặc tả gồm `ref` và loại nguồn; evidence có document
 
 Không gửi nguyên chunk, tool response/trace, token/chữ ký/session, signed URL hoặc bucket/object key trong metadata này. Core không coi chữ ký hợp lệ hay metadata đủ field là bằng chứng ngữ nghĩa đúng. Summary thiếu căn cứ để nhóm rỗng, không bịa nguồn. Khi sửa title/description/policy làm summary không còn phù hợp, cần cập nhật summary/nguồn hợp lệ và Customer review lại; hash/version bao phủ summary + nguồn. Snapshot đã confirm bất biến, mở lại không lấy current version thay thế.
 
+**Bản tạm đã triển khai (01/12/2026), không đổi wire agent-v1:** Agent tự thêm mọi evidence dùng trong `verified_findings` vào `citations` của RESULT (tối đa 20); Core chỉ nhận `evidence:` khi citation tương ứng đã được đối chiếu document/version với scope của lượt, giữ `core:` với nhãn chưa đối chiếu lại, và không tạo draft khi có ref khác. Registry metadata ở envelope và đối chiếu kết quả Core theo lượt vẫn là phần còn mở của mục này.
+
 Kiểm triển khai bắt buộc: ref thiếu/trùng/ngoài scope/sai version, core operation không đối chiếu được, tool error/replaced, payload quá giới hạn, version cũ/mới, callback replay nguyên metadata sau restart, draft edit/confirm race và UI mất quyền nguồn. Các ca này là acceptance dự kiến, không phải kết quả đã chạy. Quyền Ticket vẫn độc lập transcript; manual Ticket không bị bắt buộc có nguồn Agent.
 
 ## 7. State Agent (Step 4)

@@ -96,6 +96,31 @@ def _ref_known(ref: str, evidence: Mapping[str, Any], core_ok: set[str], message
         (kind == "message" and ident in message_ids)
 
 
+MAX_CITATIONS = 20  # AgentResult.citations maxItems
+
+
+def ticket_evidence_ids(draft: Mapping[str, Any]) -> list[str]:
+    """Evidence ids that back a verified finding of a PROPOSE_TICKET summary, in first-use order."""
+    ids: list[str] = []
+    for action in draft["actions"]:
+        if action["type"] != "PROPOSE_TICKET":
+            continue
+        for finding in action["summary"]["verified_findings"]:
+            for ref in finding["source_refs"]:
+                kind, _, ident = ref.partition(":")
+                if kind == "evidence" and ident not in ids:
+                    ids.append(ident)
+    return ids
+
+
+def result_citations(draft: Mapping[str, Any]) -> list[str]:
+    """Cited evidence ids of the result: the message's citations, then evidence used only by a ticket summary. Core
+    resolves summary source refs against the citations it has validated in the same RESULT (contracts 6.1, interim),
+    so every evidence ref of a summary must be cited."""
+    cited = [c["evidence_id"] for c in draft["citations"]]
+    return cited + [i for i in ticket_evidence_ids(draft) if i not in cited]
+
+
 def check_draft(draft: Mapping[str, Any], channel_type: str, evidence: Mapping[str, Any], core_ok: set[str]) -> list[dict]:
     """Code checks only: structure is already valid; this verifies references and the action allowlist."""
     issues = []
@@ -111,6 +136,8 @@ def check_draft(draft: Mapping[str, Any], channel_type: str, evidence: Mapping[s
             for ref in finding["source_refs"]:
                 if not _ref_known(ref, evidence, core_ok, set()):
                     issues.append({"code": "SOURCE_REF_UNKNOWN", "ref": ref})
+    if not issues and len(result_citations(draft)) > MAX_CITATIONS:
+        issues.append({"code": "TOO_MANY_SOURCES", "ref": str(len(result_citations(draft)))})
     return issues
 
 
@@ -638,7 +665,7 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                 failure = {"code": "OUTPUT_INVALID", "retryable": False}
             else:
                 result = {"response_type": draft["response_type"], "message": draft["message"],
-                          "citations": [_citation(evidence[c["evidence_id"]]) for c in draft["citations"]],
+                          "citations": [_citation(evidence[i]) for i in result_citations(draft)],
                           "actions": draft["actions"]}
                 contracts.validate("AgentResult", result)
         if failure is not None:
@@ -722,4 +749,4 @@ class AgentRunner:
 
 
 __all__ = ["AgentRunner", "ModelContext", "RetrievalTools", "build_graph", "check_draft", "execution_context",
-           "source_registry"]
+           "result_citations", "source_registry"]

@@ -14,7 +14,8 @@ import { SafeApiException } from '../../http/safe-api.exception';
 import { randomUUID } from 'node:crypto';
 
 import type { CustomerTicketQuery } from '../dto/customer-ticket-query.dto';
-import { ticketContent, ticketHash, ticketConfirmation } from '../dto/ticket-content';
+import { draftPayloadHash, handoffHash, ticketContent, ticketHash, ticketConfirmation } from '../dto/ticket-content';
+import { readHandoffPayload } from '../agent-ticket-proposal';
 import type { ConfirmTicketDto } from '../dto/confirm-ticket.dto';
 import type { CreateManualTicketDto } from '../dto/create-manual-ticket.dto';
 
@@ -193,13 +194,18 @@ export class TicketService {
           if (draft.version !== confirm.expectedDraftVersion) throw new SafeApiException('STALE_DRAFT');
         }
         const content = manual ?? ticketContent(draft!);
+        // Agent drafts carry the six-group summary and sources; the snapshot keeps the exact payload the Customer saw.
+        const handoff = draft?.sourceEventId ? readHandoffPayload(draft.handoffPayload) : null;
+        if (draft?.sourceEventId && !handoff) throw new SafeApiException('DRAFT_NOT_EDITABLE');
+        if (draft?.payloadHash && draft.payloadHash !== draftPayloadHash(content, handoff)) throw new SafeApiException('STALE_DRAFT');
         const policy = content.policyId ? await tx.insurancePolicy.findFirst({ where: { id: content.policyId, customerId: actorId }, select: { policyNumber: true } }) : null;
         if (content.policyId && !policy) throw new NotFoundException();
         const assignment = await tx.staffAssignment.findFirst({ where: { customerId: actorId, isActive: true }, select: { staffId: true } });
         const now = new Date(), contentHash = ticketHash(content);
         const snapshot = { schemaVersion: 1, source: manual ? 'CUSTOMER_SUBMITTED' : 'CUSTOMER_CONFIRMED', ...content,
           policyNumber: policy?.policyNumber ?? null, confirmedAt: now.toISOString(), contentHash,
-          draftId: draft?.id ?? null, draftVersion: draft?.version ?? null, textVersion: confirm?.confirmation.textVersion ?? null };
+          draftId: draft?.id ?? null, draftVersion: draft?.version ?? null, textVersion: confirm?.confirmation.textVersion ?? null,
+          ...(handoff ? { handoff, handoffHash: handoffHash(handoff) } : {}) };
         if (draft) {
           const consumed = await tx.ticketDraft.updateMany({ where: { id: draft.id, customerId: actorId, conversationId: draft.conversationId,
             state: 'DRAFT', version: confirm!.expectedDraftVersion, expiresAt: { gt: now } }, data: { state: 'CONFIRMED' } });
@@ -213,7 +219,8 @@ export class TicketService {
         } });
         await tx.auditLog.create({ data: { actorType: 'USER', actorId, actorRole: 'CUSTOMER', action: 'TICKET_CREATED',
           targetType: 'SupportTicket', targetId: ticket.id, outcome: 'SUCCESS', requestId: request.requestId ?? randomUUID(),
-          metadata: { ticketCode: ticket.ticketCode, status: 'OPEN', ...(draft ? { draftId: draft.id } : { manual: true }) } } });
+          metadata: { ticketCode: ticket.ticketCode, status: 'OPEN', ...(draft ? { draftId: draft.id } : { manual: true }),
+            ...(handoff ? { origin: 'AGENT' } : {}) } } });
         await tx.outboxEvent.create({ data: { aggregateType: 'TICKET', aggregateId: ticket.id, eventType: 'TICKET_CREATED',
           payload: { schemaVersion: 1, version: 0 } } });
         return { ...this.customerReceiptView(ticket), replayed: false };

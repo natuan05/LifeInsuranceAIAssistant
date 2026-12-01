@@ -8,7 +8,7 @@ export type InboxCustomer = { id: string; fullName: string; accountCode: string 
 export type ConversationRow = { id: string; subject: string; status: 'AI_ACTIVE' | 'PENDING_HANDOFF' | 'STAFF_ACTIVE'; entryType: 'AI' | 'REQUEST' | 'DIRECT' | 'TRANSFERRED'; activityAt: string };
 export type Conversation = ConversationRow & { customer: InboxCustomer; controlVersion: number; request?: { id: string; sharedReason: string | null; requestedAt: string }; allowedActions: { canView: boolean; canAccept: boolean; canTakeover: boolean; canSend: boolean } };
 export type CursorPage<T> = { items: T[]; pageInfo: { hasMore: boolean; nextCursor: string | null } };
-export type ChatMessage = { id: string; sequence: string; senderType: 'CUSTOMER' | 'STAFF' | 'AI_AGENT' | 'SYSTEM'; sender: { displayName: string }; content: string; createdAt: string; readAt?: string | null; citations: { documentId: string; versionId: string; page: number | null; label: string }[] };
+export type ChatMessage = { id: string; sequence: string; senderType: 'CUSTOMER' | 'STAFF' | 'AI_AGENT' | 'SYSTEM'; sender: { displayName: string }; content: string; createdAt: string; readAt?: string | null; citations: { documentId: string; versionId: string; page: number | null; label: string }[]; ticketDraft?: { id: string; state: 'DRAFT' | 'CONFIRMED' | 'EXPIRED' | 'SUPERSEDED'; expiresAt: string } };
 export type MessagePage = { items: ChatMessage[]; pageInfo: { beforeCursor: string | null; afterCursor: string; hasMoreBefore: boolean; hasMoreAfter: boolean } };
 export class ConversationError extends Error {
   constructor(public status: number, public code: string, public requestId?: string) {

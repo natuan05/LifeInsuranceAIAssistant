@@ -49,13 +49,30 @@ export class ConversationTranscriptService {
       const hasMoreAfter = direction === 'after' ? more : direction === 'latest' ? false : !!await tx.message.findFirst({ where: {
         ...where, sequence: visible.length ? { gt: last } : { gte: last } }, select: { id: true } });
       const citations = await this.citations(tx, actorId, role, id, visible);
+      const drafts = await this.ticketDrafts(tx, actorId, role, visible);
       return { items: visible.map(row => ({ id: row.id, sequence: row.sequence.toString(), senderType: row.senderType,
         sender: { displayName: row.senderType === 'CUSTOMER' ? row.sender?.customerProfile?.fullName ?? 'Customer'
           : row.senderType === 'STAFF' ? row.sender?.staffProfile?.fullName ?? 'Staff' : row.senderType === 'AI_AGENT' ? 'AI assistant' : 'System' },
-        content: row.content, createdAt: row.createdAt.toISOString(), readAt: row.readAt ? row.readAt.toISOString() : null, citations: citations.get(row.id) ?? [] })),
+        content: row.content, createdAt: row.createdAt.toISOString(), readAt: row.readAt ? row.readAt.toISOString() : null, citations: citations.get(row.id) ?? [],
+        ...(drafts.has(row.id) ? { ticketDraft: drafts.get(row.id) } : {}) })),
         pageInfo: { beforeCursor: visible.length || boundary !== null ? encodeMessageCursor(actorId, id, role, 'before', first) : null,
           afterCursor: encodeMessageCursor(actorId, id, role, 'after', last), hasMoreBefore, hasMoreAfter } };
     });
+  }
+  /** Customer only: the ticket draft an AI message proposed (owner-scoped), so the chat can open its review. */
+  private async ticketDrafts(tx: Prisma.TransactionClient, actorId: string, role: ConversationRole, rows: Row[]) {
+    const result = new Map<string, { id: string; state: string; expiresAt: string }>();
+    const ids = rows.filter(row => row.senderType === 'AI_AGENT').map(row => row.id);
+    if (role !== 'CUSTOMER' || !ids.length) return result;
+    const drafts = await tx.ticketDraft.findMany({ where: { sourceMessageId: { in: ids }, customerId: actorId },
+      select: { id: true, sourceMessageId: true, state: true, expiresAt: true }, orderBy: { sourceActionIndex: 'asc' } });
+    const now = new Date();
+    for (const draft of drafts) {
+      if (!draft.sourceMessageId || result.has(draft.sourceMessageId)) continue;
+      result.set(draft.sourceMessageId, { id: draft.id, expiresAt: draft.expiresAt.toISOString(),
+        state: draft.state === 'DRAFT' && draft.expiresAt <= now ? 'EXPIRED' : draft.state });
+    }
+    return result;
   }
   private async citations(tx: Prisma.TransactionClient, actorId: string, role: ConversationRole, id: string, rows: Row[]) {
     const candidates = new Map<string, Array<{ documentId: string; versionId: string; page: number }>>();

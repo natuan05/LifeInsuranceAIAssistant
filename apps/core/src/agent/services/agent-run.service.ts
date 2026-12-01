@@ -16,6 +16,9 @@ import {
 } from './agent-access.service';
 import { AgentTransportService, type DurableAckDto } from './agent-transport.service';
 import { copilotDeadlinePassed, expireCopilotRun, fenceAgentConversation, finishAgentRun } from './agent-run-state';
+import { AGENT_DRAFT_TTL_MS, buildHandoffPayload, projectProposal, resolveHandoffSources, type ResolvedEvidence }
+  from '../../tickets/agent-ticket-proposal';
+import { draftPayloadHash } from '../../tickets/dto/ticket-content';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -513,8 +516,9 @@ export class AgentRunService {
     tx: Prisma.TransactionClient,
     ctx: AuthorizedAttemptContext,
     citations: AgentResultPayload['citations'],
-  ): Promise<{ valid: boolean; mappedCitations: MappedCitation[] }> {
-    if (!citations.length) return { valid: true, mappedCitations: [] };
+  ): Promise<{ valid: boolean; mappedCitations: MappedCitation[]; evidence: Map<string, ResolvedEvidence> }> {
+    const evidence = new Map<string, ResolvedEvidence>();
+    if (!citations.length) return { valid: true, mappedCitations: [], evidence };
 
     const publicEntries = loadPublicManifestEntries();
     const publicByRag = new Map(publicEntries.map(e => [`${e.ragDocumentId}:${e.ragVersion}`, e.businessDocumentId]));
@@ -566,6 +570,10 @@ export class AgentRunService {
     }
 
     const mappedCitations: MappedCitation[] = [];
+    // Evidence id -> Core document/version it resolved to; ticket summary refs are checked against this map.
+    const keep = (c: AgentResultPayload['citations'][number], match: { documentId: string; versionId: string }) =>
+      evidence.set(c.evidence_id, { ...match, title: c.title, documentType: c.document_type,
+        page: c.location?.pages?.[0] ?? null, clause: c.location?.clause ?? null, anchor: c.location?.anchor ?? null });
     for (const c of citations) {
       const key = `${c.document_id}:${c.document_version}`;
       const location = copilot ? { sourceLocation: c.location } : { page: c.location?.pages?.[0] ?? 1 };
@@ -574,25 +582,67 @@ export class AgentRunService {
         const dbMatch = publicDbById.get(businessDocId);
         if (dbMatch) {
           mappedCitations.push({ ...dbMatch, ...location });
+          keep(c, dbMatch);
         } else if (copilot) {
-          return { valid: false, mappedCitations: [] };
+          return { valid: false, mappedCitations: [], evidence: new Map() };
         }
         continue;
       }
       if (publicAllowed.has(key)) {
         const dbMatch = publicAllowed.get(key)!;
         mappedCitations.push({ ...dbMatch, ...location });
+        keep(c, dbMatch);
         continue;
       }
       if (privateAllowed.has(key)) {
         const dbMatch = privateAllowed.get(key)!;
         mappedCitations.push({ ...dbMatch, ...location });
+        keep(c, dbMatch);
         continue;
       }
-      return { valid: false, mappedCitations: [] };
+      return { valid: false, mappedCitations: [], evidence: new Map() };
     }
 
-    return { valid: true, mappedCitations };
+    return { valid: true, mappedCitations, evidence };
+  }
+
+  /**
+   * PROPOSE_TICKET → one Customer ticket draft per action, in the transaction that accepts the RESULT (I07). Only the
+   * Customer channel reaches here. The title/description are a bounded projection of the summary; the policy comes
+   * from Core's conversation context, never from text. A summary whose verified finding points at evidence Core did
+   * not validate in this RESULT gets no draft (the answer is still delivered).
+   */
+  private async createProposedTicketDrafts(tx: Prisma.TransactionClient, p: {
+    runId: string; eventId: string; conversationId: string; customerId: string; policyId: string | null; messageId: string;
+    now: Date; actions: AgentResultPayload['actions']; evidence: Map<string, ResolvedEvidence>;
+  }) {
+    for (const [index, action] of p.actions.entries()) {
+      if (action.type !== 'PROPOSE_TICKET') continue;
+      const sources = resolveHandoffSources(action.summary, p.evidence);
+      if (!sources) {
+        this.logger.warn(JSON.stringify({ event: 'agent.ticket_draft.rejected', runId: p.runId, actionIndex: index,
+          reason: 'UNVERIFIED_SOURCE_REF' }));
+        continue;
+      }
+      const handoff = buildHandoffPayload(p.runId, action.summary, sources);
+      const content = { ...projectProposal(action.summary), policyId: p.policyId };
+      const draft = await tx.ticketDraft.create({
+        data: {
+          customerId: p.customerId, conversationId: p.conversationId, ...content,
+          handoffPayload: handoff as unknown as Prisma.InputJsonObject, payloadHash: draftPayloadHash(content, handoff),
+          sourceMessageId: p.messageId, sourceEventId: p.eventId, sourceActionIndex: index,
+          expiresAt: new Date(p.now.getTime() + AGENT_DRAFT_TTL_MS),
+        },
+        select: { id: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorType: 'SYSTEM', actorId: null, action: 'TICKET_DRAFT_PROPOSED', targetType: 'TicketDraft', targetId: draft.id,
+          outcome: 'SUCCESS', requestId: randomUUID(),
+          metadata: { runId: p.runId, actionIndex: index, sources: sources.length },
+        },
+      });
+    }
   }
 
   async applyEvent(rawPayload: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
@@ -826,7 +876,7 @@ export class AgentRunService {
 
       const conv = await tx.conversation.findUniqueOrThrow({
         where: { id: conversationId },
-        select: { lastCustomerFacingActivityAt: true, controlVersion: true, channelType: true },
+        select: { lastCustomerFacingActivityAt: true, controlVersion: true, channelType: true, customerId: true, linkedPolicyId: true },
       });
       const isCustomerVisible = conv.channelType === 'CUSTOMER_SUPPORT';
       const activity = isCustomerVisible
@@ -862,6 +912,13 @@ export class AgentRunService {
           createdAt: now,
         },
       });
+
+      if (isCustomerVisible) {
+        await this.createProposedTicketDrafts(tx, {
+          runId: run.id, eventId: event.event_id, conversationId, customerId: conv.customerId, policyId: conv.linkedPolicyId,
+          messageId: aiMessage.id, now, actions: result.actions, evidence: citationCheck.evidence,
+        });
+      }
 
       await tx.auditLog.create({
         data: {

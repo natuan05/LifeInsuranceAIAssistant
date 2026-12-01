@@ -89,6 +89,11 @@ class CitationDto {
   @ApiProperty() label!: string;
 }
 class SenderDto { @ApiProperty() displayName!: string; }
+class TranscriptTicketDraftDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: ['DRAFT', 'CONFIRMED', 'EXPIRED', 'SUPERSEDED'] }) state!: string;
+  @ApiProperty({ format: 'date-time' }) expiresAt!: string;
+}
 export class TranscriptMessageDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ description: 'Decimal bigint string, not Number.' }) sequence!: string;
@@ -98,6 +103,8 @@ export class TranscriptMessageDto {
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time', nullable: true }) readAt!: string | null;
   @ApiProperty({ type: [CitationDto] }) citations!: CitationDto[];
+  @ApiPropertyOptional({ type: TranscriptTicketDraftDto, description: 'Customer only: ticket draft proposed by this AI message.' })
+  ticketDraft?: TranscriptTicketDraftDto;
 }
 class TranscriptPageInfoDto {
   @ApiProperty({ type: String, nullable: true }) beforeCursor!: string | null;

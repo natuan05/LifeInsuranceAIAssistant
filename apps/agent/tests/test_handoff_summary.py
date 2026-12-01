@@ -46,6 +46,32 @@ def test_ticket_summary_keeps_source_provenance():
     assert "Khách sửa lại: không phải 5 ngày." in action["summary"]["customer_statements"]
 
 
+def test_evidence_behind_a_ticket_finding_is_always_cited_so_core_can_resolve_it():
+    """Core resolves summary source refs against the citations it validated in the same RESULT (interim for contracts
+    6.1): evidence used only by the summary is appended to the citations by code, without another model call."""
+    refs = lambda c: [f"evidence:{c.retrieval_results[0]['evidence'][0]['evidence_id']}"]
+    model = ScriptedModel([reply(tool("retrieve_private", query="nội trú", policy_number=POLICY)),
+                           answer_citing("Em đề xuất tạo yêu cầu hỗ trợ.", which=[], actions=ticket_with(refs))])
+    event = harness(model).run(run_request("m1", "Nằm viện 3 ngày có được trả không?"))
+    result = event["payload"]["result"]
+    ref = result["actions"][0]["summary"]["verified_findings"][0]["source_refs"][0]
+    assert [f"evidence:{c['evidence_id']}" for c in result["citations"]] == [ref]
+    assert len(model.contexts) == 2  # no repair round
+
+
+def test_result_citations_keep_message_order_and_add_summary_evidence_once():
+    from life_agent.graph import check_draft, result_citations
+
+    finding = lambda *ids: {"text": "x", "source_refs": [f"evidence:{i}" for i in ids]}
+    action = {"type": "PROPOSE_TICKET", "summary": {**summary([]), "verified_findings": [finding("B", "C"), finding("C")]}}
+    one = {"response_type": "ANSWER", "message": "m", "citations": [{"evidence_id": "A"}, {"evidence_id": "B"}],
+           "actions": [action]}
+    assert result_citations(one) == ["A", "B", "C"]
+    many = {**one, "citations": [{"evidence_id": f"X{i}"} for i in range(20)]}
+    known = {**{f"X{i}": {} for i in range(20)}, "A": {}, "B": {}, "C": {}}
+    assert check_draft(many, "CUSTOMER_SUPPORT", known, set()) == [{"code": "TOO_MANY_SOURCES", "ref": "22"}]
+
+
 def test_customer_message_is_never_a_verified_finding():
     refs = lambda c: [f"message:{uid('message:m1')}"]
     h = harness(ScriptedModel([answer_citing("Tóm tắt.", actions=ticket_with(refs))]))

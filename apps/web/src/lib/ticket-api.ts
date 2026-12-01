@@ -1,6 +1,13 @@
 import { AuthError, coreRequest } from './auth-api';
 export const ticketStatuses = ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] as const;
-export type ConfirmedContent = { title: string; description: string; policyId: string | null; policyNumber: string | null; contentHash: string; confirmedAt: string; draftVersion: number | null; textVersion: string | null };
+export type TicketHandoffSource =
+  | { ref: string; kind: 'DOCUMENT'; verifiedByCore: true; title: string; documentType: string; documentId: string; versionId: string; page: number | null; clause: string | null }
+  | { ref: string; kind: 'CORE_RESULT'; verifiedByCore: false };
+export type TicketHandoff = {
+  summary: { request: string; context: string; customer_statements: string[]; verified_findings: { text: string; source_refs: string[] }[]; attempted_steps: string[]; pending_issues: string[] };
+  sources: TicketHandoffSource[];
+};
+export type ConfirmedContent = { title: string; description: string; policyId: string | null; policyNumber: string | null; contentHash: string; confirmedAt: string; draftVersion: number | null; textVersion: string | null; handoff?: TicketHandoff | null };
 export type TicketStatus = typeof ticketStatuses[number];
 export type TicketItem = { id: string; ticketCode: string; title: string; status: TicketStatus; createdAt: string; customer: { id: string; fullName: string; accountCode: string } };
 export type TicketList = { items: TicketItem[]; pageInfo: { hasMore: boolean; nextCursor: string | null } };
@@ -66,6 +73,8 @@ export type TicketDraft = {
   policyNumber?: string | null;
   expiresAt: string;
   createdAt: string;
+  origin?: 'AGENT' | 'CUSTOMER';
+  handoff?: TicketHandoff | null;
 };
 
 export type DraftWithConfirmation = {

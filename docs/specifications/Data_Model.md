@@ -264,6 +264,7 @@ erDiagram
     CONVERSATIONS o|--o{ TICKET_DRAFTS : conversation_id
     INSURANCE_POLICIES o|--o{ TICKET_DRAFTS : policy_id
     TICKET_DRAFTS o|--o| SUPPORT_TICKETS : source_draft_id
+    MESSAGES o|--o{ TICKET_DRAFTS : source_message_id
     TICKET_DRAFTS {
         uuid id PK
         uuid conversation_id FK "NULL"
@@ -274,6 +275,10 @@ erDiagram
         text description
         varchar state "DRAFT | CONFIRMED | EXPIRED | SUPERSEDED"
         varchar payload_hash "NULL"
+        jsonb handoff_payload "NULL, Agent draft"
+        uuid source_message_id FK "NULL"
+        uuid source_event_id "NULL"
+        int source_action_index "NULL"
         timestamptz expires_at
         timestamptz created_at
         timestamptz updated_at
@@ -686,7 +691,7 @@ Bổ sung I06 04/11/2026: migration `202611040002_inbox_realtime` chỉ thêm le
 
 ### Bảng 20: `TICKET_DRAFTS`
 
-Source `business.ticket_drafts`, Prisma `TicketDraft`, migration `202611130001_customer_ticket_drafts_and_confirmed_content`. Draft thuộc Customer, Core kiểm quyền/revision/hiệu lực trước xác nhận theo I07/T01/T02.
+Source `business.ticket_drafts`, Prisma `TicketDraft`, migration `202611130001_customer_ticket_drafts_and_confirmed_content` và `202612010001_agent_ticket_proposals`. Draft thuộc Customer, Core kiểm quyền/revision/hiệu lực trước xác nhận theo I07/T01/T02.
 
 | Cột | Kiểu/ràng buộc | Ý nghĩa |
 | --- | --- | --- |
@@ -698,12 +703,16 @@ Source `business.ticket_drafts`, Prisma `TicketDraft`, migration `202611130001_c
 | title | VARCHAR(255) NOT NULL | Tiêu đề được review |
 | description | TEXT NOT NULL | Nội dung được review |
 | state | TicketDraftState NOT NULL DEFAULT DRAFT | DRAFT / CONFIRMED / EXPIRED / SUPERSEDED |
-| payload_hash | VARCHAR(64) nullable | Hash nội dung theo revision |
+| payload_hash | VARCHAR(64) nullable | Hash nội dung theo revision; draft Agent gồm cả handoff_payload (khóa JSON sắp xếp) |
+| handoff_payload | JSONB nullable | Draft Agent: summary sáu nhóm + nguồn Core đã đối chiếu; manual null |
+| source_message_id | UUID nullable, FK messages(id) RESTRICT | Tin AI đã đề xuất draft |
+| source_event_id | UUID nullable | Event RESULT tạo draft |
+| source_action_index | INTEGER nullable, CHECK >=0 | Vị trí PROPOSE_TICKET trong RESULT |
 | expires_at | TIMESTAMPTZ(3) NOT NULL | Hạn hiệu lực draft |
 | created_at | TIMESTAMPTZ(3) NOT NULL DEFAULT now | Thời điểm tạo |
 | updated_at | TIMESTAMPTZ(3) NOT NULL DEFAULT now, ORM @updatedAt | Thời điểm sửa draft |
 
-Index (customer_id,state) và (conversation_id,state). SupportTicket.source_draft_id unique nullable tham chiếu draft, FK RESTRICT. Payload summary sáu nhóm và registry nguồn đầy đủ ở handoff_payload vẫn là phần cần triển khai I07. Source đã có draft/API/snapshot cơ bản, validation xác nhận, replay/concurrency và tích hợp Agent theo checklist I07/T01/T02.
+Index (customer_id,state), (conversation_id,state), (source_message_id); unique (source_event_id,source_action_index). CHECK: ba cột nguồn Agent cùng null hoặc cùng có, và draft Agent phải có handoff_payload. SupportTicket.source_draft_id unique nullable tham chiếu draft, FK RESTRICT. Snapshot Ticket từ draft Agent giữ `handoff` + `handoffHash`. Nguồn handoff đang theo bản tạm của [contract 6.1](../../contracts/agent-v1.md#ticket-source-metadata-callback). Source đã có draft/API/snapshot cơ bản, validation xác nhận, replay/concurrency và tích hợp Agent theo checklist I07/T01/T02.
 
 ## III. Mở rộng Agent/RAG dự kiến — chưa là schema đã triển khai
 
@@ -770,7 +779,7 @@ Các bảng thuộc `business` trừ hàng RAG. Tên file trong cột writer tí
 
 ### 4.3. Schema còn đề xuất và giới hạn migration
 
-**Đề xuất lưu summary Ticket Agent sau xác nhận phương án A:** TicketDraft.handoffPayload (handoff_payload JSONB nullable) chứa summary sáu nhóm và registry nguồn Core kiểm soát. Khi confirm, sao chép payload vào SupportTicket.confirmedContent cùng nội dung/version đã duyệt. Cột draft bổ sung chưa có trong schema; migration, mapping và projection theo [I07](../ui/staff/plans/tickets/06-agent-confirmation.md#ticket-handoff-content). Manual/legacy không tự nhận dữ liệu xác minh. Hash/revision phải bao phủ nội dung và nguồn.
+**Đề xuất lưu summary Ticket Agent sau xác nhận phương án A:** TicketDraft.handoffPayload (handoff_payload JSONB nullable) chứa summary sáu nhóm và registry nguồn Core kiểm soát. Khi confirm, sao chép payload vào SupportTicket.confirmedContent cùng nội dung/version đã duyệt. Đã có cột/migration `202612010001_agent_ticket_proposals`, mapping và projection theo [I07](../ui/staff/plans/tickets/06-agent-confirmation.md#ticket-handoff-content). Manual/legacy không tự nhận dữ liệu xác minh. Hash/revision phải bao phủ nội dung và nguồn.
 
 | Phạm vi P | Bảng/cột chưa có | Điều kiện trước code | Ảnh hưởng cần đánh giá |
 | --- | --- | --- | --- |

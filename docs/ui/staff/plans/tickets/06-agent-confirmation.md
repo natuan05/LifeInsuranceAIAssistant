@@ -40,7 +40,17 @@ Schema draft/snapshot và migration 202611140001_ticket_request_fingerprint đã
 
 Mức ảnh hưởng cao ở Customer confirmation/manual form, Staff detail/status, notification và bảo toàn nguồn. Core sở hữu nghiệp vụ; Agent dùng Business API.
 
-### Nối PROPOSE_TICKET vào draft — P
+### Nối PROPOSE_TICKET vào draft — đã triển khai bản tạm, nguồn theo contract 6.1 còn mở
+
+Đã có trong source (01/12/2026), chưa nghiệm thu với Agent/Gemini thật:
+
+- Core tạo một draft cho mỗi `PROPOSE_TICKET` của RESULT kênh CUSTOMER_SUPPORT ngay trong transaction `applyEvent` ([agent-run.service.ts](../../../../../apps/core/src/agent/services/agent-run.service.ts), [agent-ticket-proposal.ts](../../../../../apps/core/src/tickets/agent-ticket-proposal.ts)). Migration `202612010001_agent_ticket_proposals` thêm `handoff_payload`, `source_message_id`, `source_event_id`, `source_action_index` (unique theo event/action). Event giao lại trả DUPLICATE nên không tạo draft lần hai.
+- Title là `request` cắt ≤255 ký tự; description gồm request, bối cảnh và phần còn vướng (≤4000). Policy lấy từ `linkedPolicyId` của conversation, không suy từ text. TTL 30 phút như draft khác.
+- Nguồn tạm thời: `evidence:` chỉ được nhận khi chính RESULT đó trích dẫn evidence và Core đã đối chiếu document/version với scope của lượt; Agent tự thêm evidence dùng trong summary vào citations. `core:` được giữ với nhãn chưa được Core đối chiếu lại. Ref khác hoặc không đối chiếu được thì không tạo draft, câu trả lời vẫn giao.
+- Draft trả `origin` và `handoff` (sáu nhóm + projection nguồn); Customer chỉ sửa title/description/policy. Hash draft bao phủ handoff; confirm kiểm hash, snapshot giữ `handoff` + `handoffHash`; snapshot bị sửa sẽ thành LEGACY_UNVERIFIED. Transcript Customer gắn `ticketDraft` vào tin AI để mở hộp xác nhận; Staff/Customer detail hiển thị sáu nhóm.
+- Còn mở: wire metadata nguồn và đối chiếu `core:` theo contract 6.1; đồng bộ summary khi Customer đổi hợp đồng/yêu cầu; I07-T11 với ref ngoài quyền ở tầng Agent thật.
+
+Thiết kế gốc:
 
 1. CH02 nhận RESULT qua HMAC, kiểm current attempt/owner/channel/schema/nguồn và lưu event/kết quả idempotent. Chỉ CUSTOMER_SUPPORT được đưa đề xuất này vào luồng Customer; Copilot không tạo thay Customer.
 2. Core map từng PROPOSE_TICKET thành một draft, dedup theo run/attempt/event/actionIndex (vị trí action trong RESULT đã lưu). Ghi bản đề xuất và liên kết draft trong transaction applyEvent, hoặc lưu intent bền để worker hoàn tất trước khi công bố action ready; ACK event không được làm mất việc tạo draft khi crash.
@@ -133,5 +143,5 @@ Dùng fixture hoàn toàn synthetic trong harness cô lập. Bảng là tiêu ch
 - [x] Source có schema/controller/service/UI Customer Ticket.
 - [x] Phase 2 đã sửa phần Application tại mục 2 và kiểm Core/API/DB/browser; các ca summary/nguồn còn theo mục riêng.
 - [x] Giữ đầy đủ sáu nhóm summary Agent và nguồn đã được duyệt theo phương án A.
-- [ ] Review/triển khai handoffPayload, revision/hash, DTO nguồn và snapshot theo thiết kế trên.
+- [x] Triển khai handoffPayload, revision/hash, DTO nguồn và snapshot (bản tạm về nguồn, xem mục Nối PROPOSE_TICKET); chờ review.
 - [ ] Nghiệm thu các ca summary/nguồn với Agent/Core/UI thật theo phạm vi được mở.
