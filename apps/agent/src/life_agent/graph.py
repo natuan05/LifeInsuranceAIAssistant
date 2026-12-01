@@ -33,6 +33,7 @@ from .store import PROGRESS_STAGES, AttemptInvalid, BudgetExhausted, RuntimeStor
 BUSINESS_TOOLS = ("list_contracts", "get_contract_overview")
 RETRIEVAL_TOOLS = ("retrieve_public", "retrieve_private")
 MAX_HISTORY_PAGES = 100
+MAX_CITATIONS = 20  # AgentResult.citations maxItems
 FULL_CHAT_SUMMARY = re.compile(
     r"(?:(?:(?:hay|vui\s+long)\s+)?(?:tom\s+tat|tong\s+hop)(?:\s+(?:giup(?:\s+toi)?|cho\s+toi))?\s+"
     r"(?:toan(?:\s+bo)?\s+(?:cuoc\s+(?:chat|tro\s+chuyen|hoi\s+thoai)(?:\s+nay)?|lich\s+su(?:\s+chat)?)|"
@@ -120,6 +121,20 @@ def _ref_known(ref: str, evidence: Mapping[str, Any], core_ok: set[str], message
         (kind == "message" and ident in message_ids)
 
 
+def _result_citation_ids(draft: Mapping[str, Any]) -> list[str]:
+    """Keep message citation numbers, then append Ticket evidence so Core can resolve refs in the same RESULT."""
+    ids = dict.fromkeys(citation["evidence_id"] for citation in draft["citations"])
+    for action in draft["actions"]:
+        if action["type"] != "PROPOSE_TICKET":
+            continue
+        for finding in action["summary"]["verified_findings"]:
+            for ref in finding["source_refs"]:
+                kind, _, ident = ref.partition(":")
+                if kind == "evidence":
+                    ids.setdefault(ident)
+    return list(ids)
+
+
 def check_draft(draft: Mapping[str, Any], channel_type: str, evidence: Mapping[str, Any], core_ok: set[str]) -> list[dict]:
     """Code checks only: structure is already valid; this verifies references and the action allowlist."""
     issues = []
@@ -135,6 +150,10 @@ def check_draft(draft: Mapping[str, Any], channel_type: str, evidence: Mapping[s
             for ref in finding["source_refs"]:
                 if not _ref_known(ref, evidence, core_ok, set()):
                     issues.append({"code": "SOURCE_REF_UNKNOWN", "ref": ref})
+    if not issues:
+        total = len(_result_citation_ids(draft))
+        if total > MAX_CITATIONS:
+            issues.append({"code": "TOO_MANY_SOURCES", "ref": str(total), "limit": MAX_CITATIONS})
     return issues
 
 
@@ -225,7 +244,8 @@ def _public_product_draft(draft: dict, sections: Any, context: ModelContext) -> 
                 numbers = {c["evidence_id"]: number for number, c in enumerate(citations, start=1)}
                 added = [ref for ref in refs if ref not in numbers]
                 message = _INLINE_REFERENCE.sub("", message).strip()
-                if message and _percentages(message) <= _percentages(source_text) and len(numbers) + len(added) <= 20:
+                if (message and _percentages(message) <= _percentages(source_text)
+                        and len(numbers) + len(added) <= MAX_CITATIONS):
                     numbers.update((ref, number) for number, ref in enumerate(added, start=len(numbers) + 1))
                     markers = " ".join(f"[{numbers[ref]}]" for ref in refs)
                     rendered = f"{message} {markers}"
@@ -872,7 +892,7 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                 failure = {"code": "OUTPUT_INVALID", "retryable": False}
             else:
                 result = {"response_type": draft["response_type"], "message": draft["message"],
-                          "citations": [_citation(evidence[c["evidence_id"]]) for c in draft["citations"]],
+                          "citations": [_citation(evidence[i]) for i in _result_citation_ids(draft)],
                           "actions": draft["actions"]}
                 contracts.validate("AgentResult", result)
         if failure is not None:

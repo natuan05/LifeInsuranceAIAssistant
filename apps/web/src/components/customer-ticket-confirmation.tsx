@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { customerGetDraft, customerUpdateDraft, submitCustomerTicketIntent, type CustomerTicketIntent, type DraftWithConfirmation } from '@/lib/ticket-api';
 import { CustomerTicketPolicySelect } from './customer-ticket-policy-select';
+import { TicketHandoffSummary } from './ticket-handoff-summary';
 import { AuthError } from '@/lib/auth-api';
 interface Props {
   actorId: string; conversationId: string; draftId: string; csrfToken: string; isOpen: boolean; blocked?: boolean;
@@ -82,9 +83,12 @@ function DraftDialog({ conversationId, draftId, csrfToken, onClose, onSuccess, p
         <label className="tw:block">Ticket title<input className={field} value={title} maxLength={255} disabled={busy} onChange={event => setTitle(event.target.value)} /></label>
         <label className="tw:block">Description<textarea className={field} value={description} maxLength={4000} disabled={busy} onChange={event => setDescription(event.target.value)} /></label>
         <CustomerTicketPolicySelect value={policyId} onChange={setPolicyId} disabled={busy} />
+        {result.draft.handoff && <p className="tw:text-xs tw:text-slate-500">The AI summary below is kept as proposed; your edits change the title, description and policy only.</p>}
+        <TicketHandoffSummary handoff={result.draft.handoff} />
       </div> : <section className="tw:space-y-2 tw:text-sm">
         <h3 className="tw:font-semibold">{result.draft.title}</h3><p className="tw:whitespace-pre-wrap tw:break-words">{result.draft.description}</p>
         <p>{result.draft.policyNumber || 'No related policy'} &middot; Revision {result.draft.version}</p>
+        <TicketHandoffSummary handoff={result.draft.handoff} />
         <p>{result.confirmation.text}</p><p className="tw:text-xs tw:text-slate-500">{result.confirmation.textVersion}</p>
       </section>}
       <div className="tw:flex tw:flex-wrap tw:gap-3 tw:text-sm">

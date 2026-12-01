@@ -12,7 +12,7 @@ Agent tối ưu trên Docker Compose local trong lúc App + Infra hoàn thiện 
 
 - [ ] **Public/Private RAG.** Rà soát tài liệu Public. Chuẩn bị chỉ mục hợp đồng giả lập đã duyệt theo ID và phiên bản Core cấp. Kiểm truy xuất đúng quyền và đúng phiên bản.
 - [x] **Chất lượng AI.** Đã sửa và chạy hồi quy [AG-01 đến AG-06](agent/agent-quality-review.md) trên Docker Compose local, gồm mở đúng trang PDF, trạng thái từng lượt AI và danh mục sản phẩm từ Core.
-- [ ] **Đề xuất Ticket.** Trả bản tóm tắt đủ sáu nhóm thông tin và nguồn để Core tạo bản nháp. [Hợp đồng xác nhận Ticket](ui/staff/plans/tickets/06-agent-confirmation.md)
+- [x] **Đề xuất Ticket.** Đã nối tóm tắt sáu nhóm và nguồn vào bản nháp Ticket để Customer xem và xác nhận trên Docker Compose local. [Hợp đồng xác nhận Ticket](ui/staff/plans/tickets/06-agent-confirmation.md)
 - [ ] **Kiểm thử và bàn giao.** Chạy ca hỏi đáp Customer và Staff Copilot với Gemini thật. Ghi kết quả, độ trễ, số lần gọi model và lượng token. Bàn giao mã Agent, cấu hình mẫu, cách nạp chỉ mục và bộ kiểm thử.
 
 ### Nhóm App + Infra

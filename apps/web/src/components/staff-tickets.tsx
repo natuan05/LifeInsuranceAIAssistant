@@ -7,6 +7,7 @@ import { AuthError } from '@/lib/auth-api';
 import { updateTicketStatus, listTickets, readTicket, ticketStatuses, type Ticket, type TicketList, type TicketStatus } from '@/lib/ticket-api';
 import { useAuthorizedRead, useCooldown } from './use-authorized-read';
 import { useSearchInput } from './use-search-input';
+import { TicketHandoffSummary } from './ticket-handoff-summary';
 
 const button = 'tw:inline-flex tw:items-center tw:rounded-xl tw:border tw:border-slate-200 tw:bg-white tw:px-3.5 tw:py-2 tw:text-xs tw:font-semibold tw:text-slate-700 tw:shadow-2xs tw:hover:bg-slate-50 tw:focus-visible:outline-2 tw:focus-visible:outline-blue-600 tw:disabled:opacity-40 tw:disabled:cursor-not-allowed tw:transition-colors tw:cursor-pointer';
 const input = 'tw:w-full tw:min-w-0 tw:rounded-xl tw:border tw:border-slate-200 tw:bg-white tw:px-3.5 tw:py-2 tw:text-xs tw:text-slate-900 tw:focus:outline-hidden tw:focus:border-blue-500 tw:focus:ring-2 tw:focus:ring-blue-100 tw:transition-all';
@@ -199,6 +200,7 @@ function TicketDetail({ id, csrfToken, blocked, onAccepted, back }: { id: string
             <h3 className="tw:font-semibold">{ticket.confirmedContent.title}</h3>
             <p className="tw:whitespace-pre-wrap tw:break-words">{ticket.confirmedContent.description}</p>
             <p>{ticket.confirmedContent.policyNumber || 'No related policy'}</p>
+            <TicketHandoffSummary handoff={ticket.confirmedContent.handoff} />
           </section>}
           {/* Bottom Actions */}
           <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3">

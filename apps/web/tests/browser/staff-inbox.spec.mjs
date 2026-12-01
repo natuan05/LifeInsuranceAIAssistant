@@ -48,6 +48,10 @@ async function setup(page, path = '/staff/inbox', options = {}) {
       : state.receiptFailure ? json({ code: 'UNAVAILABLE' }, state.receiptFailure) : json({ readThroughSequence: state.readThroughSequence ?? '0' });
     if (url.pathname.endsWith('/messages')) {
       if (state.denied) return json({ code: 'NOT_FOUND' }, 404);
+      if (state.transcriptMessage) {
+        return json({ items: url.searchParams.has('after') ? [] : [state.transcriptMessage],
+          pageInfo: { beforeCursor: null, afterCursor: state.transcriptMessage.sequence, hasMoreBefore: false, hasMoreAfter: false } });
+      }
       if (state.historySize) {
         const before = url.searchParams.get('before'), after = url.searchParams.get('after');
         const from = after ? Number(after) + 1 : before ? Math.max(1, Number(before) - 50) : Math.max(1, state.historySize - 49);
@@ -76,6 +80,15 @@ async function setup(page, path = '/staff/inbox', options = {}) {
 }
 const search = page => page.getByRole('searchbox', { name: 'Search customers', exact: true });
 const messages = page => page.getByRole('region', { name: 'Conversation messages', exact: true });
+
+test('Staff transcript shows the AI reply without customer support ticket proposals', async ({ page }) => {
+  const transcriptMessage = { ...message(2), content: 'Synthetic insurance policy Ticket reply',
+    ticketDrafts: [{ id: '10000000-0000-4000-8000-000000000006', state: 'DRAFT', expiresAt: '2099-11-16T00:30:00Z' }] };
+  await setup(page, '/staff/inbox/one', { active: true, transcriptMessage });
+  await expect(messages(page).getByText(transcriptMessage.content, { exact: true })).toBeVisible();
+  await expect(messages(page).getByText(/ticket proposal/i)).toHaveCount(0);
+  await expect(messages(page).getByRole('button', { name: /Review and confirm/ })).toHaveCount(0);
+});
 
 test('Copilot receives its own update, keeps the next draft and clears revoked content', async ({ page }) => {
   const state = await setup(page, '/staff/inbox/one', { active: true, copilot: { sends: [] } });

@@ -3,7 +3,7 @@ import { AuthError } from '@/lib/auth-api';
 import { connectionEvent } from '@/lib/chat-realtime';
 import { productDocumentAccess, type PdfGrant } from '@/lib/product-api';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ConversationError, conversationMessages, conversationReadState, mergeMessages, type AgentTurn, type AiReplyStatus, type ChatCitation, type ChatMessage, type MessagePage } from '@/lib/conversation-api';
+import { ConversationError, conversationMessages, conversationReadState, mergeMessages, type AgentTurn, type AiReplyStatus, type ChatCitation, type ChatMessage, type ChatTicketDraft, type MessagePage } from '@/lib/conversation-api';
 import { AiReplyIndicator } from './ai-reply-indicator';
 import { AiReplyText } from './ai-reply-text';
 
@@ -39,6 +39,20 @@ function sourcePdfUrl(grant: PdfGrant, page: number) {
     || !(Date.parse(grant.expiresAt) > Date.now())) throw new Error('Invalid source grant');
   url.hash = 'page=' + page;
   return url.toString();
+}
+
+const proposalStates: Record<ChatTicketDraft['state'], string> = {
+  DRAFT: 'Awaiting your review',
+  CONFIRMED: 'Ticket created',
+  EXPIRED: 'Expired',
+  SUPERSEDED: 'Superseded',
+};
+
+function openTicketDraft(conversationId: string, draftId: string) {
+  const next = new URL(window.location.href);
+  next.searchParams.set('conversationId', conversationId);
+  next.searchParams.set('ticketDraftId', draftId);
+  window.history.pushState(null, '', next.pathname + next.search);
 }
 
 export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', incoming, aiReplyStatus, refreshToken = 0, csrfToken }: { id: string; role?: 'STAFF' | 'CUSTOMER'; incoming?: ChatMessage | null; aiReplyStatus?: AiReplyStatus | null; refreshToken?: number; csrfToken?: string; memory: Map<string, TranscriptSnapshot>; onDenied: (error: ConversationError) => void }) {
@@ -256,7 +270,7 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
           const run = role === 'CUSTOMER' ? triggerRun(message) : undefined;
           const replyProgress = progressLabel(run);
           const senderName = isAgent ? 'AI Assistant' : isSystem ? 'System' : message.sender?.displayName || (isMe ? 'Staff' : 'Customer');
-          const isProposal = isAgent && (message.content.includes('Ticket') || message.content.includes('policy') || message.content.includes('insurance'));
+          const proposals = isAgent && role === 'CUSTOMER' ? message.ticketDrafts ?? [] : [];
           
           if (isSystem) {
             return (
@@ -286,30 +300,9 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
                   {isAgent && <span className="tw:font-semibold tw:text-indigo-600">AI Assistant ·</span>}
                   <time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
                 </p>
-                {isProposal ? (
-                  <div className="tw:rounded-2xl tw:rounded-tl-xs tw:border-2 tw:border-blue-400/80 tw:bg-white tw:p-4 tw:shadow-xs tw:max-w-lg tw:text-slate-900">
-                    <div className="tw:flex tw:items-center tw:justify-between tw:gap-3 tw:pb-3 tw:border-b tw:border-slate-100">
-                      <div className="tw:flex tw:items-center tw:gap-2">
-                        <span className="tw:grid tw:place-items-center tw:w-6 tw:h-6 tw:rounded-md tw:bg-indigo-50 tw:text-indigo-600">
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                        </span>
-                        <span className="tw:text-xs tw:font-bold tw:text-slate-900">Insurance Ticket Proposal</span>
-                      </div>
-                      <span className="tw:text-[11px] tw:font-semibold tw:font-mono tw:bg-blue-50 tw:text-blue-700 tw:border tw:border-blue-200/60 tw:rounded-full tw:px-2.5 tw:py-0.5">#TK-SUPPORT</span>
-                    </div>
-                    <div className="tw:py-3 tw:text-xs tw:leading-relaxed tw:whitespace-pre-wrap tw:break-words tw:[overflow-wrap:anywhere] tw:text-slate-700">
-                      <AiReplyText text={message.content} />
-                    </div>
-                    <div className="tw:flex tw:items-center tw:gap-2 tw:pt-2.5 tw:border-t tw:border-slate-100 tw:text-[11px] tw:font-medium tw:text-emerald-700 tw:bg-emerald-50/50 tw:-mx-4 tw:-mb-4 tw:px-4 tw:py-2.5 tw:rounded-b-xl">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="tw:text-emerald-600 tw:shrink-0"><polyline points="20 6 9 17 4 12"/></svg>
-                      <span>Verified securely via Core Backend</span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className={`tw:rounded-2xl tw:px-4 tw:py-3 tw:text-sm tw:leading-relaxed tw:whitespace-pre-wrap tw:break-words tw:[overflow-wrap:anywhere] tw:shadow-xs ${isMe ? 'tw:bg-[#0f172a] tw:text-white tw:rounded-tr-xs' : 'tw:bg-white tw:border tw:border-slate-200/80 tw:text-slate-900 tw:rounded-tl-xs'}`}>
-                    {isAgent ? <AiReplyText text={message.content} /> : message.content}
-                  </div>
-                )}
+                <div className={`tw:rounded-2xl tw:px-4 tw:py-3 tw:text-sm tw:leading-relaxed tw:whitespace-pre-wrap tw:break-words tw:[overflow-wrap:anywhere] tw:shadow-xs ${isMe ? 'tw:bg-[#0f172a] tw:text-white tw:rounded-tr-xs' : 'tw:bg-white tw:border tw:border-slate-200/80 tw:text-slate-900 tw:rounded-tl-xs'}`}>
+                  {isAgent ? <AiReplyText text={message.content} /> : message.content}
+                </div>
                 {!!message.citations?.length && (
                   <ul aria-label="Sources" className="tw:mt-2 tw:flex tw:flex-wrap tw:gap-1.5 tw:list-none tw:p-0 tw:m-0">
                     {message.citations.map((citation, index) => {
@@ -336,6 +329,21 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
                 {citationStatus?.messageId === message.id && citationStatus.error && (
                   <p role="alert" className="tw:mt-1 tw:text-xs tw:text-red-700">{citationStatus.error}</p>
                 )}
+                {proposals.map((proposal, index) => {
+                  const number = proposals.length > 1 ? index + 1 : null;
+                  return (
+                    <div key={proposal.id} className="tw:mt-2 tw:flex tw:flex-wrap tw:items-center tw:gap-x-4 tw:gap-y-2 tw:rounded-xl tw:border tw:border-indigo-200 tw:bg-white tw:px-3 tw:py-2 tw:shadow-xs">
+                      <div>
+                        <p className="tw:text-xs tw:font-bold tw:text-slate-900">Support ticket proposal{number ? ` ${number}` : ''}</p>
+                        <p className="tw:text-[11px] tw:text-slate-600">{proposalStates[proposal.state]}</p>
+                      </div>
+                      {proposal.state === 'DRAFT' && (
+                        <button type="button" className={inboxButton} aria-label={number ? `Review and confirm proposal ${number}` : undefined}
+                          onClick={() => openTicketDraft(id, proposal.id)}>Review and confirm</button>
+                      )}
+                    </div>
+                  );
+                })}
                 {isMe && (
                   <div className="tw:mt-1 tw:flex tw:items-center tw:gap-1 tw:text-[10px] tw:text-slate-400">
                     {message.readAt || BigInt(message.sequence) <= BigInt(readThroughSequence) ? (

@@ -3,7 +3,7 @@ import { validateContract } from '../../agent/hmac';
 import { isOriginalPublicManifestPdf, loadPublicManifestEntries } from '../../agent/services/agent-access.service';
 import { Prisma } from '../../generated/prisma/client';
 import { PolicyService } from '../../policies/services/policy.service';
-import { agentTurnProgressStages, type AgentTurnDto } from '../dto/conversation-workflow-response.dto';
+import { agentTurnProgressStages, type AgentTurnDto, type TranscriptTicketDraftDto } from '../dto/conversation-workflow-response.dto';
 import type { MessageQueryDto } from '../dto/message-query.dto';
 import { ConversationAccessService } from './conversation-access.service';
 import { ConversationSessionService, type ConversationRequest, type ConversationRole } from './conversation-session.service';
@@ -88,19 +88,20 @@ export class ConversationTranscriptService {
         ...where, sequence: visible.length ? { gt: last } : { gte: last } }, select: { id: true } });
       const citations = await this.citations(tx, actorId, role, id, visible);
       const agentTurns = query.turnMessageIds === undefined ? undefined : await this.requestedAgentTurns(tx, role, id, query.turnMessageIds);
+      const drafts = await this.ticketDrafts(tx, actorId, role, id, visible);
       return { items: visible.map(row => {
         const run = role === 'CUSTOMER' ? agentTurn(id, row) : undefined;
+        const ticketDrafts = drafts.get(row.id);
         return { id: row.id, sequence: row.sequence.toString(), senderType: row.senderType,
           sender: { displayName: row.senderType === 'CUSTOMER' ? row.sender?.customerProfile?.fullName ?? 'Customer'
             : row.senderType === 'STAFF' ? row.sender?.staffProfile?.fullName ?? 'Staff' : row.senderType === 'AI_AGENT' ? 'AI assistant' : 'System' },
           content: row.content, createdAt: row.createdAt.toISOString(), readAt: row.readAt ? row.readAt.toISOString() : null,
-          citations: citations.get(row.id) ?? [], ...(run ? { agentRun: run } : {}) };
+          citations: citations.get(row.id) ?? [], ...(run ? { agentRun: run } : {}), ...(ticketDrafts ? { ticketDrafts } : {}) };
       }), ...(agentTurns === undefined ? {} : { agentTurns }),
         pageInfo: { beforeCursor: visible.length || boundary !== null ? encodeMessageCursor(actorId, id, role, 'before', first) : null,
           afterCursor: encodeMessageCursor(actorId, id, role, 'after', last), hasMoreBefore, hasMoreAfter } };
     });
   }
-
   private async requestedAgentTurns(tx: Prisma.TransactionClient, role: ConversationRole, conversationId: string, messageIds: string) {
     if (role !== 'CUSTOMER') return [];
     const ids = [...new Set(messageIds.toLowerCase().split(','))];
@@ -110,6 +111,23 @@ export class ConversationTranscriptService {
       const run = agentTurn(conversationId, row);
       return run ? [run] : [];
     });
+  }
+
+  private async ticketDrafts(tx: Prisma.TransactionClient, actorId: string, role: ConversationRole, conversationId: string, rows: Row[]) {
+    const result = new Map<string, TranscriptTicketDraftDto[]>();
+    const ids = rows.filter(row => row.senderType === 'AI_AGENT').map(row => row.id);
+    if (role !== 'CUSTOMER' || !ids.length) return result;
+    const drafts = await tx.ticketDraft.findMany({ where: { sourceMessageId: { in: ids }, customerId: actorId, conversationId },
+      select: { id: true, sourceMessageId: true, state: true, expiresAt: true }, orderBy: { sourceActionIndex: 'asc' } });
+    const now = new Date();
+    for (const draft of drafts) {
+      if (!draft.sourceMessageId) continue;
+      const proposals = result.get(draft.sourceMessageId) ?? [];
+      proposals.push({ id: draft.id, expiresAt: draft.expiresAt.toISOString(),
+        state: draft.state === 'DRAFT' && draft.expiresAt <= now ? 'EXPIRED' : draft.state });
+      result.set(draft.sourceMessageId, proposals);
+    }
+    return result;
   }
   private async citations(tx: Prisma.TransactionClient, actorId: string, role: ConversationRole, id: string, rows: Row[]) {
     const candidates = new Map<string, CitationRef[]>();

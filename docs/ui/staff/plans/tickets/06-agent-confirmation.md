@@ -40,7 +40,17 @@ Schema draft/snapshot và migration 202611140001_ticket_request_fingerprint đã
 
 Mức ảnh hưởng cao ở Customer confirmation/manual form, Staff detail/status, notification và bảo toàn nguồn. Core sở hữu nghiệp vụ; Agent dùng Business API.
 
-### Nối PROPOSE_TICKET vào draft — P
+### Nối PROPOSE_TICKET vào draft — đã triển khai bản tạm, nguồn theo contract 6.1 còn mở
+
+Đã có trong source (01/12/2026), chưa nghiệm thu với Agent/Gemini thật:
+
+- Core tạo một draft cho mỗi `PROPOSE_TICKET` của RESULT kênh CUSTOMER_SUPPORT ngay trong transaction `applyEvent` ([agent-run.service.ts](../../../../../apps/core/src/agent/services/agent-run.service.ts), [agent-ticket-proposal.ts](../../../../../apps/core/src/tickets/agent-ticket-proposal.ts)). Migration `202612010001_agent_ticket_proposals` thêm `handoff_payload`, `source_message_id`, `source_event_id`, `source_action_index` (unique theo event/action). Event giao lại trả DUPLICATE nên không tạo draft lần hai.
+- Title là `request` cắt ≤255 ký tự; description gồm request, bối cảnh và phần còn vướng (≤4000). Policy lấy từ `linkedPolicyId` của conversation, không suy từ text. TTL 30 phút như draft khác.
+- Nguồn tạm thời: Agent bổ sung evidence của summary vào citations của RESULT. Core chỉ nhận mã evidence duy nhất ánh xạ được tới đúng document/version trong phạm vi lượt. Trang Public chỉ được xác minh khi khớp PDF gốc. `core:` được giữ với nhãn chưa đối chiếu lại. Đề xuất rỗng hoặc có ref không xác minh được bị bỏ qua và câu trả lời vẫn được giao.
+- Draft trả `origin` và `handoff` gồm sáu nhóm cùng nguồn được phép xem. Customer sửa title, description và policy. Core kiểm hash khi đọc, sửa hoặc xác nhận draft Agent. Snapshot giữ `handoff` cùng `handoffHash`. Transcript Customer trả `ticketDrafts` theo thứ tự của đề xuất. Khi quyền nguồn thay đổi, chi tiết draft và Ticket đánh dấu nguồn không khả dụng và giữ nội dung snapshot.
+- Còn mở: wire metadata nguồn và đối chiếu `core:` theo contract 6.1; đồng bộ summary khi Customer đổi hợp đồng/yêu cầu; I07-T11 với ref ngoài quyền ở tầng Agent thật.
+
+Thiết kế gốc:
 
 1. CH02 nhận RESULT qua HMAC, kiểm current attempt/owner/channel/schema/nguồn và lưu event/kết quả idempotent. Chỉ CUSTOMER_SUPPORT được đưa đề xuất này vào luồng Customer; Copilot không tạo thay Customer.
 2. Core map từng PROPOSE_TICKET thành một draft, dedup theo run/attempt/event/actionIndex (vị trí action trong RESULT đã lưu). Ghi bản đề xuất và liên kết draft trong transaction applyEvent, hoặc lưu intent bền để worker hoàn tất trước khi công bố action ready; ACK event không được làm mất việc tạo draft khi crash.
@@ -70,7 +80,7 @@ Agent đề xuất qua interface được Core xác thực. Body browser tự kh
 
 Các nhóm luôn có key theo schema Agent. Nhóm thiếu nội dung dùng chuỗi rỗng/mảng rỗng và UI hiển thị trạng thái thiếu phù hợp. Không tạo nội dung cho đủ nhóm. verified_findings chỉ dẫn nguồn evidence/Core đã nhận và được phép, không dùng lời khách khai làm chứng cứ xác minh.
 
-**Thiết kế lưu trữ đề xuất, chưa triển khai:** bổ sung TicketDraft.handoffPayload, cột handoff_payload JSONB nullable, chứa summary theo TicketHandoffSummary và registry sources do Core chuẩn hóa từ metadata nguồn đi cùng callback theo [contract chung](../../../../../contracts/agent-v1.md#ticket-source-metadata-callback). Agent xuất metadata từ nguồn thật đã dùng, Core kiểm scope/version và đối chiếu nguồn Core theo run/attempt trước lưu; không tin ref hoặc body browser tự khai. Mỗi ref gắn metadata nguồn cần thiết như loại nguồn, document/version/anchor hoặc định danh kết quả Core và thời điểm đối chiếu. Không lưu token, signed URL hay toàn bộ tool trace. ConfirmedContent lưu bản sao handoffPayload cùng title/description/policy của revision được duyệt, trong transaction tạo Ticket.
+TicketDraft.handoffPayload là JSONB nullable, chứa summary cùng nguồn được Core phân giải từ citations của RESULT. ConfirmedContent lưu bản sao handoffPayload cùng title, description và policy của revision Customer đã duyệt trong giao dịch tạo Ticket. Registry metadata riêng và xác minh nguồn nghiệp vụ theo run/attempt vẫn theo phương án mở rộng trong [contract chung](../../../../../contracts/agent-v1.md#ticket-source-metadata-callback).
 
 DTO draft/detail trả summary cùng projection nguồn được phép xem. Registry nội bộ không đưa nguyên khối ra browser. Core kiểm quyền nguồn khi mở tài liệu; snapshot lưu dấu vết tại thời điểm xác nhận. Nếu quyền nguồn đã đổi, UI báo nguồn hiện không khả dụng và không tự lấy phiên bản khác. Quyền Ticket và transcript vẫn độc lập.
 
@@ -133,5 +143,5 @@ Dùng fixture hoàn toàn synthetic trong harness cô lập. Bảng là tiêu ch
 - [x] Source có schema/controller/service/UI Customer Ticket.
 - [x] Phase 2 đã sửa phần Application tại mục 2 và kiểm Core/API/DB/browser; các ca summary/nguồn còn theo mục riêng.
 - [x] Giữ đầy đủ sáu nhóm summary Agent và nguồn đã được duyệt theo phương án A.
-- [ ] Review/triển khai handoffPayload, revision/hash, DTO nguồn và snapshot theo thiết kế trên.
+- [x] Triển khai handoffPayload, revision/hash, DTO nguồn và snapshot (bản tạm về nguồn, xem mục Nối PROPOSE_TICKET); chờ review.
 - [ ] Nghiệm thu các ca summary/nguồn với Agent/Core/UI thật theo phạm vi được mở.

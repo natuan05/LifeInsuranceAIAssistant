@@ -1,4 +1,5 @@
 import { coreApiUrl } from './core-api';
+import type { TicketDraft } from './ticket-api';
 
 export type InboxFilter = 'all' | 'requests' | 'active';
 export function inboxFilter(value: string | null): InboxFilter {
@@ -26,7 +27,19 @@ export type AgentTurn = {
   progressStage?: 'PREPARING' | 'LOOKING_UP' | 'COMPOSING';
   outcome?: { code: string };
 };
-export type ChatMessage = { id: string; sequence: string; senderType: 'CUSTOMER' | 'STAFF' | 'AI_AGENT' | 'SYSTEM'; sender: { displayName: string }; content: string; createdAt: string; readAt?: string | null; citations: ChatCitation[]; agentRun?: AgentTurn };
+export type ChatTicketDraft = Pick<TicketDraft, 'id' | 'state' | 'expiresAt'>;
+export type ChatMessage = {
+  id: string;
+  sequence: string;
+  senderType: 'CUSTOMER' | 'STAFF' | 'AI_AGENT' | 'SYSTEM';
+  sender: { displayName: string };
+  content: string;
+  createdAt: string;
+  readAt?: string | null;
+  citations: ChatCitation[];
+  agentRun?: AgentTurn;
+  ticketDrafts?: ChatTicketDraft[];
+};
 export type MessagePage = { items: ChatMessage[]; agentTurns?: AgentTurn[]; pageInfo: { beforeCursor: string | null; afterCursor: string; hasMoreBefore: boolean; hasMoreAfter: boolean } };
 export class ConversationError extends Error {
   constructor(public status: number, public code: string, public requestId?: string) {

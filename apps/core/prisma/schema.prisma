@@ -412,6 +412,7 @@ model Message {
   sender            User?        @relation(fields: [senderId], references: [id], onDelete: Restrict)
   triggerRun        AgentRun?    @relation("TriggerMessage")
   resultRuns        AgentRun[]   @relation("ResultMessage")
+  ticketDrafts      TicketDraft[]
 
   @@index([conversationId, createdAt])
   @@index([conversationId, readAt])
@@ -503,6 +504,10 @@ model TicketDraft {
   policyId       String?          @map("policy_id") @db.Uuid
   state          TicketDraftState @default(DRAFT)
   payloadHash    String?          @map("payload_hash") @db.VarChar(64)
+  handoffPayload Json?            @map("handoff_payload") @db.JsonB
+  sourceMessageId String?         @map("source_message_id") @db.Uuid
+  sourceEventId  String?          @map("source_event_id") @db.Uuid
+  sourceActionIndex Int?          @map("source_action_index")
   expiresAt      DateTime         @map("expires_at") @db.Timestamptz(3)
   createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -510,10 +515,13 @@ model TicketDraft {
   customer       CustomerProfile  @relation(fields: [customerId], references: [userId], onDelete: Restrict)
   conversation   Conversation?    @relation(fields: [conversationId], references: [id], onDelete: Restrict)
   policy         InsurancePolicy? @relation(fields: [policyId, customerId], references: [id, customerId], onDelete: Restrict)
+  sourceMessage  Message?         @relation(fields: [sourceMessageId], references: [id], onDelete: Restrict)
   ticket         SupportTicket?
 
+  @@unique([sourceEventId, sourceActionIndex])
   @@index([customerId, state])
   @@index([conversationId, state])
+  @@index([sourceMessageId])
   @@map("ticket_drafts")
   @@schema("business")
 }

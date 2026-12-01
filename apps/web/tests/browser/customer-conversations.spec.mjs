@@ -12,6 +12,12 @@ async function setup(page, options = {}) {
     if (url.pathname.endsWith('/auth/me')) return json({ actor: { id: 'synthetic-customer-test', role: 'CUSTOMER', fullName: 'Synthetic Customer', email: 'customer@synthetic.invalid', accountCode: 'CUS-TEST', passwordChangeRecommended: false }, csrfToken: 'synthetic-csrf' });
     if (url.pathname.endsWith('/chat-support')) return json({ availability: state.unavailable ? 'UNAVAILABLE' : 'AVAILABLE', assignmentVersion: state.version, staff: { fullName: state.staffName }, handoffConsent: { textVersion: 'handoff-v1', scope: 'ENTIRE_CUSTOMER_VISIBLE_CONVERSATION', text: 'Synthetic consent text' } });
     if (url.pathname.endsWith('/read')) return json({ success: true, readAt: '2026-11-16T00:00:00Z' });
+    if (url.pathname.startsWith(`/api/v1/customers/me/conversations/${conversation.id}/ticket-drafts/`)) {
+      if (req.method() !== 'GET') return json({ code: 'METHOD_NOT_ALLOWED' }, 405);
+      const draft = state.drafts?.get(url.pathname.split('/').at(-1));
+      return draft ? json({ draft, confirmation: { textVersion: 'ticket-v1', text: 'Synthetic ticket confirmation' } })
+        : json({ code: 'NOT_FOUND' }, 404);
+    }
     if (url.pathname.startsWith('/api/v1/products/') && url.pathname.endsWith('/view')) {
       state.sourceRequests.push({ path: url.pathname, query: url.search, method: req.method(),
         csrf: req.headers()['x-csrf-token'], body: req.postDataJSON() });
@@ -99,6 +105,52 @@ test('Customer source without a verified page stays text and a revoked source ha
   expect(state.sourceRequests[0].path).toContain('/versions/' + verifiedSource.versionId + '/view');
 });
 
+test('Customer can review each active support ticket proposal with shared citations shown once', async ({ page }) => {
+  const expiresAt = '2099-11-16T00:30:00Z';
+  const first = { id: '10000000-0000-4000-8000-000000000007', state: 'DRAFT', expiresAt };
+  const expired = { id: '10000000-0000-4000-8000-000000000009', state: 'EXPIRED', expiresAt: '2026-11-16T00:30:00Z' };
+  const confirmed = { id: '10000000-0000-4000-8000-000000000008', state: 'CONFIRMED', expiresAt };
+  const superseded = { id: '10000000-0000-4000-8000-000000000005', state: 'SUPERSEDED', expiresAt };
+  const second = { id: '10000000-0000-4000-8000-000000000006', state: 'DRAFT', expiresAt };
+  const draftResult = (draft, title) => ({ ...draft, title, conversationId: detail.id, version: 1,
+    description: 'Synthetic description', policyId: null, policyNumber: null, origin: 'AGENT',
+    createdAt: '2026-11-16T00:00:00Z', handoff: { summary: { request: 'Synthetic help', context: '',
+      customer_statements: [], verified_findings: [{ text: 'Synthetic finding', source_refs: ['evidence:sample', 'evidence:retired'] }],
+      attempted_steps: [], pending_issues: [] }, sources: [{ ref: 'evidence:sample', kind: 'DOCUMENT', verifiedByCore: true,
+      title: verifiedSource.label, documentType: 'TERMS', documentId: verifiedSource.documentId, versionId: verifiedSource.versionId,
+      page: 5, pageVerified: true, clause: null }] } });
+  const otherAnswer = { ...sourceMessage([]), id: 'plain-answer', sequence: '2', content: 'Synthetic policy insurance Ticket wording' };
+  await setup(page, {
+    drafts: new Map([[first.id, draftResult(first, 'Synthetic first draft')], [second.id, draftResult(second, 'Synthetic second draft')]]),
+    messages: [{ ...sourceMessage([verifiedSource]), ticketDrafts: [first, expired, confirmed, superseded, second] }, otherAnswer],
+  });
+  const transcript = page.getByRole('region', { name: 'Conversation messages', exact: true });
+  const answer = transcript.locator('[data-message-id="answer"]');
+  await expect(answer.getByText('Synthetic answer [3]', { exact: true })).toHaveCount(1);
+  await expect(answer.getByText('Expired', { exact: true })).toBeVisible();
+  await expect(answer.getByText('Ticket created', { exact: true })).toBeVisible();
+  await expect(answer.getByText('Superseded', { exact: true })).toBeVisible();
+  await expect(answer.getByRole('list', { name: 'Sources' })).toHaveCount(1);
+  for (const sourcePage of [4, 5]) {
+    await expect(answer.getByRole('button', { name: `Open Synthetic terms, page ${sourcePage} (new tab)` })).toHaveCount(1);
+  }
+  const reviews = transcript.getByRole('button', { name: /Review and confirm/ });
+  await expect(reviews).toHaveCount(2);
+  const plainAnswer = transcript.locator('[data-message-id="plain-answer"]');
+  await expect(plainAnswer.getByText(otherAnswer.content, { exact: true })).toBeVisible();
+  await expect(plainAnswer.getByText(/ticket proposal/i)).toHaveCount(0);
+  const dialog = page.getByRole('dialog', { name: 'Review support ticket' });
+  await reviews.nth(0).click();
+  await expect(page).toHaveURL(new RegExp(`ticketDraftId=${first.id}$`));
+  await expect(dialog.getByRole('heading', { name: 'Synthetic first draft' })).toBeVisible();
+  await expect(dialog.getByText('Synthetic terms · p. 5 · Source unavailable', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await reviews.nth(1).click();
+  await expect(page).toHaveURL(new RegExp(`ticketDraftId=${second.id}$`));
+  await expect(dialog.getByRole('heading', { name: 'Synthetic second draft' })).toBeVisible();
+});
+
 async function queueTwoTurns(page) {
   const state = await setup(page, { agentFixture: true });
   const transcript = page.getByRole('region', { name: 'Conversation messages', exact: true });
@@ -151,13 +203,16 @@ test('Customer keeps a failure on its own message after reconnect, a later answe
   await expect(row(second).getByRole('alert')).toHaveCount(0);
 
   setTurn(second, { status: 'COMPLETED' });
-  state.messages.push({ ...sourceMessage([]), sequence: '3', content: 'Synthetic committed second answer' });
+  state.messages.push({ ...sourceMessage([]), sequence: '3', content: 'Synthetic committed second answer',
+    ticketDrafts: [{ id: randomUUID(), state: 'DRAFT', expiresAt: '2099-11-16T00:30:00Z' }] });
   invalidate();
   await expect(transcript.getByText('Synthetic committed second answer')).toBeVisible();
+  await expect(transcript.getByRole('button', { name: 'Review and confirm', exact: true })).toBeVisible();
   await expect(firstFailure).toHaveCount(1);
   await page.reload();
   await expect(firstFailure).toHaveCount(1);
   await expect(transcript.getByText('Synthetic committed second answer')).toHaveCount(1);
+  await expect(transcript.getByRole('button', { name: 'Review and confirm', exact: true })).toHaveCount(1);
   await expect(row(second).getByRole('status').filter({ hasText: /AI đang/ })).toHaveCount(0);
   expect(state.sent).toEqual(questions);
 });
