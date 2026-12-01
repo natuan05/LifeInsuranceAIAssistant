@@ -7,14 +7,17 @@ import { seedPoliciesInTransaction } from './dev-policies';
 import { localFixtureStorage } from './dev-policy-storage';
 
 async function main() {
+  const cloudRds = process.env.ALLOW_CLOUD_RDS_SEED === 'true' && Boolean(process.env.PGHOST);
   if (process.argv[2] !== '--compose-local' || process.env.NODE_ENV !== 'development'
-    || process.env.LOCAL_DEV_SEED !== 'true' || process.env.PGHOST !== 'postgres' || !existsSync('/.dockerenv')) throw new Error();
-  const host = 'postgres';
-  const port = 5432;
+    || process.env.LOCAL_DEV_SEED !== 'true' || (!cloudRds && process.env.PGHOST !== 'postgres') || !existsSync('/.dockerenv')) throw new Error();
+  const host = process.env.PGHOST ?? 'postgres';
+  const port = Number(process.env.PGPORT ?? '5432');
   const password = readFileSync('/credentials/admin/password', 'utf8').trim();
   if (password.length < 16 || password.length > 128 || /[\r\n\0]/.test(password)) throw new Error();
   const client = new PrismaClient({ adapter: new PrismaPg({ host, port,
-    user: 'admin_runtime', database: 'life_insurance', password, max: 2, connectionTimeoutMillis: 3000 }) });
+    user: 'admin_runtime', database: 'life_insurance', password,
+    ssl: process.env.PGSSLMODE === 'require' ? { rejectUnauthorized: false } : undefined,
+    max: 2, connectionTimeoutMillis: 5000 }) });
   try {
     const result = await client.$transaction(async tx => {
       await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(6213, 1100)`;

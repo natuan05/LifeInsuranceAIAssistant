@@ -1,0 +1,94 @@
+x-cloud-logging: &cloud-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # Disable local-only containers when running against AWS RDS + AWS S3.
+  postgres:
+    profiles: [local-only]
+  minio:
+    profiles: [local-only]
+  storage-prepare:
+    profiles: [local-only]
+  storage-init:
+    profiles: [local-only]
+  database-ui:
+    profiles: [local-only]
+
+  bootstrap:
+    environment:
+      PGHOST: ${RDS_HOST:?Set RDS_HOST in .env}
+      PGPORT: ${RDS_PORT:-5432}
+      PGUSER: ${RDS_MASTER_USER:?Set RDS_MASTER_USER in .env}
+      PGPASSWORD: ${RDS_MASTER_PASSWORD:?Set RDS_MASTER_PASSWORD in .env}
+      PGDATABASE: ${RDS_DB_NAME:-life_insurance}
+      PGSSLMODE: require
+    depends_on: !reset
+      prepare: { condition: service_completed_successfully }
+
+  migrate:
+    environment:
+      PGHOST: ${RDS_HOST:?Set RDS_HOST in .env}
+      PGSSLMODE: require
+
+  seed-dev:
+    environment:
+      PGHOST: ${RDS_HOST:?Set RDS_HOST in .env}
+      PGPORT: ${RDS_PORT:-5432}
+      PGSSLMODE: require
+      ALLOW_CLOUD_RDS_SEED: "true"
+      STORAGE_INTERNAL_ENDPOINT: https://s3.${AWS_REGION:-ap-southeast-2}.amazonaws.com
+      STORAGE_REGION: ${AWS_REGION:-ap-southeast-2}
+      STORAGE_BUCKET: ${S3_BUCKET:?Set S3_BUCKET in .env}
+      STORAGE_ACCESS_KEY: ${AWS_S3_ACCESS_KEY:?Set AWS_S3_ACCESS_KEY in .env}
+      STORAGE_SECRET_KEY: ${AWS_S3_SECRET_KEY:?Set AWS_S3_SECRET_KEY in .env}
+    depends_on: !reset
+      migrate: { condition: service_completed_successfully }
+
+  core:
+    environment:
+      PGHOST: ${RDS_HOST:?Set RDS_HOST in .env}
+      PGPORT: ${RDS_PORT:-5432}
+      PGDATABASE: ${RDS_DB_NAME:-life_insurance}
+      PGSSLMODE: require
+      STORAGE_INTERNAL_ENDPOINT: https://s3.${AWS_REGION:-ap-southeast-2}.amazonaws.com
+      STORAGE_PUBLIC_ENDPOINT: https://s3.${AWS_REGION:-ap-southeast-2}.amazonaws.com
+      STORAGE_REGION: ${AWS_REGION:-ap-southeast-2}
+      STORAGE_BUCKET: ${S3_BUCKET:?Set S3_BUCKET in .env}
+      STORAGE_ACCESS_KEY: ${AWS_S3_ACCESS_KEY:?Set AWS_S3_ACCESS_KEY in .env}
+      STORAGE_SECRET_KEY: ${AWS_S3_SECRET_KEY:?Set AWS_S3_SECRET_KEY in .env}
+      CORS_ORIGINS: https://${CLOUD_DOMAIN:?Set CLOUD_DOMAIN in .env}
+    depends_on: !reset
+      seed-dev: { condition: service_completed_successfully }
+    logging: *cloud-logging
+
+  web:
+    logging: *cloud-logging
+
+  gateway:
+    ports: !reset
+      - "80:80"
+      - "443:443"
+      - "127.0.0.1:${SWAGGER_PORT:-8081}:81"
+    environment:
+      GATEWAY_DOMAIN: ${CLOUD_DOMAIN:?Set CLOUD_DOMAIN in .env}
+    volumes: !reset
+      - ./infra/cloud/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro
+    logging: *cloud-logging
+
+  agent-migrate:
+    command:
+      - 'export LIFE_AGENT_STORE_MIGRATOR_DSN="postgresql://agent_migrator:$$(cat /credentials/agent_migrator/password)@${RDS_HOST}:${RDS_PORT:-5432}/${RDS_DB_NAME:-life_insurance}?sslmode=require"; exec python -m life_agent.store migrate'
+
+  rag-index:
+    command:
+      - 'export LIFE_AGENT_RAG_INDEXER_DSN="postgresql://rag_indexer:$$(cat /credentials/rag_indexer/password)@${RDS_HOST}:${RDS_PORT:-5432}/${RDS_DB_NAME:-life_insurance}?sslmode=require"; exec python -m life_agent.corpus --manifest /app/data/public/manifest-manulife-text.json --trial evaluation/trial-config.json --embed-retries 10 --index'
+
+  agent:
+    command:
+      - 'export LIFE_AGENT_STORE_DSN="postgresql://agent_runtime:$$(cat /credentials/agent_runtime/password)@${RDS_HOST}:${RDS_PORT:-5432}/${RDS_DB_NAME:-life_insurance}?sslmode=require"; export LIFE_AGENT_RAG_RETRIEVER_DSN="postgresql://rag_retriever:$$(cat /credentials/rag_retriever/password)@${RDS_HOST}:${RDS_PORT:-5432}/${RDS_DB_NAME:-life_insurance}?sslmode=require"; export LIFE_AGENT_CORE_TO_AGENT_KEY_ID="$${LIFE_AGENT_CORE_TO_AGENT_KEY_ID:-$$(cat /credentials/agent_hmac/core_to_agent_key_id)}"; export LIFE_AGENT_CORE_TO_AGENT_KEYS="$${LIFE_AGENT_CORE_TO_AGENT_KEYS:-$$(cat /credentials/agent_hmac/core_to_agent_keys)}"; export LIFE_AGENT_AGENT_TO_CORE_KEY_ID="$${LIFE_AGENT_AGENT_TO_CORE_KEY_ID:-$$(cat /credentials/agent_hmac/agent_to_core_key_id)}"; export LIFE_AGENT_AGENT_TO_CORE_KEYS="$${LIFE_AGENT_AGENT_TO_CORE_KEYS:-$$(cat /credentials/agent_hmac/agent_to_core_keys)}"; exec python -m life_agent.http serve'
+    logging: *cloud-logging

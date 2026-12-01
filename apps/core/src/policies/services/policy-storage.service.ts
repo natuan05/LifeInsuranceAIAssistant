@@ -11,8 +11,8 @@ export class PolicyStorageService {
       || version.storageObjectKey.includes('://') || [...version.storageObjectKey].some(char => char.charCodeAt(0) < 32)) throw new NotFoundException();
     try {
       const credentials = {
-        accessKeyId: readFileSync(process.env.STORAGE_ACCESS_KEY_FILE ?? '/credentials/storage-reader/access-key', 'utf8').trim(),
-        secretAccessKey: readFileSync(process.env.STORAGE_SECRET_KEY_FILE ?? '/credentials/storage-reader/secret-key', 'utf8').trim(),
+        accessKeyId: process.env.STORAGE_ACCESS_KEY?.trim() || readFileSync(process.env.STORAGE_ACCESS_KEY_FILE ?? '/credentials/storage-reader/access-key', 'utf8').trim(),
+        secretAccessKey: process.env.STORAGE_SECRET_KEY?.trim() || readFileSync(process.env.STORAGE_SECRET_KEY_FILE ?? '/credentials/storage-reader/secret-key', 'utf8').trim(),
       };
       const region = process.env.STORAGE_REGION ?? 'ap-southeast-1';
       const endpoint = process.env.STORAGE_INTERNAL_ENDPOINT ?? 'http://minio:9000';

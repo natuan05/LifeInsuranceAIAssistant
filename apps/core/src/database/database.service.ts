@@ -16,6 +16,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         database: process.env.PGDATABASE ?? 'life_insurance',
         user: process.env.PGUSER ?? 'core_runtime',
         password: readFileSync(file, 'utf8').trim(),
+        ssl: process.env.PGSSLMODE === 'require' ? { rejectUnauthorized: false } : undefined,
         connectionTimeoutMillis: 3000,
         max: 5,
       }),

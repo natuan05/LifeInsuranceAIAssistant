@@ -6,7 +6,8 @@ import pg from 'pg';
 
 const password = readFileSync('/credentials/migration/password', 'utf8').trim();
 const host = process.env.PGHOST ?? 'postgres';
-const url = new URL(`postgresql://${host}:5432/life_insurance?schema=business`);
+const sslRequired = process.env.PGSSLMODE === 'require';
+const url = new URL(`postgresql://${host}:5432/life_insurance?schema=business${sslRequired ? '&sslmode=require' : ''}`);
 url.username = 'app_migrator';
 url.password = password;
 const require = createRequire(import.meta.url);
@@ -18,7 +19,7 @@ const result = spawnSync(process.execPath, [cli, 'migrate', 'deploy'], {
 if (result.status !== 0 || result.error) {
   process.exitCode = 1;
 } else {
-  const client = new pg.Client({ host, port: 5432, user: 'app_migrator', password, database: 'life_insurance' });
+  const client = new pg.Client({ host, port: 5432, user: 'app_migrator', password, database: 'life_insurance', ssl: sslRequired ? { rejectUnauthorized: false } : undefined });
   try {
     await client.connect();
     await client.query('REVOKE ALL ON business._prisma_migrations FROM core_runtime, admin_runtime, db_viewer');
