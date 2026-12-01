@@ -11,12 +11,15 @@ const literal = value => `'${value.replace(/'/g, "''")}'`;
 try {
   await client.connect();
   await client.query('BEGIN');
+  const [{ rolsuper }] = (await client.query('SELECT rolsuper FROM pg_roles WHERE rolname = current_user')).rows;
   for (const [role, directory] of Object.entries(roles)) {
     const rolePassword = readFileSync(`/credentials/${directory}/password`, 'utf8').trim();
     const exists = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role]);
-    if (!exists.rowCount) await client.query(`CREATE ROLE ${role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD ${literal(rolePassword)}`);
+    if (!exists.rowCount) {
+      await client.query(`CREATE ROLE ${role} LOGIN ${rolsuper ? 'NOSUPERUSER ' : ''}NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD ${literal(rolePassword)}`);
+    }
     // Do not silently rotate an existing role's password at application startup.
-    await client.query(`ALTER ROLE ${role} NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION`);
+    await client.query(`ALTER ROLE ${role} ${rolsuper ? 'NOSUPERUSER ' : ''}NOCREATEDB NOCREATEROLE NOREPLICATION`);
     await client.query(`GRANT CONNECT ON DATABASE life_insurance TO ${role}`);
   }
   if (user !== 'local_owner' && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(user)) {
