@@ -68,14 +68,14 @@ services:
     logging: *cloud-logging
 
   gateway:
-    ports: !reset
+    ports:
       - "80:80"
       - "443:443"
-      - "127.0.0.1:${SWAGGER_PORT:-8081}:81"
     environment:
       GATEWAY_DOMAIN: ${CLOUD_DOMAIN:?Set CLOUD_DOMAIN in .env}
-    volumes: !reset
-      - ./infra/cloud/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    volumes:
+      - ./infra/cloud/nginx/empty.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/cloud/nginx/default.conf.template:/etc/nginx/templates/cloud.conf.template:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
       - /var/www/certbot:/var/www/certbot:ro
     logging: *cloud-logging
