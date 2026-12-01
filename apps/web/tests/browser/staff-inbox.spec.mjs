@@ -679,3 +679,17 @@ test('customer policy lookup: handles error and in-place retry', async ({ page }
   await expect(page.getByText('#POL-999999')).toBeVisible();
   await expect(page.getByText('Hợp đồng phục hồi')).toBeVisible();
 });
+
+test('accepting a request and receiving live refreshes never duplicates the transcript region', async ({ page }) => {
+  await setup(page, '/staff/inbox/one');
+  const regions = page.getByRole('region', { name: 'Conversation messages', exact: true });
+  await expect(regions).toHaveCount(1);
+  await page.getByRole('button', { name: 'Accept request', exact: true }).click();
+  await expect(page.getByRole('form', { name: 'Message composer' })).toHaveCount(1);
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('core:chat-changed')));
+    await page.waitForTimeout(150);
+  }
+  await expect(regions).toHaveCount(1);
+  await expect(page.getByRole('form', { name: 'Message composer' })).toHaveCount(1);
+});

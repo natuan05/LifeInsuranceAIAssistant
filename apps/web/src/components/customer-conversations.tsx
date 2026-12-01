@@ -457,7 +457,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
             {/* Messages Transcript */}
             {visible.allowedActions.readMessages ? (
               <ConversationTranscript
-                key={visible.id}
+                key={`transcript:${visible.id}`}
                 id={visible.id}
                 role="CUSTOMER"
                 csrfToken={csrfToken}
@@ -476,7 +476,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
             {/* Composer */}
             {visible.allowedActions.send && (
               <ConversationComposer
-                key={visible.id}
+                key={`composer:${visible.id}`}
                 id={visible.id}
                 role="CUSTOMER"
                 version={visible.controlVersion}
