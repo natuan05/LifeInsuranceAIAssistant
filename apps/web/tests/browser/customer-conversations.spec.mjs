@@ -287,3 +287,16 @@ test('mobile chat and consent dialog fit viewport and trap keyboard focus', asyn
   const box = await dialog.boundingBox(); expect(box.width).toBeLessThanOrEqual(390);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('live refreshes on active customer chat never duplicate the transcript region', async ({ page }) => {
+  await setup(page);
+  const regions = page.getByRole('region', { name: 'Conversation messages', exact: true });
+  await expect(regions).toHaveCount(1);
+  await expect(page.getByRole('form', { name: 'Message composer' })).toHaveCount(1);
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('core:chat-changed')));
+    await page.waitForTimeout(150);
+  }
+  await expect(regions).toHaveCount(1);
+  await expect(page.getByRole('form', { name: 'Message composer' })).toHaveCount(1);
+});
