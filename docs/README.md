@@ -10,15 +10,16 @@ Agent tối ưu trên Docker Compose local trong lúc App + Infra hoàn thiện 
 
 ### Nhóm Agent
 
-- [ ] **Public/Private RAG.** Rà soát tài liệu Public. Chuẩn bị chỉ mục hợp đồng giả lập đã duyệt theo ID và phiên bản Core cấp. Kiểm truy xuất đúng quyền và đúng phiên bản.
+- [x] **Public/Private RAG local.** Đã lập chỉ mục Public và kiểm hợp đồng Private demo trên Docker Compose. Core cấp đúng phạm vi, tài liệu và phiên bản. Duyệt corpus và nạp Cloud thuộc phần nghiệm thu Demo 2.0.
 - [x] **Chất lượng AI.** Đã sửa và chạy hồi quy [AG-01 đến AG-06](agent/agent-quality-review.md) trên Docker Compose local, gồm mở đúng trang PDF, trạng thái từng lượt AI và danh mục sản phẩm từ Core.
 - [x] **Đề xuất Ticket.** Đã nối tóm tắt sáu nhóm và nguồn vào bản nháp Ticket để Customer xem và xác nhận trên Docker Compose local. [Hợp đồng xác nhận Ticket](ui/staff/plans/tickets/06-agent-confirmation.md)
-- [ ] **Kiểm thử và bàn giao.** Chạy ca hỏi đáp Customer và Staff Copilot với Gemini thật. Ghi kết quả, độ trễ, số lần gọi model và lượng token. Bàn giao mã Agent, cấu hình mẫu, cách nạp chỉ mục và bộ kiểm thử.
+- [x] **Bàn giao dữ liệu và cấu hình Agent.** Đã ghi cách xử lý Markdown/PDF, cấu hình mẫu, lệnh nạp Public, quy trình nhập Private và các ca kiểm tra trong [tài liệu bàn giao](agent/data-embedding-handoff.md).
+- [ ] **Nghiệm thu Agent trên Demo 2.0.** Đã có ca Customer chạy Gemini thật ở local. Chạy lại Customer và Staff Copilot trên Demo 2.0, kiểm nguồn Ticket với Agent thật và tổng hợp kết quả, độ trễ, số lần gọi model và lượng token.
 
 ### Nhóm App + Infra
 
-- [ ] **Phân quyền và UI.** Core kiểm quyền tra hợp đồng riêng với quyền xem chat và cấp đúng phiên bản tài liệu. Hoàn thiện phần Core/Web của AG-01, AG-02 và AG-03.
-- [ ] **Luồng Ticket.** Tạo bản nháp từ đề xuất AI để Customer xem, sửa và xác nhận. Core kiểm quyền, chống tạo trùng, lưu Ticket và outbox cùng giao dịch, rồi thông báo để Staff tiếp nhận.
+- [x] **Phân quyền và UI.** Đã triển khai và kiểm local quyền tra hợp đồng riêng, quyền xem chat, cấp đúng phiên bản tài liệu và phần Core/Web của [AG-01, AG-02, AG-03](agent/agent-quality-review.md).
+- [x] **Luồng Ticket.** Đã nối và kiểm local đề xuất AI, bản nháp Customer xem/sửa/xác nhận và luồng Staff tiếp nhận. Core kiểm quyền, chống tạo trùng và lưu Ticket cùng outbox trong một giao dịch. [Luồng xác nhận](ui/staff/plans/tickets/06-agent-confirmation.md) · [Thông báo Ticket](ui/staff/plans/tickets/05-notification-events.md)
 - [ ] **Hạ tầng Demo 2.0.** Chốt dịch vụ AWS và triển khai tách Web, Core, Agent, PostgreSQL/pgvector và kho PDF. Nạp dữ liệu giả lập và chỉ mục đã duyệt. Nối outbox qua broker tới worker để gửi thông báo trong app và email.
 - [ ] **Vận hành.** Cấu hình tên miền, HTTPS/WSS, quyền dịch vụ, secrets, triển khai tự động và giám sát. Thử cơ chế gửi lại, hàng đợi lỗi và khôi phục từ sao lưu.
 - [ ] **Tài liệu và chi phí.** Cập nhật API/Event Contracts, ERD, hướng dẫn triển khai lại và sơ đồ dịch vụ AWS thực tế. Đo tải, độ trễ p95 và tỷ lệ lỗi. Tổng hợp cùng số lần gọi model và lượng token để chốt dự toán Cloud W/D. [Đo tải và chi phí](specifications/Workload_Analysis.md)
@@ -42,7 +43,7 @@ Agent tối ưu trên Docker Compose local trong lúc App + Infra hoàn thiện 
 | Customer Portal và Staff Workspace | [Tài liệu UI](ui/README.md), [tiến độ triển khai](ui/implementation-status.md), [kế hoạch Customer](ui/customer/plans/README.md), [kế hoạch Staff](ui/staff/plans/README.md) |
 | Agent và RAG | [Thiết kế Agent](specifications/Agent_Design.md#design-overview), [contract Core–Agent](../contracts/agent-v1.md), [kế hoạch triển khai](agent/plans/2026-10-31-agent-rag-implementation.md), [bàn giao Core/Web](agent/plans/2026-11-07-agent-core-handoff.md) |
 | Chất lượng Agent và retrieval | [Checklist chất lượng Agent](agent/agent-quality-review.md), [quyết định sau review Public RAG](agent/public-rag-review-fixes.md) |
-| Cấu hình, quyền và dữ liệu | [Quy tắc cấu hình và dữ liệu](data/configuration-and-data.md), [quy trình xử lý tài liệu sản phẩm](data/document-processing-workflow.md) |
+| Cấu hình, quyền và dữ liệu | [Bàn giao dữ liệu và embedding Agent](agent/data-embedding-handoff.md), [quy tắc cấu hình và dữ liệu](data/configuration-and-data.md), [quy trình xử lý tài liệu sản phẩm](data/document-processing-workflow.md) |
 | Chạy local và triển khai | [Getting Started](operations/getting-started.md), [hướng dẫn EC2](operations/deploy-ec2-guide.md) |
 | Phạm vi và quyết định dự án | [Đối chiếu nguồn](project/source-review.md), [hướng phát triển](project/next-steps.md), [đặc tả nguồn](specifications/), [ADR về cấu trúc repo](adr/0001-repository-layout.md) |
 
