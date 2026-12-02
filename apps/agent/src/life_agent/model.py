@@ -300,6 +300,7 @@ DECISION_SCHEMA: dict[str, Any] = {
 
 
 _EVIDENCE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_VERIFIED_REF_RE = re.compile(r"^(?:evidence|core):[A-Za-z0-9_-]{1,64}$")
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
@@ -317,6 +318,49 @@ def _normalize_citation(raw: Any) -> str | None:
     if s.startswith("evidence:"):
         s = s[len("evidence:"):].strip()
     return s if _EVIDENCE_ID_RE.match(s) else None
+
+
+def _normalize_verified_ref(raw: Any) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    s = raw.strip().strip("[]").strip()
+    if _VERIFIED_REF_RE.match(s):
+        return s
+    if _EVIDENCE_ID_RE.match(s) and s.startswith("op-"):
+        return f"evidence:{s}" if "-E" in s else f"core:{s}"
+    return None
+
+
+def _sanitize_ticket(raw: Mapping[str, Any]) -> dict[str, Any] | None:
+    req = _clean_text(raw.get("request"), 1000)
+    if not req:
+        return None
+    ctx = _clean_text(raw.get("context"), 1000) or ""
+
+    def str_list(key: str) -> list[str]:
+        items = raw.get(key)
+        if not isinstance(items, list):
+            return []
+        return [s for s in (_clean_text(x, 500) for x in items) if s][:20]
+
+    findings: list[dict[str, Any]] = []
+    for item in (raw.get("verified_findings") or []):
+        if not isinstance(item, dict):
+            continue
+        text = _clean_text(item.get("text"), 500)
+        refs = list(dict.fromkeys(
+            r for r in (_normalize_verified_ref(ref) for ref in (item.get("source_refs") or [])) if r
+        ))[:10]
+        if text and refs:
+            findings.append({"text": text, "source_refs": refs})
+    return {
+        "request": req,
+        "context": ctx,
+        "customer_statements": str_list("customer_statements"),
+        "verified_findings": findings[:20],
+        "attempted_steps": str_list("attempted_steps"),
+        "pending_issues": str_list("pending_issues"),
+    }
 
 
 def _sections_schema(target_field: str, targets: Sequence[Mapping[str, str]], *, verbatim: bool = False) -> dict[str, Any]:
@@ -372,7 +416,9 @@ def envelope_to_decision(envelope: Any) -> tuple[Any, dict[str, Any]]:
         notes["topic_sections"] = envelope["topic_sections"]
     actions: list[dict[str, Any]] = []
     if isinstance(answer.get("ticket"), dict):
-        actions.append({"type": "PROPOSE_TICKET", "summary": answer["ticket"]})
+        ticket = _sanitize_ticket(answer["ticket"])
+        if ticket:
+            actions.append({"type": "PROPOSE_TICKET", "summary": ticket})
     if isinstance(answer.get("handoff"), dict):
         subject = _clean_text(answer["handoff"].get("subject"), 180)
         if subject:

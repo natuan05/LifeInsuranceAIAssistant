@@ -177,6 +177,17 @@ def test_envelope_sanitizes_citations_handoff_and_null_tool_args():
     d3, _ = envelope_to_decision({**TOOL, "tool": {"name": "retrieve_private", "query": None, "policy_number": "BH-2026-01002"}})
     assert d3 == {"tool": "get_contract_overview", "arguments": {"policy_number": "BH-2026-01002"}} and contracts.is_valid("AgentDecision", d3)
 
+    t_ans = {**TOOL, "kind": "ANSWER", "tool": None, "answer": {
+        "response_type": "ANSWER", "message": "Tôi đề xuất tạo phiếu hỗ trợ.", "citations": [], "handoff": None,
+        "ticket": {
+            "request": "Điều chỉnh người thụ hưởng BH-2026-01002", "context": None,
+            "customer_statements": ["Khách yêu cầu sửa người thụ hưởng", ""],
+            "verified_findings": [{"text": "Có hợp đồng", "source_refs": ["op-3"]}, {"text": "Thiếu ref", "source_refs": []}],
+            "attempted_steps": [], "pending_issues": ["Cần Staff xác minh"]}}}
+    t_dec, _ = envelope_to_decision(t_ans)
+    assert contracts.is_valid("AgentDecision", t_dec)
+    assert t_dec["actions"][0]["summary"]["verified_findings"] == [{"text": "Có hợp đồng", "source_refs": ["core:op-3"]}]
+
 
 _PROVIDER_DETAIL = "mock-provider-body-never-expose"
 _ANSWER = {**TOOL, "kind": "ANSWER", "tool": None, "answer": {
