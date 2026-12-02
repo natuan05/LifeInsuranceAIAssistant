@@ -424,10 +424,13 @@ def envelope_to_decision(envelope: Any) -> tuple[Any, dict[str, Any]]:
         if subject:
             reason = _clean_text(answer["handoff"].get("reason"), 1000)
             actions.append({"type": "PROPOSE_HANDOFF", "subject": subject, "reason": reason})
-    citations = list(dict.fromkeys(
-        cid for cid in (_normalize_citation(c) for c in (answer.get("citations") or [])) if cid
-    ))[:20]
     message = _clean_text(answer.get("message"), 8000)
+    raw_citations = list(answer.get("citations") or [])
+    if message:
+        raw_citations.extend(re.findall(r"\[((?:evidence:)?(?:op-\d+-E\d+|E\d+))\]", message))
+    citations = list(dict.fromkeys(
+        cid for cid in (_normalize_citation(c) for c in raw_citations) if cid
+    ))[:20]
     return {"response_type": answer.get("response_type"), "message": message,
             "citations": [{"evidence_id": c} for c in citations], "actions": actions[:2]}, notes
 

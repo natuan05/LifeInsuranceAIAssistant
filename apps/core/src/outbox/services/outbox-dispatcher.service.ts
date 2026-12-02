@@ -1,4 +1,4 @@
-import { Injectable, Optional, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Optional, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { DatabaseService } from '../../database/database.service';
 import { ConversationEventService, type ChatEvent, type ChatRecipient } from '../../conversations/services/conversation-event.service';
@@ -30,7 +30,7 @@ export class OutboxDispatcherService implements OnApplicationBootstrap, OnModule
   constructor(
     private readonly database: DatabaseService,
     private readonly events: ConversationEventService,
-    @Optional() private readonly realtime: RealtimeService | undefined,
+    @Optional() @Inject(RealtimeService) private readonly realtime: RealtimeService | undefined,
     private readonly tickets: TicketEventService,
     @Optional() private readonly email?: EmailNotificationService,
   ) {}
