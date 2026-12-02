@@ -27,10 +27,24 @@ function progressLabel(run?: AgentTurn) {
 }
 
 function publicCitation(citation: ChatCitation) {
-  const { documentId, versionId, productId, sourceLocation, pageVerified } = citation;
-  if (pageVerified !== true || !productId || ![productId, documentId, versionId].every(id => typeof id === 'string' && citationUuid.test(id))
+  const { documentId, versionId, productId, policyId, sourceLocation, pageVerified } = citation;
+  const targetId = policyId ?? productId;
+  if (pageVerified !== true || !targetId || ![targetId, documentId, versionId].every(id => typeof id === 'string' && citationUuid.test(id))
     || !Array.isArray(sourceLocation?.pages)) return null;
-  return { productId, pages: [...new Set(sourceLocation.pages.filter(isSourcePage))] };
+  return { productId: productId ?? null, policyId: policyId ?? null, pages: [...new Set(sourceLocation.pages.filter(isSourcePage))] };
+}
+
+async function policyDocumentAccess(policyId: string, citation: ChatCitation, csrfToken: string, signal: AbortSignal): Promise<PdfGrant> {
+  const response = await fetch(`/api/v1/customers/me/documents/${encodeURIComponent(citation.documentId)}/versions/${encodeURIComponent(citation.versionId)}/view`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', 'X-Auth-Request': '1', 'X-CSRF-Token': csrfToken },
+    body: JSON.stringify({ policyId }),
+    signal,
+  });
+  if (response.status === 401) throw new AuthError(401);
+  if (!response.ok) throw new Error('Source document is unavailable.');
+  return response.json() as Promise<PdfGrant>;
 }
 
 function sourcePdfUrl(grant: PdfGrant, page: number) {
@@ -229,12 +243,15 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
     citationRequest.current = { abort, tab };
     setCitationStatus({ messageId });
     try {
-      const grant = await productDocumentAccess(source.productId, citation, 'view', csrfToken,
-        AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]));
+      const grant = source.policyId
+        ? await policyDocumentAccess(source.policyId, citation, csrfToken, AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]))
+        : await productDocumentAccess(source.productId!, citation, 'view', csrfToken,
+          AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]));
       if (abort.signal.aborted || tab.closed) return;
       const message = messagesRef.current.find(item => item.id === messageId && item.senderType === 'AI_AGENT');
       const current = message?.citations.some(item => item.documentId === citation.documentId && item.versionId === citation.versionId
-        && item.ordinal === citation.ordinal && item.productId === citation.productId && publicCitation(item)?.pages.includes(sourcePage));
+        && item.ordinal === citation.ordinal && item.productId === citation.productId && item.policyId === citation.policyId
+        && publicCitation(item)?.pages.includes(sourcePage));
       if (!current) throw new Error('Source is no longer available');
       tab.location.replace(sourcePdfUrl(grant, sourcePage));
     } catch (failure) {
