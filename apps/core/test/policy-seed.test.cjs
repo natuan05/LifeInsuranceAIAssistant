@@ -1,5 +1,6 @@
 require('reflect-metadata');
-const { readFileSync } = require('node:fs');
+const { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
 const { resolve } = require('node:path');
 const { randomUUID, createHash } = require('node:crypto');
 const { test, after } = require('node:test');
@@ -7,7 +8,8 @@ const assert = require('node:assert/strict');
 const { PrismaPg } = require('@prisma/adapter-pg');
 const { PrismaClient } = require('../dist/generated/prisma/client');
 const { bootstrapInTransaction, devAccounts, newDevManifest } = require('../dist/cli/dev-accounts');
-const { seedPoliciesInTransaction, fixtureId } = require('../dist/cli/dev-policies');
+const { seedPoliciesInTransaction, publishOriginalPublicPdfs, fixtureId } = require('../dist/cli/dev-policies');
+const { loadOriginalPublicPdfs, publicCorpusSources, hash } = require('../dist/cli/dev-policy-source');
 const { renderFixturePdf } = require('../dist/cli/dev-policy-pdf');
 
 const docker = process.env.PGHOST === 'postgres';
@@ -31,6 +33,31 @@ function store() {
     objects.set(key, checksum); return true;
   } };
 }
+
+function originalFiles(t) {
+  const directory = mkdtempSync(resolve(tmpdir(), 'life-insurance-public-pdf-test-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const sources = publicCorpusSources().map(source => {
+    const pdf = Buffer.from(`%PDF-1.7\nSynthetic test PDF ${source.source_relative_path}\n%%EOF`);
+    mkdirSync(resolve(directory, source.product.folder), { recursive: true });
+    writeFileSync(resolve(directory, source.source_relative_path), pdf);
+    return { ...source, source_sha256: hash(pdf) };
+  });
+  return { directory, sources };
+}
+
+test('original PDF loader rejects a late checksum mismatch before publishing any source', t => {
+  const { directory, sources } = originalFiles(t);
+  const last = sources.at(-1);
+  writeFileSync(resolve(directory, last.source_relative_path), '%PDF-1.7\nDifferent bytes\n%%EOF');
+  assert.throws(() => loadOriginalPublicPdfs(directory, sources), /Public original PDF checksum mismatch/);
+});
+
+test('original PDF loader rejects non-Public and traversing manifest paths', t => {
+  const { directory, sources } = originalFiles(t);
+  const invalid = { ...sources[0], source_relative_path: `${sources[0].product.folder}/../private.pdf` };
+  assert.throws(() => loadOriginalPublicPdfs(directory, [invalid, ...sources.slice(1)]), /Invalid Public original PDF path/);
+});
 
 test('PDF generation is byte-stable, contains pages and embeds the synthetic reference', async () => {
   const definition = { title: 'Hợp đồng mô phỏng', reference: 'SYNTHETIC-TEST', version: '1.0', sections: [{ title: 'Thông tin mô phỏng', paragraphs: ['Dữ liệu giả lập. Không có giá trị pháp lý.'] }] };
@@ -78,6 +105,82 @@ test('common policy seed is complete, scoped and idempotent while preserving edi
     throw rollback;
   }, { timeout: 120000 }), error => error === rollback);
   assert.equal(await client.insurancePolicy.count({ where: { policyNumber: { startsWith: namespace } } }), 0);
+});
+
+test('original publication and derivative upgrade preserve immutable versions, manual current and policy snapshots', async t => {
+  const { directory, sources } = originalFiles(t);
+  const originals = loadOriginalPublicPdfs(directory, sources);
+  const { fixtures, namespace } = identities(), storage = store();
+  const edited = originals.at(-1);
+  const updated = originals.find(row => row.source.derivativeVersion === 'public-text-v3');
+  assert.ok(updated, 'Dự Phòng Xanh requires the new derivative version');
+  const documentId = source => fixtureId(`${namespace}:public:${source.output_markdown}`);
+  await assert.rejects(client.$transaction(async tx => {
+    await bootstrapInTransaction(tx, client, newDevManifest(fixtures), fixtures);
+    await seedPoliciesInTransaction(tx, storage, fixtures, namespace);
+    const currentId = documentId(updated.source);
+    const legacy = 'public-text-v2';
+    const legacyId = fixtureId(`${namespace}:version:${currentId}:${legacy}`);
+    const legacyKey = `dev-fixtures/synthetic-manulife-v1/${namespace.toLowerCase()}/${currentId}/${legacy}.pdf`;
+    const legacyBytes = Buffer.from('%PDF-1.7\nSynthetic pre-upgrade derivative\n%%EOF');
+    const legacyHash = hash(legacyBytes);
+    await storage.ensure(legacyKey, legacyBytes, legacyHash);
+    await tx.documentVersion.create({ data: { id: legacyId, documentId: currentId, versionNumber: legacy,
+      storageBucket: storage.bucket, storageObjectKey: legacyKey, checksumSha256: legacyHash } });
+    await tx.document.update({ where: { id: currentId }, data: { currentVersion: legacy } });
+    const manualId = documentId(edited.source);
+    await tx.documentVersion.create({ data: { documentId: manualId, versionNumber: 'editorial-v1',
+      storageBucket: storage.bucket, storageObjectKey: 'manual/test.pdf', checksumSha256: 'f'.repeat(64) } });
+    await tx.document.update({ where: { id: manualId }, data: { currentVersion: 'editorial-v1' } });
+    const policiesBefore = await tx.insurancePolicy.findMany({ where: { policyNumber: { startsWith: namespace } }, orderBy: { id: 'asc' } });
+
+    await seedPoliciesInTransaction(tx, storage, fixtures, namespace);
+    assert.equal((await tx.document.findUniqueOrThrow({ where: { id: currentId } })).currentVersion, 'public-text-v3');
+    assert.deepEqual(await publishOriginalPublicPdfs(tx, storage, originals, namespace), {
+      versionsCreated: 13, objectsCreated: 13, documentsPromoted: 12,
+    });
+    assert.deepEqual(await publishOriginalPublicPdfs(tx, storage, originals, namespace), {
+      versionsCreated: 0, objectsCreated: 0, documentsPromoted: 0,
+    });
+
+    const current = await tx.document.findUniqueOrThrow({ where: { id: currentId }, include: { versions: true } });
+    assert.equal(current.currentVersion, updated.version);
+    assert.deepEqual(current.versions.map(row => row.versionNumber).sort(), ['public-text-v2', 'public-text-v3', updated.version]);
+    assert.equal(current.versions.find(row => row.id === legacyId).checksumSha256, legacyHash);
+    assert.equal(storage.objects.get(legacyKey), legacyHash);
+    assert.equal((await tx.document.findUniqueOrThrow({ where: { id: manualId } })).currentVersion, 'editorial-v1');
+    assert.deepEqual(await tx.insurancePolicy.findMany({ where: { policyNumber: { startsWith: namespace } }, orderBy: { id: 'asc' } }), policiesBefore);
+    throw rollback;
+  }, { timeout: 120000 }), error => error === rollback);
+});
+
+test('partial original storage failure rolls back new DB versions and retry reuses immutable uploads', async t => {
+  const { directory, sources } = originalFiles(t);
+  const originals = loadOriginalPublicPdfs(directory, sources);
+  const { fixtures, namespace } = identities(), storage = store();
+  const first = originals[0];
+  const documentId = fixtureId(`${namespace}:public:${first.source.output_markdown}`);
+  const key = `dev-fixtures/synthetic-manulife-v1/${namespace.toLowerCase()}/${documentId}/${first.version}.pdf`;
+  let attempts = 0;
+  const failingStorage = { ...storage, ensure: async (...args) => {
+    if (++attempts === 2) throw new Error('SYNTHETIC_ORIGINAL_STORAGE_FAILURE');
+    return storage.ensure(...args);
+  } };
+  await assert.rejects(client.$transaction(async tx => {
+    await bootstrapInTransaction(tx, client, newDevManifest(fixtures), fixtures);
+    await seedPoliciesInTransaction(tx, storage, fixtures, namespace);
+    await publishOriginalPublicPdfs(tx, failingStorage, originals, namespace);
+  }, { timeout: 120000 }), /SYNTHETIC_ORIGINAL_STORAGE_FAILURE/);
+  assert.equal(await client.document.findUnique({ where: { id: documentId } }), null);
+  assert.equal(storage.objects.get(key), first.source.source_sha256);
+  await assert.rejects(client.$transaction(async tx => {
+    await bootstrapInTransaction(tx, client, newDevManifest(fixtures), fixtures);
+    await seedPoliciesInTransaction(tx, storage, fixtures, namespace);
+    assert.deepEqual(await publishOriginalPublicPdfs(tx, storage, originals, namespace), {
+      versionsCreated: 13, objectsCreated: 12, documentsPromoted: 13,
+    });
+    throw rollback;
+  }, { timeout: 120000 }), error => error === rollback);
 });
 
 test('storage failure rolls DB back; retry reuses completed objects and missing objects can be restored', async () => {

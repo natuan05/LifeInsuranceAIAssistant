@@ -11,10 +11,13 @@ import { TicketCursorService } from './ticket-cursor.service';
 import { consumeTicketReadQuota, consumeCustomerTicketQuota } from './ticket-rate-limit';
 import { ConversationCommandService } from '../../conversations/services/conversation-command.service';
 import { SafeApiException } from '../../http/safe-api.exception';
+import { PolicyService } from '../../policies/services/policy.service';
+import { projectHandoffSources } from './ticket-handoff-sources';
 import { randomUUID } from 'node:crypto';
 
 import type { CustomerTicketQuery } from '../dto/customer-ticket-query.dto';
-import { ticketContent, ticketHash, ticketConfirmation } from '../dto/ticket-content';
+import { draftPayloadHash, handoffHash, ticketContent, ticketHash, ticketConfirmation } from '../dto/ticket-content';
+import { readHandoffPayload } from '../agent-ticket-proposal';
 import type { ConfirmTicketDto } from '../dto/confirm-ticket.dto';
 import type { CreateManualTicketDto } from '../dto/create-manual-ticket.dto';
 
@@ -29,7 +32,17 @@ export class TicketService {
   private transitions(status: string): string[] { return ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].filter(value => value !== status); }
   constructor(private readonly database: DatabaseService, private readonly auth: AuthService,
     private readonly access: TicketAccessService, private readonly cursors: TicketCursorService,
-    private readonly conversations: ConversationAccessService, private readonly commands: ConversationCommandService) {}
+    private readonly conversations: ConversationAccessService, private readonly commands: ConversationCommandService,
+    private readonly policies: PolicyService) {}
+
+  private async ticketConfirmation(tx: Prisma.TransactionClient, actorId: string, role: 'STAFF' | 'CUSTOMER',
+    ticket: Parameters<typeof projectTicketConfirmation>[0]) {
+    const confirmation = projectTicketConfirmation(ticket);
+    const content = confirmation.confirmedContent;
+    if (!content?.handoff) return confirmation;
+    const handoff = await projectHandoffSources(tx, this.policies, actorId, role, content.handoff);
+    return { ...confirmation, confirmedContent: { ...content, handoff } };
+  }
 
   private async read<T>(request: IncomingMessage, work: (tx: Prisma.TransactionClient, actorId: string) => Promise<T>) {
     const { actor } = await this.auth.me(request);
@@ -123,7 +136,7 @@ export class TicketService {
         version: ticket.version, customer: customerDto(ticket.customer), policy: ticket.policy?.customerId === ticket.customerId
           ? { id: ticket.policy.id, policyNumber: ticket.policy.policyNumber } : null,
         createdAt: ticket.createdAt.toISOString(), confirmedAt: ticket.confirmedAt.toISOString(),
-        ...projectTicketConfirmation(ticket), aiSummary: ticket.aiSummary, allowedActions: { accept: ticket.status === 'ASSIGNED' || ticket.status === 'OPEN', transitions: this.transitions(ticket.status) },
+        ...await this.ticketConfirmation(tx, actorId, 'STAFF', ticket), aiSummary: ticket.aiSummary, allowedActions: { accept: ticket.status === 'ASSIGNED' || ticket.status === 'OPEN', transitions: this.transitions(ticket.status) },
         chatLink: conversation ? { conversationId: conversation.id,
           capability: conversation.status === 'PENDING_HANDOFF' ? 'REQUEST_METADATA' : 'TRANSCRIPT',
           href: `/staff/inbox/${conversation.id}${conversation.status === 'PENDING_HANDOFF' ? '?filter=requests' : conversation.status === 'STAFF_ACTIVE' ? '?filter=active' : ''}` } : null } };
@@ -193,13 +206,18 @@ export class TicketService {
           if (draft.version !== confirm.expectedDraftVersion) throw new SafeApiException('STALE_DRAFT');
         }
         const content = manual ?? ticketContent(draft!);
+        // Agent drafts carry the six-group summary and sources; the snapshot keeps the exact payload the Customer saw.
+        const handoff = draft?.sourceEventId ? readHandoffPayload(draft.handoffPayload) : null;
+        if (draft?.sourceEventId && !handoff) throw new SafeApiException('DRAFT_NOT_EDITABLE');
+        if ((handoff || draft?.payloadHash) && draft?.payloadHash !== draftPayloadHash(content, handoff)) throw new SafeApiException('STALE_DRAFT');
         const policy = content.policyId ? await tx.insurancePolicy.findFirst({ where: { id: content.policyId, customerId: actorId }, select: { policyNumber: true } }) : null;
         if (content.policyId && !policy) throw new NotFoundException();
         const assignment = await tx.staffAssignment.findFirst({ where: { customerId: actorId, isActive: true }, select: { staffId: true } });
         const now = new Date(), contentHash = ticketHash(content);
         const snapshot = { schemaVersion: 1, source: manual ? 'CUSTOMER_SUBMITTED' : 'CUSTOMER_CONFIRMED', ...content,
           policyNumber: policy?.policyNumber ?? null, confirmedAt: now.toISOString(), contentHash,
-          draftId: draft?.id ?? null, draftVersion: draft?.version ?? null, textVersion: confirm?.confirmation.textVersion ?? null };
+          draftId: draft?.id ?? null, draftVersion: draft?.version ?? null, textVersion: confirm?.confirmation.textVersion ?? null,
+          ...(handoff ? { handoff, handoffHash: handoffHash(handoff) } : {}) };
         if (draft) {
           const consumed = await tx.ticketDraft.updateMany({ where: { id: draft.id, customerId: actorId, conversationId: draft.conversationId,
             state: 'DRAFT', version: confirm!.expectedDraftVersion, expiresAt: { gt: now } }, data: { state: 'CONFIRMED' } });
@@ -213,7 +231,8 @@ export class TicketService {
         } });
         await tx.auditLog.create({ data: { actorType: 'USER', actorId, actorRole: 'CUSTOMER', action: 'TICKET_CREATED',
           targetType: 'SupportTicket', targetId: ticket.id, outcome: 'SUCCESS', requestId: request.requestId ?? randomUUID(),
-          metadata: { ticketCode: ticket.ticketCode, status: 'OPEN', ...(draft ? { draftId: draft.id } : { manual: true }) } } });
+          metadata: { ticketCode: ticket.ticketCode, status: 'OPEN', ...(draft ? { draftId: draft.id } : { manual: true }),
+            ...(handoff ? { origin: 'AGENT' } : {}) } } });
         await tx.outboxEvent.create({ data: { aggregateType: 'TICKET', aggregateId: ticket.id, eventType: 'TICKET_CREATED',
           payload: { schemaVersion: 1, version: 0 } } });
         return { ...this.customerReceiptView(ticket), replayed: false };
@@ -254,7 +273,7 @@ export class TicketService {
       if (!ticket) throw new NotFoundException();
       return { ticket: { id: ticket.id, ticketCode: ticket.ticketCode, title: ticket.title, status: ticket.status, version: ticket.version,
         policyId: ticket.policyId, policyNumber: ticket.policy?.policyNumber ?? null, conversationId: ticket.conversationId,
-        ...projectTicketConfirmation(ticket), assignedStaff: ticket.staff ? { id: ticket.staff.userId, fullName: ticket.staff.fullName, department: ticket.staff.department } : null,
+        ...await this.ticketConfirmation(tx, actorId, 'CUSTOMER', ticket), assignedStaff: ticket.staff ? { id: ticket.staff.userId, fullName: ticket.staff.fullName, department: ticket.staff.department } : null,
         createdAt: ticket.createdAt.toISOString(), confirmedAt: ticket.confirmedAt.toISOString() } };
     });
   }

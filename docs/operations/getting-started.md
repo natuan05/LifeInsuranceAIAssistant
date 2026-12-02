@@ -356,6 +356,15 @@ Bốn hồ sơ khai báo không tham gia bổ trợ (`schemaVersion=1`, `riders=
 
 PDF chính tiếng Việt có font nhúng, sáu phần: giấy chứng nhận/thông tin, các bên, thời hạn/phí, phạm vi quyền lợi, lịch thu giả lập và danh mục tài liệu/xác nhận. Các PDF Public dựng lại toàn bộ nội dung Markdown, giữ mốc trang nguồn; riêng điều khoản Hành Trình Hạnh Phúc có 25 mốc. Bảng HTML gộp ô được chuyển thành dòng giá trị có nhãn cột. Phân trang bản dựng khác PDF nguồn, ghi rõ không phải PDF gốc/chưa duyệt nghiệp vụ. `data/private` không được seed. Metadata/checksum ở PostgreSQL, PDF trong bucket private theo MINIO_BUCKET, prefix `dev-fixtures/synthetic-manulife-v1/dev/` trên MinIO volume. Không commit PDF, tạo `.local` hoặc xuất credential/PDF ra host.
 
+Để mở trích dẫn Public tại trang vật lý gốc, chạy lệnh nhập sau khi `seed-dev` hoàn tất. Thư mục PDF cần chứa đúng các thư mục sản phẩm và tệp được liệt kê trong [manifest Public](../../data/public/manifest-manulife-text.json).
+
+~~~powershell
+$publicPdfRoot = (Resolve-Path -LiteralPath '<thư mục PDF Public gốc>').Path
+docker compose run --rm --build --no-deps -v "${publicPdfRoot}:/public-original-pdfs:ro" seed-dev node dist/cli/bootstrap-dev.js --compose-local --publish-public-originals
+~~~
+
+Job đối chiếu SHA-256 của cả 13 PDF trước khi ghi. Phiên bản gốc được lưu trong MinIO và trở thành phiên bản Public hiện hành nếu tài liệu đang dùng bản seed dựng lại. Các phiên bản đã lưu, tham chiếu theo hợp đồng và phiên bản hiện hành do người vận hành quản lý được bảo toàn.
+
 Chạy lại chỉ thêm bản ghi còn thiếu, giữ password/khóa/hồ sơ/phân công và các trường hợp đồng/snapshot đã sửa; không bật lại version bị vô hiệu hóa hoặc đổi currentVersion đã chỉnh. File còn nguyên được kiểm SHA-256, không upload đè. File fixture thiếu được phục hồi bằng đúng nội dung ổn định. Nếu trùng mã/ID với dữ liệu không thuộc bootstrap hoặc object/version đã khác checksum thì seed báo lỗi, không chiếm hay ghi đè. DB rollback khi seed thất bại; object đã upload ở prefix riêng được giữ để lần chạy lại tiếp tục, không xóa bucket/volumes.
 
 Dữ liệu đã có được giữ nguyên khi chạy lại bootstrap. Số lượng trong bảng mô tả bộ seed dùng chung, không phải tổng dữ liệu của mọi môi trường. Kết quả tra cứu thực tế phụ thuộc dữ liệu và phân công hiện hành.

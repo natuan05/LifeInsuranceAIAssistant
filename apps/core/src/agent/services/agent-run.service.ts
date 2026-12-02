@@ -4,18 +4,23 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Prisma } from '../../generated/prisma/client';
 import { DatabaseService } from '../../database/database.service';
+import {
+  AGENT_DRAFT_TTL_MS, buildHandoffPayload, projectProposal, resolveHandoffSources, type ResolvedEvidence, type TicketHandoffSummary,
+} from '../../tickets/agent-ticket-proposal';
+import { draftPayloadHash } from '../../tickets/dto/ticket-content';
 import { sha256Json, validateContract } from '../hmac';
 import {
   AgentApiError,
   AgentAccessService,
   type AuthorizedAttemptContext,
   agentMessageText,
+  isLegacyPublicManifestPdf,
+  isOriginalPublicManifestPdf,
   linkedMessageCursor,
   loadPublicManifestEntries,
-  publicManifestPdfVersion,
 } from './agent-access.service';
 import { AgentTransportService, type DurableAckDto } from './agent-transport.service';
-import { copilotDeadlinePassed, expireCopilotRun, fenceAgentConversation, finishAgentRun } from './agent-run-state';
+import { copilotDeadlinePassed, expireCopilotRun, fenceAgentConversation, finishAgentRun, publishCustomerAgentRunChange } from './agent-run-state';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -73,14 +78,7 @@ type AgentResultPayload = {
   actions: Array<
     | {
         type: 'PROPOSE_TICKET';
-        summary: {
-          request: string;
-          context: string;
-          customer_statements: string[];
-          verified_findings: Array<{ text: string; source_refs: string[] }>;
-          attempted_steps: string[];
-          pending_issues: string[];
-        };
+        summary: TicketHandoffSummary;
       }
     | {
         type: 'PROPOSE_HANDOFF';
@@ -90,8 +88,10 @@ type AgentResultPayload = {
   >;
 };
 
-type MappedCitation = { documentId: string; versionId: string } &
-  ({ sourceLocation: AgentResultPayload['citations'][number]['location'] } | { page: number });
+type MappedCitation = { documentId: string; versionId: string; sourceLocation: AgentResultPayload['citations'][number]['location'];
+  page?: number | null; ordinal?: number };
+
+type CitationDocument = { documentId: string; versionId: string; title: string; originalPageCount?: number };
 
 @Injectable()
 export class AgentRunService {
@@ -297,6 +297,8 @@ export class AgentRunService {
         data: {
           status: 'RUNNING',
           currentAttemptId: attemptId,
+          progressStage: null,
+          progressSequence: 0,
           historyView: historyView as Prisma.InputJsonObject,
           limits: limits as Prisma.InputJsonObject,
           startedAt: claimedAt,
@@ -513,13 +515,23 @@ export class AgentRunService {
     tx: Prisma.TransactionClient,
     ctx: AuthorizedAttemptContext,
     citations: AgentResultPayload['citations'],
+    ticketEvidence?: Map<string, ResolvedEvidence>,
   ): Promise<{ valid: boolean; mappedCitations: MappedCitation[] }> {
     if (!citations.length) return { valid: true, mappedCitations: [] };
 
     const publicEntries = loadPublicManifestEntries();
-    const publicByRag = new Map(publicEntries.map(e => [`${e.ragDocumentId}:${e.ragVersion}`, e.businessDocumentId]));
+    const publicByRag = new Map(publicEntries.map(e => [`${e.ragDocumentId}:${e.ragVersion}`, e]));
+    const publicByDocument = new Map(publicEntries.map(e => [e.businessDocumentId, e]));
     const copilot = ctx.channelType === 'STAFF_COPILOT';
     const citedIds = new Set(citations.map(citation => citation.document_id));
+    const evidenceIds = new Set<string>();
+    const ambiguousEvidenceIds = new Set<string>();
+    if (ticketEvidence) {
+      for (const { evidence_id } of citations) {
+        if (evidenceIds.has(evidence_id)) ambiguousEvidenceIds.add(evidence_id);
+        evidenceIds.add(evidence_id);
+      }
+    }
 
     const customerPolicies = await tx.insurancePolicy.findMany({
       where: { customerId: ctx.targetCustomerId },
@@ -530,19 +542,21 @@ export class AgentRunService {
         },
       },
     });
-    const privateAllowed = new Map<string, { documentId: string; versionId: string }>();
+    const privateAllowed = new Map<string, CitationDocument>();
     for (const policy of customerPolicies) {
       if (copilot) {
         if (!policy.documents.some(doc => citedIds.has(doc.id))) continue;
         for (const version of await this.access.copilotPolicyVersions(tx, ctx.actor.id, policy.id)) {
-          privateAllowed.set(`${version.documentId}:${version.versionNumber}`, { documentId: version.documentId, versionId: version.versionId });
+          privateAllowed.set(`${version.documentId}:${version.versionNumber}`, {
+            documentId: version.documentId, versionId: version.versionId, title: version.title,
+          });
         }
         continue;
       }
       for (const doc of policy.documents) {
         for (const ver of doc.versions) {
           if (doc.currentVersion === ver.versionNumber) {
-            privateAllowed.set(`${doc.id}:${ver.versionNumber}`, { documentId: doc.id, versionId: ver.id });
+            privateAllowed.set(`${doc.id}:${ver.versionNumber}`, { documentId: doc.id, versionId: ver.id, title: doc.title });
           }
         }
       }
@@ -550,49 +564,97 @@ export class AgentRunService {
 
     const publicDocs = await tx.document.findMany({
       where: { accessScope: 'PUBLIC', policyId: null, ownerCustomerId: null, ...(copilot ? { product: { isActive: true } } : {}) },
-      include: { versions: { where: { isActive: true } } },
+      select: { id: true, title: true, current: { select: { id: true, versionNumber: true, checksumSha256: true, isActive: true } },
+        product: { select: { isActive: true } } },
     });
-    const publicDbById = new Map<string, { documentId: string; versionId: string }>();
-    const publicAllowed = new Map<string, { documentId: string; versionId: string }>();
+    const publicDbById = new Map(publicDocs.map(doc => [doc.id, doc]));
+    const publicAllowed = new Map<string, CitationDocument>();
     for (const doc of publicDocs) {
-      for (const ver of doc.versions) {
-        if (doc.currentVersion === ver.versionNumber) {
-          if (!copilot || ver.versionNumber === publicManifestPdfVersion) {
-            publicDbById.set(doc.id, { documentId: doc.id, versionId: ver.id });
-          }
-          publicAllowed.set(`${doc.id}:${ver.versionNumber}`, { documentId: doc.id, versionId: ver.id });
-        }
-      }
+      const version = doc.current;
+      if (!version?.isActive) continue;
+      const entry = publicByDocument.get(doc.id);
+      const original = entry && doc.product?.isActive && isOriginalPublicManifestPdf(entry, version);
+      if (entry && version.versionNumber === entry.ragVersion && !original) continue;
+      publicAllowed.set(`${doc.id}:${version.versionNumber}`, { documentId: doc.id, versionId: version.id, title: doc.title,
+        originalPageCount: original ? entry.sourcePageCount : undefined });
     }
 
     const mappedCitations: MappedCitation[] = [];
-    for (const c of citations) {
+    const keepTicketEvidence = (citation: AgentResultPayload['citations'][number], match: CitationDocument) => {
+      if (!ticketEvidence || ambiguousEvidenceIds.has(citation.evidence_id)) return;
+      const { documentId, versionId, title, originalPageCount } = match;
+      const { pages, clause, anchor } = citation.location;
+      const page = originalPageCount !== undefined && pages?.length && pages.every(value => value <= originalPageCount)
+        ? pages[0] : null;
+      ticketEvidence.set(citation.evidence_id, { documentId, versionId, title, documentType: citation.document_type,
+        page, pageVerified: page !== null, clause: clause ?? null, anchor: anchor ?? null });
+    };
+    for (const [index, c] of citations.entries()) {
       const key = `${c.document_id}:${c.document_version}`;
-      const location = copilot ? { sourceLocation: c.location } : { page: c.location?.pages?.[0] ?? 1 };
-      if (publicByRag.has(key)) {
-        const businessDocId = publicByRag.get(key)!;
-        const dbMatch = publicDbById.get(businessDocId);
-        if (dbMatch) {
-          mappedCitations.push({ ...dbMatch, ...location });
+      const sourceLocation = { sourceLocation: c.location };
+      const location = copilot ? sourceLocation : { ...sourceLocation, page: c.location.pages?.[0] ?? null, ordinal: index + 1 };
+      const entry = publicByRag.get(key);
+      if (entry) {
+        const doc = publicDbById.get(entry.businessDocumentId);
+        const version = doc?.current;
+        const original = version && isOriginalPublicManifestPdf(entry, version);
+        if (version?.isActive && doc?.product?.isActive && (original || isLegacyPublicManifestPdf(version.versionNumber))) {
+          const match = { documentId: doc.id, versionId: version.id };
+          mappedCitations.push({ ...match, ...location });
+          // Chat can show a rebuilt PDF as a fallback. Ticket evidence requires the exact cited version.
+          if (original) keepTicketEvidence(c, { ...match, title: doc.title, originalPageCount: entry.sourcePageCount });
         } else if (copilot) {
           return { valid: false, mappedCitations: [] };
         }
         continue;
       }
-      if (publicAllowed.has(key)) {
-        const dbMatch = publicAllowed.get(key)!;
-        mappedCitations.push({ ...dbMatch, ...location });
-        continue;
-      }
-      if (privateAllowed.has(key)) {
-        const dbMatch = privateAllowed.get(key)!;
-        mappedCitations.push({ ...dbMatch, ...location });
-        continue;
-      }
-      return { valid: false, mappedCitations: [] };
+      const match = publicAllowed.get(key) ?? privateAllowed.get(key);
+      if (!match) return { valid: false, mappedCitations: [] };
+      mappedCitations.push({ documentId: match.documentId, versionId: match.versionId, ...location });
+      keepTicketEvidence(c, match);
     }
 
     return { valid: true, mappedCitations };
+  }
+
+  /**
+   * PROPOSE_TICKET → one Customer ticket draft per action, in the transaction that accepts the RESULT (I07). Only the
+   * Customer channel reaches here. The title/description are a bounded projection of the summary; the policy comes
+   * from Core's conversation context, never from text. A summary whose verified finding points at evidence Core did
+   * not validate in this RESULT gets no draft (the answer is still delivered).
+   */
+  private async createProposedTicketDrafts(tx: Prisma.TransactionClient, p: {
+    runId: string; eventId: string; conversationId: string; customerId: string; policyId: string | null; messageId: string;
+    now: Date; actions: AgentResultPayload['actions']; evidence: ReadonlyMap<string, ResolvedEvidence>;
+  }) {
+    for (const [index, action] of p.actions.entries()) {
+      if (action.type !== 'PROPOSE_TICKET') continue;
+      const projection = projectProposal(action.summary);
+      const sources = resolveHandoffSources(action.summary, p.evidence);
+      if (!projection || !sources) {
+        this.logger.warn(JSON.stringify({ event: 'agent.ticket_draft.rejected', runId: p.runId, actionIndex: index,
+          reason: projection ? 'UNVERIFIED_SOURCE_REF' : 'INVALID_PROPOSAL_CONTENT' }));
+        continue;
+      }
+      const handoff = buildHandoffPayload(p.runId, action.summary, sources);
+      const content = { ...projection, policyId: p.policyId };
+      const draft = await tx.ticketDraft.create({
+        data: {
+          customerId: p.customerId, conversationId: p.conversationId, ...content,
+          handoffPayload: handoff as unknown as Prisma.InputJsonObject, payloadHash: draftPayloadHash(content, handoff),
+          sourceMessageId: p.messageId, sourceEventId: p.eventId, sourceActionIndex: index,
+          expiresAt: new Date(p.now.getTime() + AGENT_DRAFT_TTL_MS),
+        },
+        select: { id: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorType: 'SYSTEM', actorId: null, action: 'TICKET_DRAFT_PROPOSED', targetType: 'TicketDraft', targetId: draft.id,
+          outcome: 'SUCCESS', requestId: randomUUID(),
+          metadata: { runId: p.runId, actionIndex: index, sources: sources.length },
+        },
+      });
+    }
   }
 
   async applyEvent(rawPayload: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
@@ -735,6 +797,9 @@ export class AgentRunService {
               progressSequence: event.sequence,
             },
           });
+          if (ctx.channelType === 'CUSTOMER_SUPPORT' && event.payload.stage !== run.progressStage) {
+            await publishCustomerAgentRunChange(tx, conversationId, run.id);
+          }
         }
         return { status: 200, body: ack('ACCEPTED') };
       }
@@ -793,7 +858,9 @@ export class AgentRunService {
         return { status: 200, body: ack('ACCEPTED') };
       }
 
-      const citationCheck = await this.resolveAndVerifyCitations(tx, ctx, result.citations);
+      const ticketEvidence = ctx.channelType === 'CUSTOMER_SUPPORT' && result.actions.some(action => action.type === 'PROPOSE_TICKET')
+        ? new Map<string, ResolvedEvidence>() : undefined;
+      const citationCheck = await this.resolveAndVerifyCitations(tx, ctx, result.citations, ticketEvidence);
       const completedAt = new Date();
       if (ctx.channelType === 'STAFF_COPILOT' && copilotDeadlinePassed(run.limits, completedAt)) {
         await expireCopilotRun(tx, run, completedAt);
@@ -826,14 +893,13 @@ export class AgentRunService {
 
       const conv = await tx.conversation.findUniqueOrThrow({
         where: { id: conversationId },
-        select: { lastCustomerFacingActivityAt: true, controlVersion: true, channelType: true },
+        select: { lastCustomerFacingActivityAt: true, controlVersion: true, channelType: true, customerId: true, linkedPolicyId: true },
       });
       const isCustomerVisible = conv.channelType === 'CUSTOMER_SUPPORT';
       const activity = isCustomerVisible
         ? new Date(Math.max(now.getTime(), conv.lastCustomerFacingActivityAt?.getTime() ?? 0))
         : conv.lastCustomerFacingActivityAt;
 
-      const ticketAction = result.actions.find(a => a.type === 'PROPOSE_TICKET');
       const handoffAction = result.actions.find(a => a.type === 'PROPOSE_HANDOFF');
 
       const counter = await tx.conversation.update({
@@ -841,7 +907,6 @@ export class AgentRunService {
         data: {
           nextMessageSequence: { increment: 1 },
           ...(isCustomerVisible ? { lastCustomerFacingActivityAt: activity } : {}),
-          ...(ticketAction ? { draftTicketPayload: ticketAction.summary as Prisma.InputJsonObject } : {}),
           ...(handoffAction && handoffAction.reason ? { aiSummary: handoffAction.reason } : {}),
         },
         select: { nextMessageSequence: true },
@@ -862,6 +927,13 @@ export class AgentRunService {
           createdAt: now,
         },
       });
+
+      if (isCustomerVisible && ticketEvidence) {
+        await this.createProposedTicketDrafts(tx, {
+          runId: run.id, eventId: event.event_id, conversationId, customerId: conv.customerId, policyId: conv.linkedPolicyId,
+          messageId: aiMessage.id, now, actions: result.actions, evidence: ticketEvidence,
+        });
+      }
 
       await tx.auditLog.create({
         data: {

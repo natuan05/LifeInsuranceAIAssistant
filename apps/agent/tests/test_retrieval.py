@@ -57,6 +57,14 @@ class MemoryIndex:
                     {**r.metadata["embedding"], "stored_dimensions": self.cfg.dimensions})
         return out
 
+    def product_codes(self, pairs, access, timeout_ms):
+        codes = {}
+        for r in self._scoped(pairs, access):
+            pair = ScopePair(r.document_id, r.document_version, r.metadata.get("policy_id"))
+            codes.setdefault(pair, set()).add(r.metadata.get("product", {}).get("code"))
+        return {pair: code for pair, values in codes.items() if len(values) == 1
+                for code in values if code}
+
     def keyword(self, query, pairs, access, config):
         self._check("keyword")
         terms = query_terms(query)
@@ -95,10 +103,12 @@ class MemoryIndex:
                 and (r.document_id, r.document_version, r.metadata["section_key"]) == (doc, ver, key)]
 
 
-def index_rows(embed_cfg, *, document_id=None, version_label=None, config_id=None):
+def index_rows(embed_cfg, *, document_id=None, version_label=None, config_id=None, product_code=None):
     manifest, source = fixture_manifest()
     catalog = {"document_id": document_id or str(uuid.uuid4()), "document_version": version_label or "fixture-v1"}
     version = prepare_document(source, manifest, corpus_config(), catalog=catalog)
+    if product_code:
+        version = replace(version, product={**version.product, "code": product_code})
     chunks = resolve_refs(build_chunks(version)).chunks
     identity = {**embed_cfg.identity(), **({"config_id": config_id} if config_id else {})}
     fp = fingerprint(version, identity)
@@ -136,6 +146,69 @@ def test_status_ok_no_match_no_source_denied():
     assert valid(eng.search("zzzz qqqq", scope_of(version), search_config(vector_candidates=0)))["status"] == "NO_MATCH"
     assert valid(eng.search("thời gian chờ", scope_of(), search_config()))["status"] == "NO_SOURCE"
     assert valid(eng.search("thời gian chờ", scope_of(decision="DENIED"), search_config()))["status"] == "DENIED"
+
+
+def test_public_search_allocates_candidate_and_evidence_budget_by_product():
+    first, first_rows = index_rows(embedding_config(), product_code="HoVeXanh")
+    second, second_rows = index_rows(embedding_config(), product_code="DuPhongXanh")
+    decoy, decoy_rows = index_rows(embedding_config(), product_code="LaChanXanh")
+    embedder = HashEmbedding(fail_with="TIMEOUT")
+    eng, _ = engine(first_rows + second_rows + decoy_rows, embedder=embedder)
+    config = search_config(keyword_candidates=1, fused_candidates=2, max_evidence=2, parent_expansion=False)
+
+    result = valid(eng.search("thời gian chờ", scope_of(first, second, decoy), config,
+                              product_codes=("HoVeXanh", "DuPhongXanh")))
+
+    assert result["status"] == "OK" and result["degraded"] is True
+    assert [(e["product_code"], e["document_id"]) for e in result["evidence"]] == [
+        ("HoVeXanh", first.document_id), ("DuPhongXanh", second.document_id),
+    ]
+    assert embedder.query_calls == 1
+
+
+def test_public_search_reserves_character_budget_for_each_products_first_passage():
+    first, first_rows = index_rows(embedding_config(), product_code="HoVeXanh")
+    second, second_rows = index_rows(embedding_config(), product_code="DuPhongXanh")
+    for row in first_rows + second_rows:
+        row.content = "Nằm viện " + "x" * (10 if row.metadata["kind"] == "child" else 60)
+    eng, _ = engine(first_rows + second_rows, embedder=HashEmbedding(fail_with="TIMEOUT"))
+    config = search_config(keyword_candidates=1, max_evidence=2, max_evidence_chars=70)
+
+    result = valid(eng.search("nằm viện", scope_of(first, second), config,
+                              product_codes=("HoVeXanh", "DuPhongXanh")))
+
+    assert [e["product_code"] for e in result["evidence"]] == ["HoVeXanh", "DuPhongXanh"]
+    assert sum(len(e["content"]) for e in result["evidence"]) <= config.max_evidence_chars
+
+
+def test_public_search_keeps_partial_product_coverage_and_never_broadens_to_unrequested_documents():
+    current, current_rows = index_rows(embedding_config(), version_label="current", product_code="HoVeXanh")
+    _, old_rows = index_rows(embedding_config(), document_id=current.document_id, version_label="previous",
+                            product_code="DuPhongXanh")
+    unrequested, unrequested_rows = index_rows(embedding_config(), product_code="LaChanXanh")
+    eng, _ = engine(current_rows + old_rows + unrequested_rows)
+    scope = scope_of(current, unrequested)
+
+    partial = valid(eng.search("thời gian chờ", scope, search_config(),
+                               product_codes=("DuPhongXanh", "HoVeXanh")))
+    absent = valid(eng.search("thời gian chờ", scope, search_config(), product_codes=("DuPhongXanh",)))
+
+    assert partial["status"] == "OK"
+    assert {(e["product_code"], e["document_version"]) for e in partial["evidence"]} == {("HoVeXanh", "current")}
+    assert absent["status"] == "NO_SOURCE" and absent["evidence"] == []
+
+
+def test_legacy_index_rows_without_product_metadata_remain_searchable_in_general_public_queries():
+    version, rows = index_rows(embedding_config())
+    for row in rows:
+        del row.metadata["product"]
+    eng, _ = engine(rows)
+
+    result = valid(eng.search("thời gian chờ", scope_of(version), search_config()))
+    named = valid(eng.search("thời gian chờ", scope_of(version), search_config(), product_codes=("DuPhongXanh",)))
+
+    assert result["status"] == "OK" and all("product_code" not in e for e in result["evidence"])
+    assert named["status"] == "NO_SOURCE" and named["evidence"] == []
 
 
 def test_embedding_outage_falls_back_to_keyword_only_with_degraded_flag():

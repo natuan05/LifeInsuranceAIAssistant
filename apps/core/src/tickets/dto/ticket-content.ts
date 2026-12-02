@@ -11,3 +11,17 @@ export function ticketContent(input: { title: string; description: string; polic
   return { title, description, policyId: input.policyId?.trim().toLowerCase() || null };
 }
 export const ticketHash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+/** Deep copy with object keys sorted: JSONB does not keep key order, so hashes of stored JSON must not depend on it. */
+export function canonicalJson(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalJson);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalJson((value as Record<string, unknown>)[key])]));
+  }
+  return value;
+}
+/** Hash of an Agent handoff payload, stable across a JSONB round trip. */
+export const handoffHash = (handoff: unknown) => ticketHash(canonicalJson(handoff));
+/** Draft hash: title/description/policyId, plus the Agent handoff payload (summary + sources) when the draft has one. */
+export function draftPayloadHash(content: { title: string; description: string; policyId: string | null }, handoff: unknown | null) {
+  return handoff == null ? ticketHash(content) : ticketHash({ ...content, handoff: canonicalJson(handoff) });
+}

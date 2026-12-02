@@ -82,13 +82,38 @@ export class MarkConversationReadResponseDto {
   @ApiProperty() success!: boolean;
   @ApiProperty({ format: 'date-time' }) readAt!: string;
 }
+class SourceLocationDto {
+  @ApiPropertyOptional({ type: [Number], description: 'Physical page numbers in the retrieval source.' }) pages?: number[];
+  @ApiPropertyOptional() clause?: string;
+  @ApiPropertyOptional() anchor?: string;
+}
 class CitationDto {
   @ApiProperty({ format: 'uuid' }) documentId!: string;
   @ApiProperty({ format: 'uuid' }) versionId!: string;
-  @ApiProperty({ minimum: 1 }) page!: number;
+  @ApiProperty({ minimum: 1 }) ordinal!: number;
+  @ApiProperty({ type: Number, minimum: 1, nullable: true }) page!: number | null;
+  @ApiProperty({ type: SourceLocationDto, nullable: true }) sourceLocation!: SourceLocationDto | null;
   @ApiProperty() label!: string;
+  @ApiProperty() pageVerified!: boolean;
+  @ApiPropertyOptional({ format: 'uuid' }) productId?: string;
 }
 class SenderDto { @ApiProperty() displayName!: string; }
+export const agentTurnProgressStages = ['PREPARING', 'LOOKING_UP', 'COMPOSING'] as const;
+const agentTurnStatuses = ['QUEUED', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'] as const;
+class AgentTurnOutcomeDto { @ApiProperty() code!: string; }
+export class AgentTurnDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) messageId!: string;
+  @ApiProperty({ enum: agentTurnStatuses }) status!: (typeof agentTurnStatuses)[number];
+  @ApiPropertyOptional({ enum: agentTurnProgressStages }) progressStage?: (typeof agentTurnProgressStages)[number];
+  @ApiPropertyOptional({ type: AgentTurnOutcomeDto }) outcome?: AgentTurnOutcomeDto;
+}
+const transcriptTicketDraftStates = ['DRAFT', 'CONFIRMED', 'EXPIRED', 'SUPERSEDED'] as const;
+export class TranscriptTicketDraftDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ enum: transcriptTicketDraftStates }) state!: (typeof transcriptTicketDraftStates)[number];
+  @ApiProperty({ format: 'date-time' }) expiresAt!: string;
+}
 export class TranscriptMessageDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ description: 'Decimal bigint string, not Number.' }) sequence!: string;
@@ -98,6 +123,9 @@ export class TranscriptMessageDto {
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time', nullable: true }) readAt!: string | null;
   @ApiProperty({ type: [CitationDto] }) citations!: CitationDto[];
+  @ApiPropertyOptional({ type: AgentTurnDto }) agentRun?: AgentTurnDto;
+  @ApiPropertyOptional({ type: [TranscriptTicketDraftDto], description: 'Customer only: ticket drafts proposed by this AI message.' })
+  ticketDrafts?: TranscriptTicketDraftDto[];
 }
 class TranscriptPageInfoDto {
   @ApiProperty({ type: String, nullable: true }) beforeCursor!: string | null;
@@ -108,6 +136,7 @@ class TranscriptPageInfoDto {
 export class TranscriptResponseDto {
   @ApiProperty({ type: [TranscriptMessageDto] }) items!: TranscriptMessageDto[];
   @ApiProperty({ type: TranscriptPageInfoDto }) pageInfo!: TranscriptPageInfoDto;
+  @ApiPropertyOptional({ type: [AgentTurnDto] }) agentTurns?: AgentTurnDto[];
 }
 
 export class ConversationReadStateResponseDto {

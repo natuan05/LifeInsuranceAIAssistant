@@ -57,6 +57,8 @@ class CoreClient(Protocol):
 
     def list_contracts(self, ctx: Mapping[str, Any], *, timeout: float) -> list[dict]: ...
 
+    def active_catalog(self, ctx: Mapping[str, Any], *, timeout: float) -> dict: ...
+
     def get_contract_overview(self, ctx: Mapping[str, Any], policy_number: str, *, timeout: float) -> dict: ...
 
 
@@ -70,6 +72,9 @@ class BusinessReads:
         self._store = store
         self._clock = clock
         self._wait = retry_wait_s
+
+    def active_catalog(self, ctx: Mapping[str, Any], limits: RunLimits, operation_id: str) -> dict | CoreError:
+        return self._call(ctx, limits, operation_id, lambda timeout: self._core.active_catalog(ctx, timeout=timeout))
 
     def list_contracts(self, ctx: Mapping[str, Any], limits: RunLimits, operation_id: str) -> dict:
         outcome = self._call(ctx, limits, operation_id, lambda timeout: self._core.list_contracts(ctx, timeout=timeout))
@@ -202,6 +207,13 @@ class HttpCoreClient:
         if not isinstance(items, list):
             raise CoreError("UNAVAILABLE")
         return [self._checked("ContractSummary", item) for item in items]
+
+    def active_catalog(self, ctx, *, timeout):
+        catalog = self._checked("ActiveProductCatalog", self._call("GET", ctx, "/products", timeout=timeout))
+        codes = {product["code"] for product in catalog["products"]}
+        if len(codes) != len(catalog["products"]) or len(codes) > catalog["total"]:
+            raise CoreError("UNAVAILABLE")
+        return catalog
 
     def get_contract_overview(self, ctx, policy_number, *, timeout):
         from urllib.parse import quote

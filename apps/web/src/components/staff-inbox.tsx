@@ -386,12 +386,12 @@ export function StaffInbox({ csrfToken, blocked }: { csrfToken: string; blocked:
 
             {/* Full Customer-facing Transcript (viewable when canView is true) */}
             {visible.allowedActions.canView && (
-              <ConversationTranscript key={visible.id} id={visible.id} memory={transcriptMemory} incoming={incoming} refreshToken={liveRevision} onDenied={onDenied}/>
+              <ConversationTranscript key={`transcript:${visible.id}`} id={visible.id} memory={transcriptMemory} incoming={incoming} refreshToken={liveRevision} onDenied={onDenied}/>
             )}
 
             {/* Message Composer (only when canSend is true) or Read-Only Notice */}
             {visible.allowedActions.canView && visible.allowedActions.canSend ? (
-              <ConversationComposer key={visible.id} id={visible.id} role="STAFF" version={visible.controlVersion} csrfToken={csrfToken} memory={composerMemory} onMessage={message => { setIncoming(message); setDirectoryRevision(v => v + 1); }} onDenied={onDenied} onStale={() => { setDetail(null); setRevision(v => v + 1); }}/>
+              <ConversationComposer key={`composer:${visible.id}`} id={visible.id} role="STAFF" version={visible.controlVersion} csrfToken={csrfToken} memory={composerMemory} onMessage={message => { setIncoming(message); setDirectoryRevision(v => v + 1); }} onDenied={onDenied} onStale={() => { setDetail(null); setRevision(v => v + 1); }}/>
             ) : visible.allowedActions.canView ? (
               <div role="status" className="tw:shrink-0 tw:border-t tw:border-slate-200/80 tw:bg-slate-50 tw:px-6 tw:py-3 tw:text-xs tw:text-slate-600">
                 {visible.allowedActions.canTakeover

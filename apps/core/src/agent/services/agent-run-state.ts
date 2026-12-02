@@ -1,7 +1,15 @@
 import { Prisma } from '../../generated/prisma/client';
 
 export const copilotRunChanged = 'COPILOT_RUN_CHANGED';
+export const customerAgentRunChanged = 'CUSTOMER_AGENT_RUN_CHANGED';
 type TerminalUpdate = Prisma.AgentRunUncheckedUpdateInput & { status: 'COMPLETED' | 'FAILED' | 'CANCELLED' };
+
+export async function publishCustomerAgentRunChange(tx: Prisma.TransactionClient, conversationId: string, runId: string) {
+  await tx.outboxEvent.create({ data: {
+    aggregateType: 'CONVERSATION', aggregateId: conversationId, eventType: customerAgentRunChanged,
+    payload: { schemaVersion: 1, runId },
+  } });
+}
 
 export async function finishAgentRun(tx: Prisma.TransactionClient, id: string, data: TerminalUpdate) {
   const run = await tx.agentRun.update({ where: { id }, data,
@@ -11,6 +19,9 @@ export async function finishAgentRun(tx: Prisma.TransactionClient, id: string, d
       aggregateType: 'CONVERSATION', aggregateId: run.conversationId, eventType: copilotRunChanged,
       payload: { schemaVersion: 1, runId: id },
     } });
+  }
+  if (run.conversation.channelType === 'CUSTOMER_SUPPORT' && data.status === 'FAILED') {
+    await publishCustomerAgentRunChange(tx, run.conversationId, id);
   }
 }
 

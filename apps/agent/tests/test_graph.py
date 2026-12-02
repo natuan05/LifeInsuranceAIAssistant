@@ -25,12 +25,191 @@ def test_public_question_goes_through_prepare_agent_tool_finalize():
                            answer_citing("Thời gian cân nhắc là 21 ngày kể từ ngày nhận Hợp Đồng.")])
     h = Harness(model, retrieval=FakeRetrieval({"thời gian cân nhắc": retrieval_ok(PUBLIC_EVIDENCE)}))
     event = h.run(run_request("m1", "Thời gian cân nhắc là bao lâu?"))
-    assert event["kind"] == "RESULT" and event["sequence"] == 1
+    assert event["kind"] == "RESULT" and event["sequence"] == 4
     citation = payload(event)["result"]["citations"][0]
     assert citation == {"evidence_id": citation["evidence_id"], "document_id": PUBLIC_DOC, "document_version": "6865-2019",
                         "title": "Tài liệu synthetic", "document_type": "TERMS", "location": {"pages": [10], "clause": "Điều 12"}}
     assert h.state()["trace"] == ["prepare", "agent", "execute_tools", "agent", "finalize"]
     assert h.core.count("list_contracts") == 0 and h.core.count("get_contract_overview") == 0  # Public needs no contract
+
+
+def test_progress_is_visible_to_store_before_history_tool_and_composition_calls():
+    observed = []
+
+    def observe(call):
+        observed.append((call, [event["payload"]["stage"] for event in h.store.events if event["kind"] == "PROGRESS"]))
+
+    class ObservedCore(FakeCore):
+        def history(self, *args, **kwargs):
+            observe("history")
+            return super().history(*args, **kwargs)
+
+    class ObservedRetrieval(FakeRetrieval):
+        def retrieve_public(self, *args, **kwargs):
+            observe("retrieval")
+            return super().retrieve_public(*args, **kwargs)
+
+    def choose_tool(_):
+        observe("first_model")
+        return reply(tool("retrieve_public", query="điều khoản"))
+
+    def compose(context):
+        observe("composition_model")
+        return answer_citing("Thông tin điều khoản.")(context)
+
+    h = Harness(ScriptedModel([choose_tool, compose]), core=ObservedCore(),
+                retrieval=ObservedRetrieval({"điều khoản": retrieval_ok(PUBLIC_EVIDENCE)}))
+    result = h.run(run_request("progress-stages", "Điều khoản là gì?", history_cursor="p1"))
+
+    assert observed == [
+        ("history", ["PREPARING"]), ("first_model", ["PREPARING"]),
+        ("retrieval", ["PREPARING", "LOOKING_UP"]),
+        ("composition_model", ["PREPARING", "LOOKING_UP", "COMPOSING"]),
+    ]
+    assert h.store.events[-1] == result and result["sequence"] == 4
+
+
+@pytest.mark.parametrize("scenario", ["valid", "missing", "wrong_product", "unsupported_rate"])
+def test_public_product_sections_only_use_their_own_visible_evidence(scenario):
+    query = "quyền lợi bảo hiểm"
+    question = "So sánh Hộ Vệ Xanh với Dự Phòng Xanh."
+    ho_ve = {**evidence("E1", "Chi trả 100% số tiền bảo hiểm khi tử vong do tai nạn.",
+                        doc=PUBLIC_DOC, version="terms-hv", doc_type="TERMS", anchor=None, pages=[4]),
+             "product_code": "HoVeXanh"}
+    du_phong = {**evidence("E2", "Khoa thường: 100% số tiền bảo hiểm/ngày. ICU: 300% số tiền bảo hiểm/ngày.",
+                          doc=uid("public-dp"), version="terms-dp", doc_type="TERMS", anchor=None, pages=[4]),
+                "product_code": "DuPhongXanh"}
+    unrelated = {**evidence("E3", "Chi trả 0,2% số tiền bảo hiểm mỗi ngày.", doc=uid("public-other"),
+                             version="terms-other", doc_type="TERMS", anchor=None, pages=[4]),
+                 "product_code": "HanhTrinhHanhPhuc_GiaTangBaoVe"}
+
+    class ProductRetrieval(FakeRetrieval):
+        def retrieve_public(self, execution, query, *, product_codes=()):
+            self.codes = tuple(product_codes)
+            return super().retrieve_public(execution, query)
+
+    def answer(context):
+        items = context.retrieval_results[0]["evidence"]
+        ho_ref, du_ref = items[0]["evidence_id"], items[-1]["evidence_id"]
+        if scenario == "wrong_product":
+            du_ref = ho_ref
+        text = "Khoa thường 100% mỗi ngày; ICU 300% mỗi ngày."
+        if scenario in ("missing", "unsupported_rate"):
+            text = "Khoa thường 0,2% mỗi ngày."
+        return reply(draft("Nội dung phẳng không được dùng.", cites=dict.fromkeys([ho_ref, du_ref])), notes={"product_sections": [
+            {"product_code": "HoVeXanh", "message": "Tử vong do tai nạn được chi trả 100%.", "evidence_ids": [ho_ref]},
+            {"product_code": "DuPhongXanh", "message": text, "evidence_ids": [du_ref]},
+        ]})
+
+    selected = [ho_ve, unrelated if scenario == "missing" else du_phong]
+    retrieval = ProductRetrieval({query: retrieval_ok(*selected)})
+    model = ScriptedModel([reply(tool("retrieve_public", query=query)), answer])
+    h = Harness(model, retrieval=retrieval)
+    event = h.run(run_request("product-scope", question))
+    assert retrieval.codes == ("HoVeXanh", "DuPhongXanh")
+    assert [p["code"] for p in model.contexts[-1].public_products] == list(retrieval.codes)
+    result = payload(event)["result"]
+    sections = result["message"].split("**Dự Phòng Xanh**")
+    assert "**Hộ Vệ Xanh**" in sections[0] and "100%" in sections[0] and "[1]" in sections[0]
+    assert "Nội dung phẳng" not in result["message"] and "0,2%" not in sections[1]
+    expected = [(PUBLIC_DOC, "terms-hv", [4])]
+    if scenario == "valid":
+        assert "300%" in sections[1] and "[2]" in sections[1]
+        expected.append((du_phong["document_id"], "terms-dp", [4]))
+    else:
+        assert "Chưa xác định" in sections[1] and "[2]" not in sections[1]
+    assert [(c["document_id"], c["document_version"], c["location"]["pages"]) for c in result["citations"]] == expected
+
+
+def test_focused_payment_question_preserves_the_entire_terms_paragraph():
+    query = "Hộ Vệ Xanh tử vong do tai nạn"
+    rate = "Tử vong do tai nạn được chi trả 100% số tiền bảo hiểm"
+    terms = f"Khi sản phẩm có hiệu lực, {rate}. Trừ các khoản đã chi theo Điều 3 đến Điều 6."
+    source = {**evidence("E1", f"Điều 1\n\n{terms}\n\nThương tật được chi trả 100%.", doc=PUBLIC_DOC,
+                         version="terms-hv", doc_type="TERMS", anchor=None, pages=[4]), "product_code": "HoVeXanh"}
+    notice = {**source, "evidence_id": "E2", "content": rate, "document_type": "NOTICE"}
+    exclusions = {**source, "evidence_id": "E3", "content": "Điều 8 quy định các trường hợp loại trừ.",
+                  "location": {"pages": [9]}}
+
+    class ProductRetrieval(FakeRetrieval):
+        def retrieve_public(self, execution, query, *, product_codes=()):
+            return super().retrieve_public(execution, query)
+
+    def answer(context):
+        assert context.public_rate_quotes
+        shown = context.retrieval_results[0]["evidence"]
+        assert len(shown) == 2 and all(item["document_type"] == "TERMS" for item in shown)
+        ref, exclusion_ref = (item["evidence_id"] for item in shown)
+        return reply(draft("100%."), notes={"product_sections": [{"product_code": "HoVeXanh",
+                      "message": "100%.", "evidence_ids": [ref, exclusion_ref], "verbatim_quotes": [
+                          {"evidence_id": ref, "quote": f"Điều 1\n\nKhi sản phẩm có hiệu lực, {rate}"},
+                          {"evidence_id": exclusion_ref, "quote": exclusions["content"]},
+                      ]}]})
+
+    h = Harness(ScriptedModel([reply(tool("retrieve_public", query=query)), answer]),
+                retrieval=ProductRetrieval({query: retrieval_ok(source, notice, exclusions)}))
+    result = payload(h.run(run_request("focused-rate", "Hộ Vệ Xanh chi trả bao nhiêu khi tử vong do tai nạn?")))["result"]
+    assert result["message"] == f"**Hộ Vệ Xanh**\n\nĐiều 1\n\n{terms} [1]"
+    assert len(result["citations"]) == 1 and result["citations"][0]["location"] == {"pages": [4]}
+
+
+@pytest.mark.parametrize("total", [2, 103])
+def test_active_catalog_question_uses_core_rows_before_calling_the_model(total):
+    class CatalogCore(FakeCore):
+        def active_catalog(self, execution, *, timeout):
+            return {"total": total, "products": [{"code": "A", "name": "Sản phẩm A"},
+                                                 {"code": "B", "name": "Sản phẩm B"}]}
+
+    model = ScriptedModel([])
+    h = Harness(model, core=CatalogCore())
+    event = h.run(run_request("catalog-question", "Danh mục sản phẩm bảo hiểm đang hoạt động có bao nhiêu sản phẩm? Liệt kê tên."))
+    result = payload(event)["result"]
+    assert f"{total} sản phẩm đang hoạt động" in result["message"]
+    assert "- Sản phẩm A\n- Sản phẩm B" in result["message"]
+    assert ("Hiển thị 2 sản phẩm" in result["message"]) == (total > 2)
+    assert result["citations"] == [] and model.contexts == []
+    assert h.state()["work"]["counters"]["core_read_requests"] == 1
+
+
+@pytest.mark.parametrize("waiting_available", [True, False])
+def test_multipart_public_question_searches_each_group_and_reports_missing(waiting_available):
+    question = ("Với Dự Phòng Xanh, quyền lợi chi trả và giới hạn tối đa mỗi năm là bao nhiêu, "
+                "thời gian chờ tính từ ngày nào và có ngoại lệ gì?")
+    benefit = {**evidence("E1", "Khoa thường chi trả 100%. Tối đa 100 ngày trong năm hợp đồng.",
+                          doc=PUBLIC_DOC, version="terms", doc_type="TERMS", anchor=None, pages=[4]),
+               "product_code": "DuPhongXanh"}
+    waiting = {**benefit, "content": "Chờ 30 ngày tính từ ngày hiệu lực.", "location": {"pages": [5]}}
+
+    class TopicsRetrieval(FakeRetrieval):
+        def retrieve_public(self, execution, query, *, product_codes=()):
+            assert product_codes == ("DuPhongXanh",)
+            self.calls.append(query)
+            if "thời gian chờ" in query.casefold():
+                return retrieval_ok(waiting) if waiting_available else retrieval_status("NO_MATCH")
+            return retrieval_ok(benefit)
+
+    def answer(context):
+        assert [topic["code"] for topic in context.public_topics] == ["benefits", "timing"]
+        results = [source["evidence"] for source in context.retrieval_results]
+        return reply(draft(""), notes={"topic_sections": [
+            {"topic_code": "benefits", "message": "Khoa thường chi trả 100%, tối đa 100 ngày.",
+             "evidence_ids": [results[0][0]["evidence_id"]]},
+            {"topic_code": "timing", "message": "Chờ 30 ngày tính từ ngày hiệu lực.",
+             "evidence_ids": [results[1][0]["evidence_id"]] if results[1] else []},
+        ]})
+
+    retrieval = TopicsRetrieval()
+    model = ScriptedModel([reply(tool("retrieve_public", query="Dự Phòng Xanh")), answer])
+    h = Harness(model, retrieval=retrieval)
+    result = payload(h.run(run_request("multipart", question)))["result"]
+    assert len(retrieval.calls) == 2 and "thời gian chờ" in retrieval.calls[1].casefold()
+    assert "100%" in result["message"]
+    if waiting_available:
+        assert "30 ngày" in result["message"]
+        assert [item["location"]["pages"][0] for item in result["citations"]] == [4, 5]
+    else:
+        assert "Chưa xác định" in result["message"] and "30 ngày" not in result["message"]
+        assert [item["location"]["pages"][0] for item in result["citations"]] == [4]
 
 
 def test_prepare_does_not_call_tools_and_each_cycle_runs_one_tool():
@@ -195,7 +374,7 @@ def test_second_invalid_output_is_never_published():
     h = Harness(model)
     event = h.run(run_request("m1", "?"))
     assert event["kind"] == "ERROR" and payload(event)["failure"]["code"] == "OUTPUT_INVALID"
-    assert len(h.store.events) == 1
+    assert [e["kind"] for e in h.store.events] == ["PROGRESS", "PROGRESS", "ERROR"]
 
 
 def test_invalid_attempt_from_core_stops_the_turn_without_retry():
@@ -303,7 +482,8 @@ def test_redelivery_of_the_same_attempt_does_not_rerun_the_graph():
     h = Harness(model)
     first = h.run(run_request("m1", "Chào"))
     again = h.run(run_request("m1", "Chào"))
-    assert again == first and len(model.contexts) == 1 and len(h.store.events) == 1
+    assert again == first and len(model.contexts) == 1
+    assert [e["kind"] for e in h.store.events] == ["PROGRESS", "PROGRESS", "RESULT"]
 
 
 def test_new_attempt_after_retryable_failure_runs_again_with_spent_budget():

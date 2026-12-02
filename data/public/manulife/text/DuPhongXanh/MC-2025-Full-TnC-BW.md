@@ -98,7 +98,9 @@ Quyền   lợi bảo  hiểm
 
 ### Điều 1. Quyền lợi bảo hiểm
 
-Trong thời gian Sản Phẩm này có hiệu lực, nếu Người Được Bảo Hiểm phải Nằm Viện, Manulife sẽ chi trả quyền lợi bảo hiểm trợ cấp y tế như sau: 300% Số Tiền Bảo Hiểm cho mỗi Ngày Nằm Viện và điều trị tại Khoa Chăm Sóc Đặc Biệt hoặc 1.1. Giường Hồi Sức Tích Cực.
+Trong thời gian Sản Phẩm này có hiệu lực, nếu Người Được Bảo Hiểm phải Nằm Viện, Manulife sẽ chi trả quyền lợi bảo hiểm trợ cấp y tế như sau:
+
+1.1. 300% Số Tiền Bảo Hiểm cho mỗi Ngày Nằm Viện và điều trị tại Khoa Chăm Sóc Đặc Biệt hoặc Giường Hồi Sức Tích Cực.
 
 1.2. 100% Số Tiền Bảo Hiểm cho mỗi Ngày Nằm Viện và điều trị tại các khoa không phải là Khoa Chăm Sóc Đặc Biệt hoặc Giường Hồi Sức Tích Cực. Trước khi chi trả quyền lợi, Manulife sẽ trừ đi các khoản phí bảo hiểm đến hạn nhưng chưa được đóng (nếu có).
 

@@ -1,5 +1,6 @@
 import { notifyMessage, reconcileMessages } from './notification-cycle';
 import { Injectable } from '@nestjs/common';
+import { customerAgentRunChanged } from '../../agent/services/agent-run-state';
 import { DatabaseService } from '../../database/database.service';
 import { ConversationAccessService } from './conversation-access.service';
 import { ConversationCommandService } from './conversation-command.service';
@@ -18,6 +19,10 @@ export class ConversationEventService {
         select: { customerId: true, channelType: true, supportOrigin: true, status: true, assignedStaffId: true,
           directAssignment: { select: { staffId: true } }, handoffs: { select: { id: true, recipientStaffId: true, state: true } } } });
       if (!conversation || conversation.channelType !== 'CUSTOMER_SUPPORT' || conversation.supportOrigin === 'LEGACY_UNKNOWN') return [];
+      if (event.eventType === customerAgentRunChanged) {
+        return conversation.supportOrigin === 'AI'
+          ? [{ actorId: conversation.customerId, role: 'CUSTOMER', transcript: true, notification: false }] : [];
+      }
       let customerNotification = false;
       let lastMessage: { senderType: string; readAt: Date | null; sequence: bigint } | null = null;
       if (event.eventType === 'HANDOFF_ACCEPTED' || event.eventType === 'CONVERSATION_TAKEOVER_COMMITTED') {

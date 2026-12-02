@@ -2,10 +2,11 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Prisma } from '../../generated/prisma/client';
+import { Prisma } from '../../generated/prisma/client';
 import { ConversationAccessService } from '../../conversations/services/conversation-access.service';
 import { DatabaseService } from '../../database/database.service';
 import { PolicyService } from '../../policies/services/policy.service';
+import { activeProductPage } from '../../products/services/product.service';
 import { MAX_BODY_BYTES, validateContract } from '../hmac';
 import { copilotDeadlinePassed } from './agent-run-state';
 
@@ -13,7 +14,6 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const CURSOR_RE = /^p(0|[1-9][0-9]{0,18})$/;
 const LINKED_CURSOR_RE = /^m1_(0|[1-9][0-9]{0,18})$/;
 export const linkedMessageCursor = (sequence: bigint) => `m1_${sequence}`;
-export const publicManifestPdfVersion = 'public-text-v2';
 const POLICY_NO_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/;
 const PUBLIC_UUID_NAMESPACE = Buffer.from('5d9a3f3e6c1b4f0e9a517f1d2c3b4a60', 'hex');
 const HISTORY_PAGE_ITEMS = 100;
@@ -70,9 +70,19 @@ function fixtureId(value: string): string {
 type PublicManifestEntry = {
   ragDocumentId: string;
   ragVersion: string;
+  sourceSha256: string;
+  sourcePageCount: number;
   businessDocumentId: string;
   outputMarkdown: string;
 };
+
+export function isLegacyPublicManifestPdf(versionNumber: string): boolean {
+  return versionNumber === 'public-text-v2' || versionNumber === 'public-text-v3';
+}
+
+export function isOriginalPublicManifestPdf(entry: PublicManifestEntry, version: { versionNumber: string; checksumSha256: string }): boolean {
+  return version.versionNumber === entry.ragVersion && version.checksumSha256 === entry.sourceSha256;
+}
 
 let cachedPublicEntries: PublicManifestEntry[] | null = null;
 
@@ -91,12 +101,14 @@ export function loadPublicManifestEntries(): PublicManifestEntry[] {
   for (const file of candidates) {
     try {
       const parsed = JSON.parse(readFileSync(file, 'utf8')) as {
-        sources?: Array<{ source_relative_path: string; source_sha256: string; output_markdown: string }>;
+        sources?: Array<{ source_relative_path: string; source_sha256: string; source_page_count: number; output_markdown: string }>;
       };
       if (Array.isArray(parsed.sources)) {
         cachedPublicEntries = parsed.sources.map(src => ({
           ragDocumentId: uuidv5(PUBLIC_UUID_NAMESPACE, `manulife-public:${src.source_relative_path}`),
           ragVersion: `sha256-${src.source_sha256.slice(0, 12)}`,
+          sourceSha256: src.source_sha256,
+          sourcePageCount: src.source_page_count,
           businessDocumentId: fixtureId(`DEV:public:${src.output_markdown}`),
           outputMarkdown: src.output_markdown,
         }));
@@ -419,12 +431,14 @@ export class AgentAccessService {
         const dbDocs = await tx.document.findMany({
           where: { accessScope: 'PUBLIC', policyId: null, ownerCustomerId: null, currentVersion: { not: null },
             ...(copilot ? { current: { isActive: true }, product: { isActive: true } } : {}) },
-          select: { id: true, currentVersion: true },
+          select: { id: true, current: { select: { versionNumber: true, checksumSha256: true } } },
         });
-        const publishedManifestIds = new Set(dbDocs.filter(doc => doc.currentVersion === publicManifestPdfVersion).map(doc => doc.id));
+        const currentByDocument = new Map(dbDocs.map(doc => [doc.id, doc.current]));
+        const entriesByDocument = new Map(manifestEntries.map(entry => [entry.businessDocumentId, entry]));
         const docsMap = new Map<string, { document_id: string; document_version: string; policy_id: null }>();
         for (const entry of manifestEntries) {
-          if (copilot && !publishedManifestIds.has(entry.businessDocumentId)) continue;
+          const version = currentByDocument.get(entry.businessDocumentId);
+          if (copilot && (!version || !(isLegacyPublicManifestPdf(version.versionNumber) || isOriginalPublicManifestPdf(entry, version)))) continue;
           docsMap.set(`${entry.ragDocumentId}:${entry.ragVersion}`, {
             document_id: entry.ragDocumentId,
             document_version: entry.ragVersion,
@@ -432,10 +446,12 @@ export class AgentAccessService {
           });
         }
         for (const doc of dbDocs) {
-          if (doc.currentVersion && (doc.currentVersion !== publicManifestPdfVersion || manifestEntries.length === 0)) {
-            docsMap.set(`${doc.id}:${doc.currentVersion}`, {
+          const entry = entriesByDocument.get(doc.id);
+          const version = doc.current?.versionNumber;
+          if (version && !(entry && (isLegacyPublicManifestPdf(version) || version === entry.ragVersion))) {
+            docsMap.set(`${doc.id}:${version}`, {
               document_id: doc.id,
-              document_version: doc.currentVersion,
+              document_version: version,
               policy_id: null,
             });
           }
@@ -512,6 +528,15 @@ export class AgentAccessService {
       );
       return { contracts };
     });
+  }
+
+  async listProducts(runId: string, attemptId: string) {
+    return this.database.prisma.$transaction(async tx => {
+      await this.authorizeInTx(tx, runId, attemptId);
+      const { total, items } = await activeProductPage(tx, { page: 1, pageSize: 100 });
+      return validateContract('ActiveProductCatalog', { total,
+        products: items.map(product => ({ code: product.productCode, name: product.name })) });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 15000 });
   }
 
   async getContractOverview(runId: string, attemptId: string, policyNumber: string) {

@@ -3,7 +3,8 @@ import type { Prisma } from '../generated/prisma/client';
 import { devAccounts, type DevAccountDefinition } from './dev-accounts';
 import { renderFixturePdf, type FixturePdf } from './dev-policy-pdf';
 import type { FixtureStorage } from './dev-policy-storage';
-import { hash, loadPublicCorpus, policyFixture, publicPdfVersion, publicProducts, publicTermsPdf, syntheticDataset, type PolicyOwner } from './dev-policy-source';
+import { hash, loadPublicCorpus, policyFixture, publicDerivativeVersions, publicPdfVersion, publicProducts, publicTermsPdf,
+  syntheticDataset, type loadOriginalPublicPdfs, type PolicyOwner } from './dev-policy-source';
 import { contractVersion, loadPolicyPortfolio, policyParties, portfolioContractPdf, portfolioVersion } from './dev-policy-portfolio';
 
 export const policySeedOperator = 'dev-bootstrap-synthetic-manulife-v1';
@@ -14,6 +15,64 @@ export function fixtureId(value: string) {
 }
 export const fixtureObjectPrefix = `dev-fixtures/${policyFixture}/`;
 type Plan = { id: string; title: string; productId: string; policyId: string | null; ownerCustomerId: string | null; version: string; pdf: FixturePdf };
+
+const versionId = (namespace: string, documentId: string, version: string) => fixtureId(`${namespace}:version:${documentId}:${version}`);
+const objectKey = (namespace: string, documentId: string, version: string) => `${fixtureObjectPrefix}${namespace.toLowerCase()}/${documentId}/${version}.pdf`;
+
+async function ensureVersion(tx: Prisma.TransactionClient, storage: FixtureStorage, namespace: string,
+  documentId: string, version: string, bytes: Buffer, checksum: string) {
+  const id = versionId(namespace, documentId, version);
+  const key = objectKey(namespace, documentId, version);
+  const existing = await tx.documentVersion.findUnique({ where: { documentId_versionNumber: { documentId, versionNumber: version } } });
+  if (existing && (existing.id !== id || existing.storageBucket !== storage.bucket || existing.storageObjectKey !== key
+    || existing.checksumSha256 !== checksum)) throw new Error('Reserved version conflict.');
+  const objectCreated = await storage.ensure(key, bytes, checksum);
+  if (!existing) {
+    await tx.documentVersion.create({ data: { id, documentId, versionNumber: version,
+      storageBucket: storage.bucket, storageObjectKey: key, checksumSha256: checksum, createdAt: fixedDate } });
+  }
+  return { objectCreated, versionCreated: !existing, active: existing?.isActive ?? true };
+}
+
+async function promoteFromSeedDerivative(tx: Prisma.TransactionClient, storage: FixtureStorage, namespace: string,
+  documentId: string, productId: string, version: string, from: readonly string[]) {
+  // Compare against the actual current row in this write, so a concurrent editorial version wins.
+  return (await tx.document.updateMany({ where: {
+    id: documentId, productId, accessScope: 'PUBLIC', policyId: null, ownerCustomerId: null,
+    versions: { some: { versionNumber: version, isActive: true } },
+    currentVersion: { in: [...from] }, current: { is: { isActive: true, storageBucket: storage.bucket, OR: from.map(prior => ({
+      id: versionId(namespace, documentId, prior), storageObjectKey: objectKey(namespace, documentId, prior),
+    })) } },
+  }, data: { currentVersion: version } })).count;
+}
+
+// Explicit opt-in command. Verify the complete source bundle before this transaction.
+// The standard seed owns the documents and derivative versions. Import only adds verified Public versions.
+export async function publishOriginalPublicPdfs(tx: Prisma.TransactionClient, storage: FixtureStorage,
+  originals: ReturnType<typeof loadOriginalPublicPdfs>, namespace = 'DEV') {
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(6213, 1101)`;
+  const plans = originals.map(original => ({ ...original,
+    documentId: fixtureId(`${namespace}:public:${original.source.output_markdown}`),
+    productId: fixtureId(`${namespace}:product:${original.source.product.code}`),
+  }));
+  for (const plan of plans) {
+    const document = await tx.document.findUnique({ where: { id: plan.documentId } });
+    if (!document || document.accessScope !== 'PUBLIC' || document.productId !== plan.productId
+      || document.policyId !== null || document.ownerCustomerId !== null || !await tx.auditLog.findFirst({
+        where: { targetId: plan.documentId, operatorId: policySeedOperator, action: 'DEV_DOCUMENT_CREATED', outcome: 'SUCCESS' },
+        select: { id: true },
+      })) throw new Error('Run the standard local seed first or resolve the reserved Public document conflict.');
+  }
+  const result = { versionsCreated: 0, objectsCreated: 0, documentsPromoted: 0 };
+  for (const plan of plans) {
+    const version = await ensureVersion(tx, storage, namespace, plan.documentId, plan.version, plan.bytes, plan.source.source_sha256);
+    result.versionsCreated += Number(version.versionCreated);
+    result.objectsCreated += Number(version.objectCreated);
+    if (version.active) result.documentsPromoted += await promoteFromSeedDerivative(tx, storage, namespace,
+      plan.documentId, plan.productId, plan.version, publicDerivativeVersions);
+  }
+  return result;
+}
 
 // Bootstrap is additive and preserves all edited rows. Destructive replacement is
 // a separate, explicitly invoked local-only operation in reset-dev-data.ts.
@@ -58,7 +117,7 @@ export async function seedPoliciesInTransaction(tx: Prisma.TransactionClient, st
     const title = `${item.document_kind === 'important_note' ? 'Thông tin cần lưu ý' : 'Quy tắc và điều khoản'} - ${item.product.name}${suffix}`;
     return { id: fixtureId(`${namespace}:public:${item.output_markdown}`), title,
       productId: fixtureId(`${namespace}:product:${item.product.code}`), policyId: null, ownerCustomerId: null,
-      version: publicPdfVersion, pdf: publicTermsPdf(item.markdown, title, item.product.code) };
+      version: item.derivativeVersion, pdf: publicTermsPdf(item.markdown, title, item.product.code, item.derivativeVersion) };
   });
   for (const scenario of portfolio.policies) {
     const owner = owners[scenario.ownerSlot];
@@ -88,7 +147,7 @@ export async function seedPoliciesInTransaction(tx: Prisma.TransactionClient, st
             humanApproved: false, originalPdf: false, pricingValidated: false, commercialCompatibilityValidated: false },
           benefits: [{ code: 'MAIN', name: 'Main sum assured', amount: `${scenario.sumAssured}.00`, unit: 'VND' }],
           documents: { main: { documentId: mainId, version: contractVersion, kind: 'POLICY' },
-            terms: { documentId: termsId, version: publicPdfVersion, kind: 'TERMS' }, endorsements: [] },
+            terms: { documentId: termsId, version: terms.derivativeVersion, kind: 'TERMS' }, endorsements: [] },
         } as Prisma.InputJsonObject } });
       await mark(id, 'InsurancePolicy', 'DEV_POLICY_CREATED'); result.policiesCreated++;
     } else result.policiesPreserved++;
@@ -108,18 +167,14 @@ export async function seedPoliciesInTransaction(tx: Prisma.TransactionClient, st
         policyId: plan.policyId, ownerCustomerId: plan.ownerCustomerId, accessScope: plan.policyId ? 'PRIVATE_POLICY' : 'PUBLIC', createdAt: fixedDate } });
       await mark(plan.id, 'Document', 'DEV_DOCUMENT_CREATED'); result.documentsCreated++;
     }
-    const versionId = fixtureId(`${namespace}:version:${plan.id}:${plan.version}`);
-    const existing = await tx.documentVersion.findUnique({ where: { documentId_versionNumber: { documentId: plan.id, versionNumber: plan.version } } });
-    const bytes = await renderFixturePdf(plan.pdf); const checksum = hash(bytes);
-    const key = `${fixtureObjectPrefix}${namespace.toLowerCase()}/${plan.id}/${plan.version}.pdf`;
-    if (existing && (existing.id !== versionId || existing.storageBucket !== storage.bucket || existing.storageObjectKey !== key || existing.checksumSha256 !== checksum)) throw new Error('Reserved version conflict.');
-    if (await storage.ensure(key, bytes, checksum)) result.objectsCreated++;
-    if (!existing) {
-      await tx.documentVersion.create({ data: { id: versionId, documentId: plan.id, versionNumber: plan.version,
-        storageBucket: storage.bucket, storageObjectKey: key, checksumSha256: checksum, createdAt: fixedDate } });
-      result.versionsCreated++;
-    }
+    const bytes = await renderFixturePdf(plan.pdf);
+    const version = await ensureVersion(tx, storage, namespace, plan.id, plan.version, bytes, hash(bytes));
+    result.objectsCreated += Number(version.objectCreated);
+    result.versionsCreated += Number(version.versionCreated);
     if (!document) await tx.document.update({ where: { id: plan.id }, data: { currentVersion: plan.version } });
+    else if (!plan.policyId && plan.version !== publicPdfVersion && version.active) {
+      await promoteFromSeedDerivative(tx, storage, namespace, plan.id, plan.productId, plan.version, [publicPdfVersion]);
+    }
   }
   return result;
 }

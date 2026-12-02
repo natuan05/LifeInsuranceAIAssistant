@@ -422,6 +422,37 @@ test('A2-03 unique source-draft constraint remains a safe final guard for incons
   assert.equal((await admin.supportTicket.findUniqueOrThrow({ where: { id: committed.ticket.id } })).confirmedContent.draftVersion, 1);
 });
 
+test('editing an Agent draft cannot accept a handoff changed outside its recorded revision', async () => {
+  const id = await conversation(owner.id);
+  const { draft: proposed } = await call('POST', path('propose', id), owner, content, 201);
+  const source = await admin.message.create({ data: {
+    conversationId: id, sequence: 1n, senderType: 'AI_AGENT', audience: 'CUSTOMER_VISIBLE', content: 'Synthetic proposal',
+  } });
+  const { draftPayloadHash } = require('../dist/tickets/dto/ticket-content');
+  const handoff = { schemaVersion: 1, origin: 'AGENT', runId: randomUUID(), sources: [], summary: {
+    request: 'Synthetic request', context: '', customer_statements: [], verified_findings: [], attempted_steps: [], pending_issues: [],
+  } };
+  await admin.ticketDraft.update({ where: { id: proposed.id }, data: {
+    sourceMessageId: source.id, sourceEventId: randomUUID(), sourceActionIndex: 0,
+    handoffPayload: { ...handoff, summary: { ...handoff.summary, request: 'Unreviewed request' } },
+    payloadHash: draftPayloadHash({ ...content, policyId: null }, handoff),
+  } });
+  await call('PUT', path(proposed.id, id), owner, { ...content, expectedVersion: 1 }, 409, 'STALE_DRAFT');
+  assert.equal((await admin.ticketDraft.findUniqueOrThrow({ where: { id: proposed.id } })).version, 1);
+});
+
+test('a confirmed snapshot with a handoff hash and no handoff is unverified', async () => {
+  const createdDraft = await proposed();
+  const { ticket } = await call('POST', '/customers/me/tickets', owner, confirmRequest(createdDraft.id), 200);
+  const row = await admin.supportTicket.findUniqueOrThrow({ where: { id: ticket.id } });
+  await admin.supportTicket.update({ where: { id: ticket.id }, data: {
+    confirmedContent: { ...row.confirmedContent, handoffHash: 'a'.repeat(64) },
+  } });
+  const view = await call('GET', '/customers/me/tickets/' + ticket.id, owner, undefined, 200);
+  assert.equal(view.ticket.confirmationSource, 'LEGACY_UNVERIFIED');
+  assert.equal(view.ticket.confirmedContent, null);
+});
+
 
 test('A2-01 invalid PostgreSQL text characters are rejected before Ticket or draft writes', async () => {
   const beforeTickets=await admin.supportTicket.count({where:{customerId:owner.id}});

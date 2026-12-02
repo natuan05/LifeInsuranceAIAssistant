@@ -13,6 +13,8 @@ from typing import Any, Mapping, Protocol
 
 from . import contracts
 
+PROGRESS_STAGES = ("PREPARING", "LOOKING_UP", "COMPOSING")
+
 
 class BudgetExhausted(Exception):
     """A reservation would exceed the per-message cap. Adapters must not send the request after this."""
@@ -37,6 +39,7 @@ class Reservation:
     kind: str
     operation_id: str
     amount: int
+    created: bool = True
 
 
 class RuntimeStore(Protocol):
@@ -45,7 +48,7 @@ class RuntimeStore(Protocol):
 
     def reserve(self, message_id: str, kind: str, operation_id: str, amount: int = 1) -> Reservation:
         """Atomically reserve before an external call; raises BudgetExhausted. A reservation is spent even if
-        the call never returns."""
+        the call never returns. A replay returns the saved reservation with created=False."""
 
     def settle(self, message_id: str, kind: str, operation_id: str, actual: int) -> None:
         """Replace a reservation amount with the measured usage (tokens). Never increases remaining budget for
@@ -53,6 +56,9 @@ class RuntimeStore(Protocol):
 
     def usage(self, message_id: str) -> Mapping[str, int]:
         """Current spent amounts per kind."""
+
+    def persist_progress(self, execution: Mapping[str, Any], stage: str) -> dict[str, Any] | None:
+        """Commit a new stage before its work, once per attempt and in order."""
 
     def persist_final(self, execution: Mapping[str, Any], outcome: Mapping[str, Any]) -> dict[str, Any]:
         """Store the final result or technical failure as an immutable AgentEvent before any callback.
@@ -69,6 +75,8 @@ class MemoryStore:
         self.reservations: dict[tuple[str, str, str], int] = {}
         self.events: list[dict] = []
         self.sequences: dict[str, int] = {}
+        self._progress: dict[str, int] = {}
+        self._finalized: dict[str, dict] = {}
 
     def open_message(self, message_id: str, caps: dict[str, int]) -> None:
         if message_id not in self.caps:
@@ -78,7 +86,7 @@ class MemoryStore:
     def reserve(self, message_id: str, kind: str, operation_id: str, amount: int = 1) -> Reservation:
         key = (message_id, kind, operation_id)
         if key in self.reservations:
-            return Reservation(message_id, kind, operation_id, self.reservations[key])
+            return Reservation(message_id, kind, operation_id, self.reservations[key], created=False)
         if self.used[message_id][kind] + amount > self.caps[message_id][kind]:
             raise BudgetExhausted(kind)
         self.used[message_id][kind] += amount
@@ -93,16 +101,31 @@ class MemoryStore:
     def usage(self, message_id: str) -> dict[str, int]:
         return dict(self.used.get(message_id, {}))
 
-    def persist_final(self, execution: dict, outcome: dict) -> dict:
+    def _emit(self, execution: Mapping[str, Any], kind: str, payload: dict) -> dict:
         attempt = execution["attempt_id"]
-        self.sequences[attempt] = self.sequences.get(attempt, 0) + 1
-        kind = "RESULT" if "result" in outcome else "ERROR"
+        sequence = self.sequences.get(attempt, 0) + 1
         event = {"schema_version": "agent-v1", "run_id": execution["run_id"], "attempt_id": attempt,
-                 "event_id": str(uuid.uuid4()), "sequence": self.sequences[attempt], "kind": kind,
-                 "payload": {"result": outcome["result"]} if kind == "RESULT" else {"failure": outcome["failure"]}}
+                 "event_id": str(uuid.uuid4()), "sequence": sequence, "kind": kind, "payload": payload}
         contracts.validate("AgentEvent", event)
+        self.sequences[attempt] = sequence
         self.events.append(event)
         return event
+
+    def persist_progress(self, execution: Mapping[str, Any], stage: str) -> dict | None:
+        attempt = execution["attempt_id"]
+        rank = PROGRESS_STAGES.index(stage)
+        if attempt in self._finalized or self._progress.get(attempt, -1) >= rank:
+            return None
+        event = self._emit(execution, "PROGRESS", {"stage": stage})
+        self._progress[attempt] = rank
+        return event
+
+    def persist_final(self, execution: Mapping[str, Any], outcome: Mapping[str, Any]) -> dict:
+        attempt = execution["attempt_id"]
+        if attempt not in self._finalized:
+            kind, key = ("RESULT", "result") if "result" in outcome else ("ERROR", "failure")
+            self._finalized[attempt] = self._emit(execution, kind, {key: outcome[key]})
+        return self._finalized[attempt]
 
 
 # ==================================================================================================== durable store
@@ -347,7 +370,7 @@ class PgRuntimeStore:
                         (message_id, kind, operation_id))
             replay = cur.fetchone()
             if replay is not None:
-                return Reservation(message_id, kind, operation_id, int(replay[0]))
+                return Reservation(message_id, kind, operation_id, int(replay[0]), created=False)
             if ledger[0] + amount > ledger[1]:
                 raise BudgetExhausted(kind)
             cur.execute(f"INSERT INTO {SCHEMA}.reservations (message_id, kind, operation_id, attempt_id, amount) "
@@ -402,9 +425,27 @@ class PgRuntimeStore:
             if row is None or row[0] != digest:
                 raise EventConflict(event["event_id"])
 
-    def persist_progress(self, lease: ExecutionLease, stage: str) -> dict:
+    def _lock_event_receipt(self, cur, lease: ExecutionLease):
+        # Same lock order as claim/revoke and final. NO KEY UPDATE permits the outbox's FK KEY SHARE lock.
+        self.fence(cur, lease)
+        cur.execute(f"SELECT status, final_event_id FROM {SCHEMA}.run_receipts WHERE attempt_id = %s FOR NO KEY UPDATE",
+                    (lease.attempt_id,))
+        row = cur.fetchone()
+        if row is None or row[0] == "REVOKED":
+            raise StaleWriter(lease.attempt_id)
+        return row
+
+    def persist_progress(self, lease: ExecutionLease, stage: str) -> dict | None:
+        same_or_later = list(PROGRESS_STAGES[PROGRESS_STAGES.index(stage):])
         with self.transaction() as cur:
-            self.fence(cur, lease)
+            status, _ = self._lock_event_receipt(cur, lease)
+            if status != "ACCEPTED":
+                return None
+            # The complete outbox journal, including acknowledged events, survives replay across writer epochs.
+            cur.execute(f"SELECT 1 FROM {SCHEMA}.outbound_events WHERE attempt_id = %s AND kind = 'PROGRESS' "
+                        f"AND event->'payload'->>'stage' = ANY(%s) LIMIT 1", (lease.attempt_id, same_or_later))
+            if cur.fetchone() is not None:
+                return None
             return self._emit(cur, lease, "PROGRESS", {"stage": stage})
 
     def persist_final(self, lease: ExecutionLease, outcome: Mapping[str, Any]) -> dict:
@@ -415,13 +456,9 @@ class PgRuntimeStore:
             row = cur.fetchone()
             if row is not None and row[0] == "FINALIZED":
                 return self._event(cur, row[1])
-            self.fence(cur, lease)
-            # Serialize finalization without blocking the FK KEY SHARE locks taken by concurrent progress events.
-            cur.execute(f"SELECT status, final_event_id FROM {SCHEMA}.run_receipts WHERE attempt_id = %s FOR NO KEY UPDATE",
-                        (lease.attempt_id,))
-            row = cur.fetchone()
-            if row is not None and row[0] == "FINALIZED":
-                return self._event(cur, row[1])
+            status, final_event_id = self._lock_event_receipt(cur, lease)
+            if status == "FINALIZED":
+                return self._event(cur, final_event_id)
             if "result" in outcome:
                 event = self._emit(cur, lease, "RESULT", {"result": outcome["result"]})
             else:
@@ -562,6 +599,11 @@ class LeasedStore:
 
     def usage(self, message_id: str) -> Mapping[str, int]:
         return self.store.usage(message_id)
+
+    def persist_progress(self, execution: Mapping[str, Any], stage: str) -> dict[str, Any] | None:
+        if execution["attempt_id"] != self.lease.attempt_id:
+            raise StaleWriter(execution["attempt_id"])
+        return self.store.persist_progress(self.lease, stage)
 
     def persist_final(self, execution: Mapping[str, Any], outcome: Mapping[str, Any]) -> dict[str, Any]:
         if execution["attempt_id"] != self.lease.attempt_id:

@@ -13,6 +13,7 @@ from life_agent import contracts
 from life_agent.config import load_env
 from life_agent.core_client import CoreError
 from life_agent.graph import build_graph
+from life_agent.model import ProviderError
 from life_agent.store import (BudgetExhausted, CheckpointConflict, EventConflict, PgRuntimeStore, StaleWriter, copy_runtime_data,
                               MIGRATIONS_DIR, execute_attempt, migrate)
 
@@ -396,7 +397,7 @@ def test_token_reservations_survive_replay(store, ids):
     lease = store.claim_execution(a["run_id"], a["attempt_id"], worker_id="w", lease_seconds=30)
     store.open_message(lease, a["message_id"], CAPS)  # caps for this fixture only
     for op, amount in (("summary-1", 300), ("model-1", 400), ("repair-1", 250)):
-        store.reserve(lease, a["message_id"], "model_tokens", op, amount)
+        assert store.reserve(lease, a["message_id"], "model_tokens", op, amount).created
     store.settle(lease, a["message_id"], "model_tokens", "summary-1", 120)  # usage known: settled down
     # crash: model-1 and repair-1 usage never reported
     store.revoke(revocation(a))
@@ -404,11 +405,26 @@ def test_token_reservations_survive_replay(store, ids):
     store.accept_run(b)
     lease_b = store.claim_execution(b["run_id"], b["attempt_id"], worker_id="w", lease_seconds=30)
     store.open_message(lease_b, b["message_id"], {"model_tokens": 999999})  # an existing ledger keeps its cap
-    assert store.reserve(lease_b, b["message_id"], "model_tokens", "model-1", 400).amount == 400  # replay, no grant
+    replay = store.reserve(lease_b, b["message_id"], "model_tokens", "model-1", 400)
+    assert replay.amount == 400 and not replay.created  # replay, no grant
     assert store.usage(b["message_id"])["model_tokens"] == 770
     with pytest.raises(BudgetExhausted):
         store.reserve(lease_b, b["message_id"], "model_tokens", "model-2", 300)
     assert store.usage(b["message_id"])["model_tokens"] == 770
+
+
+def test_model_retry_keeps_the_filtered_error_in_the_postgres_checkpoint(store, ids):
+    req = ids.request()
+    store.accept_run(req)
+    model = ScriptedModel([ProviderError("UNAVAILABLE", 503), reply(draft("Đã nhận câu hỏi."))])
+    event = execute_attempt(store, req["run_id"], req["attempt_id"], build(model=model), worker_id="w", lease_seconds=30)
+
+    assert event["kind"] == "RESULT" and "503" not in str(event["payload"])
+    checkpoint = store.checkpointer(None).get_tuple({"configurable": {"thread_id": f"conv:{req['conversation_id']}"}})
+    work = checkpoint.checkpoint["channel_values"]["work"]
+    assert work["errors"] == [{"source": "MODEL", "code": "UNAVAILABLE", "operation_id": "model-1", "http_status": 503}]
+    assert store.usage(req["message_id"])["model_calls"] == 2
+    assert store.final_event(req["attempt_id"]) == event
 
 
 # ---------------------------------------------------------------------------------------------- final record
@@ -430,17 +446,18 @@ def test_final_record_is_atomic_and_a_finalized_attempt_is_never_rerun(store, id
         execute_attempt(store, a["run_id"], a["attempt_id"], build(model=first_model), worker_id="w", lease_seconds=0)
     store.hooks.clear()
     assert store.receipt(a["attempt_id"])["status"] == "ACCEPTED"  # rolled back: no partial final record
-    assert all(e["attempt_id"] != a["attempt_id"] for e in store.pending_events())
+    pending = [e for e in store.pending_events() if e["attempt_id"] == a["attempt_id"]]
+    assert [(e["sequence"], e["payload"].get("stage")) for e in pending] == [(1, "PREPARING"), (2, "COMPOSING")]
     second = ScriptedModel([answer_citing("Bản trả lời sau khởi động lại.")])
     event = execute_attempt(store, a["run_id"], a["attempt_id"], build(model=second), worker_id="w2", lease_seconds=0)
-    assert event["kind"] == "RESULT" and event["sequence"] == 1
+    assert event["kind"] == "RESULT" and event["sequence"] == 3
     third = ScriptedModel([])
     again = execute_attempt(store, a["run_id"], a["attempt_id"], build(model=third), worker_id="w3", lease_seconds=0)
     assert again == event and third.contexts == []  # stored event returned, graph not run
     assert store.accept_run(a)["outcome"] == "DUPLICATE"
 
 
-def test_sequence_is_unique_with_concurrent_progress_writers(store, ids):
+def test_concurrent_writers_persist_one_event_for_the_same_stage(store, ids):
     a = ids.request()
     store.accept_run(a)
     lease = store.claim_execution(a["run_id"], a["attempt_id"], worker_id="w", lease_seconds=30)
@@ -450,8 +467,9 @@ def test_sequence_is_unique_with_concurrent_progress_writers(store, ids):
         own = PgRuntimeStore(DSN)
         for _ in range(5):
             event = own.persist_progress(lease, "LOOKING_UP")
-            with lock:
-                sequences.append(event["sequence"])
+            if event is not None:
+                with lock:
+                    sequences.append(event["sequence"])
         own.close()
 
     threads = [threading.Thread(target=writer) for _ in range(4)]
@@ -460,31 +478,61 @@ def test_sequence_is_unique_with_concurrent_progress_writers(store, ids):
     for t in threads:
         t.join(30)
     final = store.persist_final(lease, {"result": RESULT})
-    assert sorted(sequences) == list(range(1, 21)) and final["sequence"] == 21
+    assert sequences == [1] and final["sequence"] == 2
 
 
-def test_progress_and_final_do_not_deadlock_on_receipt_foreign_keys(store, ids):
+def test_acknowledged_progress_fences_old_writer_and_remains_monotonic_after_reclaim(store, ids):
+    req = ids.request()
+    store.accept_run(req)
+    initial = store.claim_execution(req["run_id"], req["attempt_id"], worker_id="before", lease_seconds=0)
+    first = store.persist_progress(initial, "PREPARING")
+    lookup = store.persist_progress(initial, "LOOKING_UP")
+    for event in (first, lookup):
+        store.ack_event(event["event_id"], {"outcome": "ACCEPTED", "run_id": req["run_id"],
+                                           "attempt_id": req["attempt_id"], "event_id": event["event_id"], "reason": None})
+
+    takeover = store.claim_execution(req["run_id"], req["attempt_id"], worker_id="after", lease_seconds=30)
+    with pytest.raises(StaleWriter):
+        store.persist_progress(initial, "COMPOSING")
+    assert store.persist_progress(takeover, "PREPARING") is None
+    assert store.persist_progress(takeover, "LOOKING_UP") is None
+    composition = store.persist_progress(takeover, "COMPOSING")
+    final = store.persist_final(takeover, {"result": RESULT})
+
+    assert (composition["sequence"], final["sequence"]) == (3, 4)
+    assert store.persist_progress(takeover, "COMPOSING") is None
+    assert [e for e in store.pending_events() if e["attempt_id"] == req["attempt_id"]] == [composition, final]
+
+
+@pytest.mark.parametrize("first_kind", ["PROGRESS", "RESULT"])
+def test_progress_and_final_serialize_without_events_after_final(store, ids, first_kind):
     req = ids.request()
     store.accept_run(req)
     lease = store.claim_execution(req["run_id"], req["attempt_id"], worker_id="w", lease_seconds=30)
-    store.persist_progress(lease, "LOOKING_UP")  # Existing sequence row: later UPDATE holds no receipt FK lock.
+    store.persist_progress(lease, "PREPARING")
     progress, finalizer = PgRuntimeStore(DSN), PgRuntimeStore(DSN)
     sequence_locked, release, completed = threading.Event(), threading.Event(), threading.Event()
     errors, events = [], []
-    original_insert = progress.insert_event
+    winner = progress if first_kind == "PROGRESS" else finalizer
+    original_insert = winner.insert_event
 
     def pause_before_event_insert(cur, event):
         sequence_locked.set()
         assert release.wait(10)
         original_insert(cur, event)
 
-    progress.insert_event = pause_before_event_insert
+    winner.insert_event = pause_before_event_insert
 
     def emit_progress():
         try:
-            events.append(progress.persist_progress(lease, "LOOKING_UP"))
+            event = progress.persist_progress(lease, "LOOKING_UP")
+            if event is not None:
+                events.append(event)
         except BaseException as error:
             errors.append(error)
+        finally:
+            if first_kind == "RESULT":
+                completed.set()
 
     def finalize():
         try:
@@ -492,16 +540,19 @@ def test_progress_and_final_do_not_deadlock_on_receipt_foreign_keys(store, ids):
         except BaseException as error:
             errors.append(error)
         finally:
-            completed.set()
+            if first_kind == "PROGRESS":
+                completed.set()
 
     progress.connection().execute("SET statement_timeout = '8s'")
     finalizer.connection().execute("SET statement_timeout = '8s'")
-    first, second = threading.Thread(target=emit_progress), threading.Thread(target=finalize)
+    first_target, second_target = ((emit_progress, finalize) if first_kind == "PROGRESS" else (finalize, emit_progress))
+    second_store = finalizer if first_kind == "PROGRESS" else progress
+    first, second = threading.Thread(target=first_target), threading.Thread(target=second_target)
     try:
         first.start()
         assert sequence_locked.wait(10)
         second.start()
-        _wait_for_block_or_completion(store, finalizer.connection().info.backend_pid, completed)
+        _wait_for_block_or_completion(store, second_store.connection().info.backend_pid, completed)
     finally:
         release.set()
         first.join(12)
@@ -511,7 +562,8 @@ def test_progress_and_final_do_not_deadlock_on_receipt_foreign_keys(store, ids):
         finalizer.close()
     assert not first.is_alive() and not second.is_alive()
     assert not errors, [type(error).__name__ for error in errors]
-    assert sorted((event["sequence"], event["kind"]) for event in events) == [(2, "PROGRESS"), (3, "RESULT")]
+    expected = [(2, "PROGRESS"), (3, "RESULT")] if first_kind == "PROGRESS" else [(2, "RESULT")]
+    assert sorted((event["sequence"], event["kind"]) for event in events) == expected
 
 
 def test_event_id_reuse_with_other_payload_conflicts_and_acks_stop_delivery(store, ids):

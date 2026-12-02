@@ -19,6 +19,6 @@ MVP dùng **7 sản phẩm Manulife: 4 chính và 3 bổ trợ**; xem [danh sác
 - [Đặc tả nguồn](docs/specifications) và [đối chiếu nguồn](docs/project/source-review.md).
 - [Quy tắc cấu hình và dữ liệu](docs/data/configuration-and-data.md).
 
-Mặc định chỉ dùng dữ liệu sinh hoàn toàn giả lập; ngoại lệ được phép lưu Git là [hợp đồng đã khử định danh có dữ liệu demo](data/private/manulife-demo-full-v1/README.md), chưa được duyệt cho RAG. Core sở hữu danh tính, phân quyền và nghiệp vụ; Agent gọi Business API của Core.
+Mặc định chỉ dùng dữ liệu sinh hoàn toàn giả lập. Các [bộ hợp đồng demo được phép lưu Git](data/private/README.md) có nguồn đã khử định danh và chưa được duyệt cho RAG. Core sở hữu danh tính, phân quyền và nghiệp vụ; Agent gọi Business API của Core.
 
 Chạy local bằng `docker compose up -d --build --wait` qua gateway. Cấu hình dùng `.env` root từ `.env.example`; runtime credentials và dữ liệu lưu trong Docker volumes. Tool host dùng thư mục dữ liệu người dùng ngoài repo. Cài đặt, tài khoản và vận hành tại [Getting Started](docs/operations/getting-started.md).

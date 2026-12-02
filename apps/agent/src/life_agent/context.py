@@ -12,10 +12,13 @@ The question, instructions and recent turns are never cut. Nothing here proves p
 from __future__ import annotations
 
 import json
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
 from .config import AgentConfig
+from .corpus import PRODUCTS
 from .prompts import TOOL_DEFINITIONS, build_system_prompt, prompt_version
 
 
@@ -37,6 +40,72 @@ class ModelContext:
     dropped_evidence: int
     size_chars: int
     budget_notes: list[str] = field(default_factory=list)
+    public_products: list[dict[str, str]] = field(default_factory=list)
+    public_rate_quotes: bool = False
+    public_topics: list[dict[str, str]] = field(default_factory=list)
+    request_timeout_s: float | None = None
+
+
+def normalized_words(text: str) -> str:
+    decomposed = unicodedata.normalize("NFD", text.casefold()).replace("đ", "d")
+    return " ".join(re.findall(r"\w+", "".join(c for c in decomposed if not unicodedata.combining(c))))
+
+
+_PUBLIC_NAMES = {code: normalized_words(info["name"]) for code, info in PRODUCTS.items()}
+_RATE_QUERY = re.compile(r"\b(?:muc chi tra|chi tra bao nhieu)\b")
+_OTHER_TERMS = re.compile(r"\b(?:toi da|gioi han|loai tru|thoi gian cho|thong tin can luu y)\b")
+_BENEFIT_TOPIC = re.compile(r"\b(?:quyen loi|tro cap|muc chi tra|chi tra bao nhieu|gioi han|toi da)\b")
+_TIMING_TOPIC = re.compile(r"\b(?:thoi gian cho|thoi han cho|song sau (?:khi )?chan doan)\b")
+_OPTIONAL_BENEFIT = re.compile(r"\b(?:tuy chon|lua chon them)\b")
+_BENEFIT_LIMIT = re.compile(r"\b(?:gioi han|toi da)\b")
+_PERSONAL_POLICY = re.compile(r"\bhop dong (?:bao hiem )?(?:cua )?(?:toi|minh|em|chung toi)\b")
+_TOPIC_SEPARATOR = re.compile(r"(?:[,;?.]\s*|\s+(?:và|va)\s+)\s*$", re.IGNORECASE)
+
+
+def named_public_products(text: str) -> list[dict[str, str]]:
+    """Recognize full catalog names in mention order. These hints never grant document scope."""
+    words = f" {normalized_words(text)} "
+    mentions = [(words.find(f" {name} "), code) for code, name in _PUBLIC_NAMES.items()]
+    return [{"code": code, "name": PRODUCTS[code]["name"]} for start, code in sorted(mentions) if start >= 0]
+
+
+def public_multipart_topics(question: str) -> list[dict[str, str]]:
+    """Plan separate Public lookups for explicit benefits and timing of one named product."""
+    products = named_public_products(question)
+    words = normalized_words(question)
+    timing = _TIMING_TOPIC.search(words)
+    if len(products) != 1 or timing is None or _PERSONAL_POLICY.search(words):
+        return []
+    text = unicodedata.normalize("NFC", question)
+    tokens = list(re.finditer(r"\w+", text))
+    timing_start = tokens[len(words[:timing.start()].split())].start()
+    if _BENEFIT_TOPIC.search(words, 0, timing.start()):
+        benefits_text, timing_text = text[:timing_start], text[timing_start:]
+    else:
+        benefits = _BENEFIT_TOPIC.search(words, timing.end())
+        if benefits is None:
+            return []
+        benefits_start = tokens[len(words[:benefits.start()].split())].start()
+        if not _TOPIC_SEPARATOR.search(text[timing_start:benefits_start]):
+            return []
+        benefits_text, timing_text = text[benefits_start:], text[:benefits_start]
+    name = products[0]["name"]
+    topics = []
+    for code, label, fragment in (
+        ("benefits", "Quyền lợi và giới hạn chi trả", benefits_text),
+        ("timing", "Thời gian chờ và điều kiện áp dụng", timing_text),
+    ):
+        phrase = re.sub(r"(?:\s*,?\s+(?:và|va)|[,;])\s*$", "", fragment.strip(), flags=re.IGNORECASE).strip()
+        query = phrase if name in phrase else f"{name}. {phrase}"
+        if len(query) > 1000:
+            return []
+        topics.append({"code": code, "name": label, "query": query})
+    benefit_words = normalized_words(benefits_text)
+    if _OPTIONAL_BENEFIT.search(benefit_words) and _BENEFIT_LIMIT.search(benefit_words):
+        topics.append({"code": "optional_limits", "name": "Giới hạn quyền lợi tùy chọn",
+                       "query": f"{name}. Quyền lợi tùy chọn, lựa chọn thêm: giới hạn chi trả của từng quyền lợi, "
+                                "số tiền bảo hiểm tối đa, tỷ lệ và mức tiền không vượt quá."})
+    return topics
 
 
 def compact_item(item: Mapping[str, Any]) -> dict[str, Any]:
@@ -98,6 +167,19 @@ def assemble_context(state: Mapping[str, Any], execution: Mapping[str, Any], con
         "omitted_older_turns": 0,
     }
     core, retrieval = _dedupe_outputs(work)
+    products = named_public_products(work["original_question"]) if channel == "CUSTOMER_SUPPORT" else []
+    if core or any(output["tool"] == "retrieve_private" for output in retrieval):
+        products = []
+    topics = public_multipart_topics(work["original_question"]) if products and all(
+        output["tool"] == "retrieve_public" for output in work["source_outputs"]
+    ) else []
+    question_words = normalized_words(work["original_question"])
+    rate_quotes = bool(products and not topics and _RATE_QUERY.search(question_words) and not _OTHER_TERMS.search(question_words))
+    if rate_quotes or topics:
+        for output in retrieval:
+            terms = [item for item in output["evidence"] if item["document_type"] == "TERMS"]
+            if rate_quotes or terms:
+                output["evidence"] = terms
     linked = None
     if channel == "STAFF_COPILOT":
         items = [compact_item(i) for i in state.get("linked_history", [])]
@@ -113,14 +195,22 @@ def assemble_context(state: Mapping[str, Any], execution: Mapping[str, Any], con
         if rollup:
             linked["older_sections"] = rollup
     tools = {} if finishing else {name: TOOL_DEFINITIONS[name] for name in available_tools}
-    system_prompt = build_system_prompt(channel)
+    system_prompt = build_system_prompt(channel, public_products=bool(products), public_rate_quotes=rate_quotes,
+                                        public_topics=bool(topics))
     conditions = list(work["unverified_conditions"])
 
     def payload() -> dict[str, Any]:
-        return {"system": system_prompt, "tools": tools, "question": work["original_question"],
-                "conversation": conv_payload, "linked_source": linked, "core_results": core,
-                "retrieval_results": retrieval, "unverified_conditions": conditions,
-                "finalize_issue": state.get("finalize_issue")}
+        result = {"system": system_prompt, "tools": tools, "question": work["original_question"],
+                  "conversation": conv_payload, "linked_source": linked, "core_results": core,
+                  "retrieval_results": retrieval, "unverified_conditions": conditions,
+                  "finalize_issue": state.get("finalize_issue")}
+        if products:
+            result["public_products"] = products
+        if rate_quotes:
+            result["public_rate_quotes"] = True
+        if topics:
+            result["public_topics"] = topics
+        return result
 
     limit = config.max_context_chars
     notes: list[str] = []
@@ -136,6 +226,17 @@ def assemble_context(state: Mapping[str, Any], execution: Mapping[str, Any], con
     dropped = 0
     if _size(payload()) > limit:
         keep = {ref.split(":", 1)[1] for c in conditions for ref in c["basis_refs"] if ref.startswith("evidence:")}
+        best_by_product = {}
+        for output in retrieval:
+            if output["tool"] != "retrieve_public":
+                continue
+            for item in output["evidence"]:
+                best_by_product.setdefault(item.get("product_code"), item["evidence_id"])
+        keep.update(best_by_product[p["code"]] for p in products if p["code"] in best_by_product)
+        topic_queries = {topic["query"] for topic in topics}
+        for output in retrieval:
+            if output["evidence"] and output["arguments"]["query"] in topic_queries:
+                keep.add(output["evidence"][0]["evidence_id"])
         latest = retrieval[-1]["operation_id"] if retrieval else None
         for output in retrieval:  # oldest first; whole passages only
             if output["operation_id"] == latest:
@@ -152,8 +253,11 @@ def assemble_context(state: Mapping[str, Any], execution: Mapping[str, Any], con
         if dropped:
             notes.append("evidence_reduced")
     size = _size(payload())
-    return ModelContext(system_prompt=system_prompt, prompt_version=prompt_version(channel), channel_type=channel,
+    version = prompt_version(channel, public_products=bool(products), public_rate_quotes=rate_quotes,
+                             public_topics=bool(topics))
+    return ModelContext(system_prompt=system_prompt, prompt_version=version, channel_type=channel,
                         tools=tools, question=work["original_question"], conversation=conv_payload, linked_source=linked,
                         core_results=core, retrieval_results=retrieval, unverified_conditions=conditions,
                         finishing=finishing, finalize_issue=state.get("finalize_issue"), overflow=size > limit,
-                        dropped_evidence=dropped, size_chars=size, budget_notes=notes)
+                        dropped_evidence=dropped, size_chars=size, budget_notes=notes, public_products=products,
+                        public_rate_quotes=rate_quotes, public_topics=topics)

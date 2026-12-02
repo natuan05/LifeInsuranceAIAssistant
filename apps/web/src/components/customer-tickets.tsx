@@ -13,6 +13,7 @@ import {
 import { CustomerTicketPolicySelect } from './customer-ticket-policy-select';
 import { AuthError } from '@/lib/auth-api';
 import { ticketEvent } from '@/lib/realtime';
+import { TicketHandoffSummary } from './ticket-handoff-summary';
 
 export type TicketItem = {
   id: string;
@@ -449,6 +450,7 @@ function CustomerTicketPanel({
                     <p className="tw:text-slate-700 tw:whitespace-pre-line tw:leading-relaxed">
                       {(ticketDetail.confirmedContent.description as string) || (ticketDetail.confirmedContent.title as string) || 'No description'}
                     </p>
+                    <TicketHandoffSummary handoff={ticketDetail.confirmedContent.handoff} />
                   </div>
                 )}
               </div>

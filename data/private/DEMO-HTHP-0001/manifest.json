@@ -1,0 +1,25 @@
+{
+  "dataset_id": "DEMO-HTHP-0001",
+  "policy_number": "DEMO-HTHP-0001",
+  "document_version": "private-demo-v1",
+  "access_scope": "PRIVATE_POLICY",
+  "source_type": "deidentified_contract_with_demo_values",
+  "source_document": "../manulife-demo-full-v1/contract.md",
+  "synthetic": false,
+  "demo_values_synthetic": true,
+  "git_authorized_date": "2026-12-02",
+  "human_approved": false,
+  "rag_approved": false,
+  "pdf_rebuilt_from_markdown": true,
+  "pdf_page_count": 65,
+  "files": [
+    {
+      "path": "Hop-dong-demo-HTHP-0001.md",
+      "sha256": "a6fa8d4056617a3c5f374084d1e46fc6193aabc9a6f28cb378b3bef01e2603eb"
+    },
+    {
+      "path": "Hop-dong-demo-HTHP-0001.pdf",
+      "sha256": "e8d8d910e1916c57038212a853819f723d4bc54b0eee1721affd612089ab7948"
+    }
+  ]
+}
