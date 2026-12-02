@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { Prisma } from '../generated/prisma/client';
 import { devAccounts, type DevAccountDefinition } from './dev-accounts';
 import { renderFixturePdf, type FixturePdf } from './dev-policy-pdf';
 import type { FixtureStorage } from './dev-policy-storage';
-import { hash, loadPublicCorpus, policyFixture, publicDerivativeVersions, publicPdfVersion, publicProducts, publicTermsPdf,
-  syntheticDataset, type loadOriginalPublicPdfs, type PolicyOwner } from './dev-policy-source';
+import { hash, loadPublicCorpus, policyFixture, publicCorpusSources, publicDerivativeVersions, publicPdfVersion, publicProducts,
+  publicTermsPdf, syntheticDataset, syntheticProductCode, type loadOriginalPublicPdfs, type PolicyOwner } from './dev-policy-source';
 import { contractVersion, loadPolicyPortfolio, policyParties, portfolioContractPdf, portfolioVersion } from './dev-policy-portfolio';
 
 export const policySeedOperator = 'dev-bootstrap-synthetic-manulife-v1';
@@ -177,4 +179,141 @@ export async function seedPoliciesInTransaction(tx: Prisma.TransactionClient, st
     }
   }
   return result;
+}
+
+type PrivateDemoManifest = {
+  dataset_id: string;
+  policy_number: string;
+  document_version: string;
+  access_scope: 'PRIVATE_POLICY';
+  files: Array<{ path: string; sha256: string }>;
+};
+
+export async function publishPrivateDemoPolicy(tx: Prisma.TransactionClient, storage: FixtureStorage,
+  directory: string, namespace = 'DEV') {
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(6213, 1102)`;
+  const manifest = JSON.parse(readFileSync(resolve(directory, 'manifest.json'), 'utf8')) as PrivateDemoManifest;
+  if (manifest.access_scope !== 'PRIVATE_POLICY' || !manifest.policy_number || !manifest.document_version) {
+    throw new Error('Invalid private demo manifest.');
+  }
+  const mdEntry = manifest.files.find(file => file.path.endsWith('.md'));
+  const pdfEntry = manifest.files.find(file => file.path.endsWith('.pdf'));
+  if (!mdEntry || !pdfEntry) throw new Error('Private demo manifest requires Markdown and PDF files.');
+  const mdBytes = readFileSync(resolve(directory, mdEntry.path));
+  const pdfBytes = readFileSync(resolve(directory, pdfEntry.path));
+  const mdSha256 = hash(mdBytes);
+  const pdfSha256 = hash(pdfBytes);
+  if (mdSha256 !== mdEntry.sha256 || pdfSha256 !== pdfEntry.sha256 || !pdfBytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+    throw new Error('Private demo checksum or PDF header mismatch.');
+  }
+  const owner = await tx.user.findUnique({ where: { accountCode: 'CUS-000001' } });
+  if (!owner || owner.role !== 'CUSTOMER') throw new Error('Reserved customer CUS-000001 is required.');
+  const product = await tx.insuranceProduct.findUnique({ where: { productCode: syntheticProductCode } });
+  if (!product) throw new Error(`Product ${syntheticProductCode} is required.`);
+  const termsSource = publicCorpusSources().find(source => source.product.code === syntheticProductCode && source.document_kind === 'terms_and_conditions');
+  const termsId = termsSource ? fixtureId(`${namespace}:public:${termsSource.output_markdown}`) : null;
+  const termsDoc = termsId ? await tx.document.findUnique({ where: { id: termsId }, select: { id: true, currentVersion: true } }) : null;
+
+  const policyId = fixtureId(`${namespace}:private-demo:${manifest.policy_number}`);
+  const documentId = fixtureId(`${namespace}:private-demo-doc:${manifest.policy_number}`);
+  const existingPolicy = await tx.insurancePolicy.findFirst({ where: { OR: [{ id: policyId }, { policyNumber: manifest.policy_number }] } });
+  if (existingPolicy && (existingPolicy.id !== policyId || existingPolicy.customerId !== owner.id || existingPolicy.productId !== product.id)) {
+    throw new Error('Reserved private demo policy conflict.');
+  }
+
+  const snapshot: Prisma.InputJsonObject = {
+    fixture: policyFixture,
+    synthetic: false,
+    dataset: manifest.dataset_id,
+    datasetVersion: manifest.document_version,
+    currency: 'VND',
+    snapshotAsOf: '2026-07-01',
+    insuranceTermYears: 85,
+    premiumTermYears: 20,
+    annualPremium: '14400000.00',
+    schemaVersion: 1,
+    riders: [],
+    ridersComplete: true,
+    parties: {
+      policyholder: { name: owner.fullName, accountCode: owner.accountCode },
+      insured: { name: 'Lê Quang Bình', ageAtEffectiveDate: 15 },
+      beneficiaries: [{ name: owner.fullName, relationship: 'mẹ', sharePercent: 100 }],
+    },
+    option: 'Quyền lợi cơ bản',
+    payments: [],
+    businessSnapshot: { accountValue: null, cashSurrenderValue: null, debt: null, claimPayable: null, claimStatus: 'NOT_ASSESSED' },
+    sourceBinding: { publicDocumentRef: syntheticProductCode, humanApproved: false, originalPdf: true },
+    benefits: [{ code: 'MAIN', name: 'Số tiền bảo hiểm cơ bản', amount: '800000000.00', unit: 'VND' }],
+    documents: {
+      main: { documentId, version: manifest.document_version, kind: 'POLICY' },
+      ...(termsDoc?.currentVersion ? { terms: { documentId: termsDoc.id, version: termsDoc.currentVersion, kind: 'TERMS' } } : {}),
+      endorsements: [],
+    },
+  };
+
+  let policyCreated = false;
+  if (!existingPolicy) {
+    await tx.insurancePolicy.create({
+      data: {
+        id: policyId,
+        policyNumber: manifest.policy_number,
+        productId: product.id,
+        customerId: owner.id,
+        status: 'ACTIVE',
+        premiumAmount: '7200000.00',
+        paymentFrequency: 'SEMI_ANNUAL',
+        sumAssured: '800000000.00',
+        effectiveDate: new Date('2026-07-01T00:00:00Z'),
+        expiryDate: new Date('2111-07-01T00:00:00Z'),
+        nextDueDate: new Date('2027-01-01T00:00:00Z'),
+        createdAt: new Date('2026-06-20T00:00:00Z'),
+        benefitsSnapshot: snapshot,
+      },
+    });
+    policyCreated = true;
+  }
+
+  const existingDoc = await tx.document.findUnique({ where: { id: documentId } });
+  if (existingDoc && (existingDoc.accessScope !== 'PRIVATE_POLICY' || existingDoc.policyId !== policyId
+    || existingDoc.ownerCustomerId !== owner.id || existingDoc.productId !== product.id)) {
+    throw new Error('Reserved private demo document conflict.');
+  }
+  let documentCreated = false;
+  if (!existingDoc) {
+    await tx.document.create({
+      data: {
+        id: documentId,
+        title: `Hợp đồng bảo hiểm ${manifest.policy_number} – Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ`,
+        productId: product.id,
+        policyId,
+        ownerCustomerId: owner.id,
+        accessScope: 'PRIVATE_POLICY',
+        createdAt: new Date('2026-06-20T00:00:00Z'),
+      },
+    });
+    documentCreated = true;
+  }
+
+  const version = await ensureVersion(tx, storage, namespace, documentId, manifest.document_version, pdfBytes, pdfSha256);
+  const pdfVersionId = versionId(namespace, documentId, manifest.document_version);
+  await tx.document.update({ where: { id: documentId }, data: { currentVersion: manifest.document_version } });
+  await tx.insurancePolicy.update({ where: { id: policyId }, data: { benefitsSnapshot: snapshot } });
+
+  return {
+    policyCreated,
+    documentCreated,
+    versionCreated: version.versionCreated,
+    objectCreated: version.objectCreated,
+    handoff: {
+      access_scope: 'PRIVATE_POLICY',
+      policy_number: manifest.policy_number,
+      policy_id: policyId,
+      owner_customer_id: owner.id,
+      document_id: documentId,
+      document_version: manifest.document_version,
+      pdf_version_id: pdfVersionId,
+      pdf_sha256: pdfSha256,
+      markdown_sha256: mdSha256,
+    },
+  };
 }

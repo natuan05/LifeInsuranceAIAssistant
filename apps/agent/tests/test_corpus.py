@@ -249,3 +249,36 @@ def test_corpus_cli_refuses_output_inside_the_repository_before_any_work(monkeyp
     manifest = corpus.REPO_ROOT / "data" / "public" / "manifest-manulife-text.json"
     with pytest.raises(CorpusError, match="outside the repository"):
         corpus._main(["--manifest", str(manifest), "--trial", str(trial), "--out", str(corpus.REPO_ROOT / ".local" / "c.jsonl")])
+
+
+def test_prepare_private_demo_prepares_65_pages_and_checks_handoff():
+    import json
+
+    from life_agent.corpus import REPO_ROOT, build_chunks, prepare_private_demo, resolve_refs
+
+    demo_dir = REPO_ROOT / "data" / "private" / "DEMO-HTHP-0001"
+    manifest = json.loads((demo_dir / "manifest.json").read_text(encoding="utf-8"))
+    handoff = {
+        "access_scope": "PRIVATE_POLICY",
+        "policy_number": manifest["policy_number"],
+        "policy_id": "00000000-0000-4000-a000-000000000001",
+        "owner_customer_id": "00000000-0000-4000-a000-000000000002",
+        "document_id": "00000000-0000-4000-a000-000000000003",
+        "document_version": manifest["document_version"],
+        "pdf_version_id": "00000000-0000-4000-a000-000000000004",
+        "pdf_sha256": manifest["files"][1]["sha256"],
+        "markdown_sha256": manifest["files"][0]["sha256"],
+    }
+    version = prepare_private_demo(demo_dir, handoff, corpus_config())
+    assert version.access_scope == "PRIVATE_POLICY"
+    assert version.corpus_config.config_id == "private-demo-page-v1"
+    assert version.corpus_config.parent_max_chars == 8000
+    assert version.page_count == 65
+    report = resolve_refs(build_chunks(version))
+    pages = {p for chunk in report.chunks for p in chunk.pages}
+    assert pages == set(range(1, 66))
+    assert len(report.chunks) > 200
+
+    bad = {**handoff, "pdf_sha256": "0" * 64}
+    with pytest.raises(CorpusError, match="checksum"):
+        prepare_private_demo(demo_dir, bad, corpus_config())
