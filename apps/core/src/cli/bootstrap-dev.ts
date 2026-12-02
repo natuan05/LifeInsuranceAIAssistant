@@ -41,7 +41,7 @@ async function main() {
       const storage = localFixtureStorage();
       const directory = process.env.DEV_POLICY_DATA_DIR
         ? resolve(process.env.DEV_POLICY_DATA_DIR, 'private/DEMO-HTHP-0001')
-        : resolve(__dirname, '../../../data/private/DEMO-HTHP-0001');
+        : resolve(__dirname, '../../../../data/private/DEMO-HTHP-0001');
       try {
         const result = await client.$transaction(tx => publishPrivateDemoPolicy(tx, storage, directory),
           { timeout: 120000, maxWait: 120000 });
