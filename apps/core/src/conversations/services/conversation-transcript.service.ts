@@ -155,9 +155,19 @@ export class ConversationTranscriptService {
         allowed = new Set(catalog.items.map(v => v.versionId + ':' + v.documentId));
       } catch (error) { if (error instanceof NotFoundException) return result; throw error; }
     }
+    const scopeFilter = allowed === null
+      ? {
+          OR: [
+            { accessScope: 'PUBLIC' as const, policyId: null, ownerCustomerId: null },
+            role === 'CUSTOMER'
+              ? { accessScope: 'PRIVATE_POLICY' as const, ownerCustomerId: actorId }
+              : { accessScope: 'PRIVATE_POLICY' as const, owner: { assignments: { some: { staffId: actorId, isActive: true } } } },
+          ],
+        }
+      : undefined;
     const versions = await tx.documentVersion.findMany({ where: { isActive: true,
       OR: pairs.filter(p => allowed === null || allowed.has(p.versionId + ':' + p.documentId)).map(p => ({ id: p.versionId, documentId: p.documentId })),
-      ...(allowed === null ? { document: { accessScope: 'PUBLIC', policyId: null, ownerCustomerId: null } } : {}),
+      ...(scopeFilter ? { document: scopeFilter } : {}),
     }, select: { id: true, documentId: true, versionNumber: true, checksumSha256: true,
       document: { select: { title: true, accessScope: true, currentVersion: true, productId: true, product: { select: { isActive: true } } } } } });
     const found = new Map(versions.map(v => [v.id + ':' + v.documentId, v]));
