@@ -20,7 +20,7 @@ type RealtimeMessage =
 
 @Injectable()
 export class OutboxDispatcherService implements OnApplicationBootstrap, OnModuleDestroy {
-  private readonly owner = randomUUID();
+  private readonly owner: string = randomUUID();
   private readonly mode = process.env.OUTBOX_MODE ?? (process.env.REDIS_URL ? 'broker-producer' : 'in-process');
   private readonly broker = process.env.REDIS_URL ? new RedisBrokerClient(process.env.REDIS_URL) : null;
   private timer?: NodeJS.Timeout;
@@ -101,7 +101,7 @@ export class OutboxDispatcherService implements OnApplicationBootstrap, OnModule
     else if (msg.kind === 'ticket') await this.realtime.publishTicket(msg.event, msg.recipients);
     else await this.realtime.publishChat(msg.event, msg.recipients);
   }
-  async process(event: ChatEvent & { retryCount: number }, owner = this.owner) {
+  async process(event: ChatEvent & { retryCount: number }, owner: string = this.owner) {
       if (event.eventType !== copilotRunChanged && !types.includes(event.eventType) && !ticketEventTypes.some(type => type === event.eventType)) return;
       // Renew before each bounded handler in the batch. Never hold a row lock across WS work.
       const lease = await this.database.prisma.outboxEvent.updateMany({ where: { id: event.id, status: 'PROCESSING', leaseOwner: owner }, data: { leaseExpiresAt: new Date(Date.now() + 30000) } });
