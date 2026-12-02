@@ -23,7 +23,7 @@ jobs:
             set -euo pipefail
             cd ~/LifeInsuranceAIAssistant
             git pull origin main
-            docker compose -f compose.yaml -f compose.cloud.yaml up -d --build --wait
+            docker compose -f compose.yaml -f compose.cloud.yaml up -d --build --wait gateway web core redis outbox-worker mailhog
             docker image prune -f
 
   deploy-agent:
