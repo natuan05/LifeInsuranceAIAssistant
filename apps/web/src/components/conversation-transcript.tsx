@@ -42,7 +42,7 @@ async function policyDocumentAccess(policyId: string, citation: ChatCitation, cs
     body: JSON.stringify({ policyId }),
     signal,
   });
-  if (response.status === 401) throw new AuthError(401, 'SESSION_EXPIRED');
+  if (response.status === 401) throw new AuthError(401);
   if (!response.ok) throw new Error('Source document is unavailable.');
   return response.json() as Promise<PdfGrant>;
 }
