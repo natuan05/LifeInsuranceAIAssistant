@@ -206,8 +206,12 @@ export async function publishPrivateDemoPolicy(tx: Prisma.TransactionClient, sto
   if (mdSha256 !== mdEntry.sha256 || pdfSha256 !== pdfEntry.sha256 || !pdfBytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
     throw new Error('Private demo checksum or PDF header mismatch.');
   }
-  const owner = await tx.user.findUnique({ where: { accountCode: 'CUS-000001' } });
+  const owner = await tx.user.findUnique({
+    where: { accountCode: 'CUS-000001' },
+    include: { customerProfile: { select: { fullName: true } } },
+  });
   if (!owner || owner.role !== 'CUSTOMER') throw new Error('Reserved customer CUS-000001 is required.');
+  const ownerFullName = owner.customerProfile?.fullName ?? 'Lê Minh Anh';
   const product = await tx.insuranceProduct.findUnique({ where: { productCode: syntheticProductCode } });
   if (!product) throw new Error(`Product ${syntheticProductCode} is required.`);
   const termsSource = publicCorpusSources().find(source => source.product.code === syntheticProductCode && source.document_kind === 'terms_and_conditions');
@@ -235,9 +239,9 @@ export async function publishPrivateDemoPolicy(tx: Prisma.TransactionClient, sto
     riders: [],
     ridersComplete: true,
     parties: {
-      policyholder: { name: owner.fullName, accountCode: owner.accountCode },
+      policyholder: { name: ownerFullName, accountCode: owner.accountCode },
       insured: { name: 'Lê Quang Bình', ageAtEffectiveDate: 15 },
-      beneficiaries: [{ name: owner.fullName, relationship: 'mẹ', sharePercent: 100 }],
+      beneficiaries: [{ name: ownerFullName, relationship: 'mẹ', sharePercent: 100 }],
     },
     option: 'Quyền lợi cơ bản',
     payments: [],
