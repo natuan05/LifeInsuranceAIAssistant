@@ -102,4 +102,6 @@ Kiểm chứng trên bản triển khai tách 2 EC2 + AWS RDS (`pgvector`) + AWS
 | Public & Private RAG | 13 tài liệu Public (1.165 chunks) và `DEMO-HTHP-0001` (65 trang, 267 chunks) trả lời đúng trang nguồn (trang 44) kèm citation |
 | S3 Private PDF & Isolation | `CUS-000001` tải PDF `DEMO-HTHP-0001` qua presigned URL (`1.133.829` bytes, khớp SHA-256); `CUS-000002` và `STF-000002` đọc tài nguyên ngoài quyền đều bị chặn `404` |
 | Tải HTTPS gateway (`50x10`) | `50/50` thành công (`0` lỗi), `avg = 740,7 ms`, `p95 = 926,2 ms` |
+| Load test API nghiệp vụ (`10 / 25 / 50` luồng) | `W=10 N=50`: `50/50` (`0%` lỗi, `14,7 req/s`, `p95 = 749,5 ms`); `W=25 N=100`: `100/100` (`28,4 req/s`, `p95 = 1.191,7 ms`); `W=50 N=150`: `150/150` (`61,1 req/s`, `p95 = 908,5 ms`) |
 | Tiếp quản & Chống trùng Ticket | Staff tiếp quản ngay lúc AI đang xử lý (`22:52`→`22:53`), AI không ghi đè sau takeover; gửi lặp Ticket cùng `clientRequestId` trả `replayed: true` (cùng ID), đổi nội dung cùng key trả `409` |
+| Nghiệm thu NFR-001 → NFR-008 | Đạt đủ 8/8 nhóm NFR (`NFR-001/002` chặn `404` chéo quyền; `NFR-003` RAG + citation mở PDF; `NFR-004` API `p95 ≤ 1,19s`; `NFR-005` idempotency; `NFR-006` Redis `outbox-worker` + WebSocket; `NFR-007` S3 SHA-256; `NFR-008` CloudWatch + RDS snapshot) |
