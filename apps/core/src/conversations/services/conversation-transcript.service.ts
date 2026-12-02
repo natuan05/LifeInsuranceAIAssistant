@@ -17,7 +17,7 @@ const select = { ...triggerSelect, sequence: true, content: true, createdAt: tru
 type Row = Prisma.MessageGetPayload<{ select: typeof select }>;
 type SourceLocation = { pages?: number[]; clause?: string; anchor?: string };
 type CitationRef = { documentId: string; versionId: string; ordinal: number; page: number | null; sourceLocation: SourceLocation | null };
-type Citation = CitationRef & { label: string; pageVerified: boolean; productId?: string };
+type Citation = CitationRef & { label: string; pageVerified: boolean; productId?: string; policyId?: string };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const turnOutcomeCodes = new Set(['DEADLINE_EXCEEDED', 'BUDGET_EXHAUSTED', 'MODEL_ERROR', 'OUTPUT_INVALID', 'PERMISSION_DENIED',
   'ATTEMPT_INVALID', 'SOURCE_UNAVAILABLE', 'INTERNAL', 'STAFF_TAKEOVER', 'CANCELLED_BY_CORE']);
@@ -169,7 +169,7 @@ export class ConversationTranscriptService {
       OR: pairs.filter(p => allowed === null || allowed.has(p.versionId + ':' + p.documentId)).map(p => ({ id: p.versionId, documentId: p.documentId })),
       ...(scopeFilter ? { document: scopeFilter } : {}),
     }, select: { id: true, documentId: true, versionNumber: true, checksumSha256: true,
-      document: { select: { title: true, accessScope: true, currentVersion: true, productId: true, product: { select: { isActive: true } } } } } });
+      document: { select: { title: true, accessScope: true, currentVersion: true, productId: true, policyId: true, product: { select: { isActive: true } } } } } });
     const found = new Map(versions.map(v => [v.id + ':' + v.documentId, v]));
     const originals = new Map(loadPublicManifestEntries().map(entry => [entry.businessDocumentId, entry]));
     for (const [messageId, list] of candidates) result.set(messageId, list.flatMap<Citation>(c => {
@@ -186,6 +186,9 @@ export class ConversationTranscriptService {
       const label = document.title;
       if (entry && isOriginal && productId && current && document.product?.isActive && pages?.length && pages.every(page => page <= entry.sourcePageCount)) {
         return [{ ...c, label, productId, pageVerified: true }];
+      }
+      if (document.accessScope === 'PRIVATE_POLICY' && document.policyId && current && pages?.length) {
+        return [{ ...c, label, policyId: document.policyId, pageVerified: true }];
       }
       return [{ ...c, label, pageVerified: false }];
     }));

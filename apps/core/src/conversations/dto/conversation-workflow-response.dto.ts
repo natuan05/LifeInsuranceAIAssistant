@@ -96,6 +96,7 @@ class CitationDto {
   @ApiProperty() label!: string;
   @ApiProperty() pageVerified!: boolean;
   @ApiPropertyOptional({ format: 'uuid' }) productId?: string;
+  @ApiPropertyOptional({ format: 'uuid' }) policyId?: string;
 }
 class SenderDto { @ApiProperty() displayName!: string; }
 export const agentTurnProgressStages = ['PREPARING', 'LOOKING_UP', 'COMPOSING'] as const;

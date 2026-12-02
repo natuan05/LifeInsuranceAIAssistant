@@ -16,6 +16,7 @@ export type ChatCitation = {
   label: string;
   ordinal?: number;
   productId?: string | null;
+  policyId?: string | null;
   pageVerified?: boolean;
   sourceLocation?: { pages?: number[]; clause?: string; anchor?: string } | null;
 };
