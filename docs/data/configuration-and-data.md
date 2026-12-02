@@ -39,7 +39,7 @@
 
 - Ngoại lệ bổ sung ngày 03/11/2026: người dùng yêu cầu commit cả bản Private demo đầy đủ. Chỉ cho phép `data/private/manulife-demo-full-v1/{contract.md,README.md,manifest.json}` và README thư mục cha vào Git. Bản nguồn thật đã khử định danh vẫn `synthetic=false`, chưa human/RAG approval; không kèm PDF, ảnh, bản thô hoặc định danh thật. Ngoại lệ này thay hạn chế Git của bản demo ngày 02/11, không tự cho phép seed/chunk/embedding.
 
-Xem [bộ Private được phép lưu Git](../../data/private/manulife-demo-full-v1/README.md); các dữ liệu Private khác vẫn theo quy tắc mặc định.
+- Ngoại lệ bổ sung ngày 02/12/2026 cho phép công khai [bộ demo DEMO-HTHP-0001](../../data/private/DEMO-HTHP-0001/README.md) trên `main`, gồm Markdown, PDF dựng lại và metadata đi kèm. Giữ `synthetic=false` theo nguồn điều khoản. Quy tắc mặc định áp dụng cho các dữ liệu Private khác.
 
 <a id="mvp-chat-history-retention"></a>
 **Lịch sử chat MVP — A đã chốt ngày 14/11/2026.** Core lưu Conversation/Message để người dùng xem lại, chưa tự động xóa theo thời gian trong giai đoạn MVP. Mở New AI chat vẫn giữ lịch sử cuộc cũ, quyền đọc/gửi theo owner, session và grant/phân công hiện hành.
