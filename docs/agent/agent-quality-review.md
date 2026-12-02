@@ -90,3 +90,16 @@ Bản tích hợp dùng `4812854` cùng thay đổi trong working tree. Image Co
 - **Gateway 8/8.** Gồm danh mục 7 sản phẩm, hai câu nhiều ý, ca so sánh và hai ca hỏi riêng về mức chi trả, byte PDF gốc và thời gian chờ tại trang 5. Lượt danh mục và lượt so sánh có ba mốc tiến độ cùng kết quả được Core nhận theo thứ tự.
 - **Hồi quy có kiểm soát.** Core đạt 50 ca, đối chiếu PDF gốc đạt 3 ca, Chromium đạt 7 ca đích cho mở nguồn và trạng thái từng tin. Suite Agent cuối đạt 269 ca, 3 lượt kiểm con và bỏ qua 59 ca cần cấu hình riêng. Lượt có PostgreSQL cô lập đạt 306 ca, gồm kiểm chẩn đoán và ngân sách retry bằng lỗi provider mô phỏng.
 - **Phạm vi kiểm rộng.** Chromium mở rộng đạt 51/68. Có 16 ca lỗi tái hiện trên checkout sạch `4812854`. Ca nhận bàn giao Staff còn lại có thể đọc số request trước lúc reconcile hoàn tất trên cả hai bản. Sáu ca đọc bù Customer đạt sau khi chỉnh dữ liệu quyền trong fixture kiểm thử tạm.
+
+## Tổng duyệt Demo 2.0 trên Cloud (02/12/2026)
+
+Kiểm chứng trên bản triển khai tách 2 EC2 + AWS RDS (`pgvector`) + AWS S3 + Nginx HTTPS (`feat/cloud-aws` qua `b44f206`):
+
+| Hạng mục | Kết quả đo / kiểm chứng |
+| --- | --- |
+| Customer Support AI (RDS) | `30 COMPLETED` (`avg 5,12s`, `p95 7,35s`, `56` model calls, `251.515` tokens); `3 FAILED` trước khi vá `model.py` (`avg 4,55s`, `8.695` tokens) |
+| Staff Copilot (RDS) | `4 COMPLETED` (`avg 4,19s`, `p95 5,25s`, `6` model calls, `13.943` tokens); `1 FAILED` thoáng qua (`5,25s`, `5.460` tokens), thử lại đạt |
+| Public & Private RAG | 13 tài liệu Public (1.165 chunks) và `DEMO-HTHP-0001` (65 trang, 267 chunks) trả lời đúng trang nguồn (trang 44) kèm citation |
+| S3 Private PDF & Isolation | `CUS-000001` tải PDF `DEMO-HTHP-0001` qua presigned URL (`1.133.829` bytes, khớp SHA-256); `CUS-000002` và `STF-000002` đọc tài nguyên ngoài quyền đều bị chặn `404` |
+| Tải HTTPS gateway (`50x10`) | `50/50` thành công (`0` lỗi), `avg = 740,7 ms`, `p95 = 926,2 ms` |
+| Tiếp quản & Chống trùng Ticket | Staff tiếp quản ngay lúc AI đang xử lý (`22:52`→`22:53`), AI không ghi đè sau takeover; gửi lặp Ticket cùng `clientRequestId` trả `replayed: true` (cùng ID), đổi nội dung cùng key trả `409` |

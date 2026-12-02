@@ -289,3 +289,94 @@ jobs:
 - [ ] Docker Compose chạy thành công tất cả services (`core`, `web`, `gateway` đều healthy).
 - [ ] Truy cập được trang đăng nhập Staff qua IP Public của EC2.
 - [ ] Push commit lên nhánh `main` và kiểm tra GitHub Actions chạy deploy thành công.
+
+---
+
+## 11. Triển khai tách dịch vụ Demo 2.0 (2 EC2 + AWS RDS + AWS S3 + HTTPS)
+
+Kiến trúc tách thành phần trên AWS gồm:
+- **EC2-App** (`compose.yaml` + `compose.cloud.yaml`): `gateway` (Nginx TLS 80/443 + Let's Encrypt), `web`, `core` (`OUTBOX_MODE=broker-producer`), `redis` (broker/pub-sub), `outbox-worker` (`OUTBOX_MODE=worker`), `mailhog`.
+- **EC2-Agent** (`compose.agent.yaml`): dịch vụ `agent` (`:8090` qua Private IP trong VPC, xác thực HMAC hai chiều `LI-HMAC-SHA256-v1`).
+- **AWS RDS (PostgreSQL + `pgvector`)**: lưu schema `business`, `rag`, `agent_runtime` (`sslmode=require`).
+- **AWS S3**: lưu PDF Public/Private (Block Public Access, đọc qua presigned URL do Core cấp) và bản sao lưu RDS.
+- **Giám sát & Chi phí**: CloudWatch Metrics/Alarms (`CPUUtilization`, `StatusCheckFailed`) kết hợp AWS Budgets.
+
+### 11.1. Khởi chạy / cập nhật trên EC2-App và EC2-Agent
+
+Trên **EC2-App**:
+```bash
+docker compose -f compose.yaml -f compose.cloud.yaml up -d --build --wait
+```
+
+Trên **EC2-Agent**:
+```bash
+docker compose -f compose.agent.yaml up -d --build --wait
+```
+
+CI/CD tự động dùng [workflow `cd.yml`](../../.github/workflows/cd.yml) khi bật Repository Variable `ENABLE_CLOUD_CD=true` (và `ENABLE_AGENT_CD=true` kèm secret `AGENT_EC2_HOST` nếu deploy cả EC2-Agent).
+
+### 11.2. Nạp dữ liệu Public & Private demo (`DEMO-HTHP-0001`) lên Cloud
+
+1. Nạp tài liệu gốc Public (nếu mount sẵn thư mục PDF gốc):
+   ```bash
+   docker compose -f compose.yaml -f compose.cloud.yaml run --rm seed-dev \
+     node dist/cli/bootstrap-dev.js --compose-local --publish-public-originals
+   ```
+2. Nạp hợp đồng Private demo `DEMO-HTHP-0001` vào Core/S3 và index 65 trang vào `rag`:
+   ```bash
+   HANDOFF=$(docker compose -f compose.yaml -f compose.cloud.yaml run --rm seed-dev \
+     node dist/cli/bootstrap-dev.js --compose-local --publish-private-demo | tail -n 1)
+   set -a; source .env; set +a
+   docker compose -f compose.yaml -f compose.cloud.yaml run --rm --entrypoint /bin/sh rag-index -c \
+     "export LIFE_AGENT_RAG_INDEXER_DSN=\"postgresql://rag_indexer:\$(cat /credentials/rag_indexer/password)@${RDS_HOST}:${RDS_PORT:-5432}/${RDS_DB_NAME:-life_insurance}?sslmode=require\"; exec python -m life_agent.corpus --trial evaluation/trial-config.json --private-demo /app/data/private/DEMO-HTHP-0001 --private-handoff '$HANDOFF' --embed-retries 10 --index"
+   ```
+
+### 11.3. Sao lưu RDS lên S3 và đo số liệu thực tế
+
+- **Sao lưu RDS:** Tạo snapshot trực tiếp trên AWS Console (**RDS -> Databases -> Actions -> Take snapshot**), hoặc chạy `pg_dump` qua container `postgres:16-bookworm` rồi upload lên S3.
+- **Thống kê lượt chạy, độ trễ (avg / p95), model calls và token từ RDS (chạy qua container `core`, không cần cài `psql` trên host):**
+  ```bash
+  set -a; source .env; set +a
+  docker compose -f compose.yaml -f compose.cloud.yaml run --rm --no-deps \
+    -e RDS_HOST="$RDS_HOST" -e RDS_MASTER_USER="$RDS_MASTER_USER" \
+    -e RDS_MASTER_PASSWORD="$RDS_MASTER_PASSWORD" -e RDS_DB_NAME="${RDS_DB_NAME:-life_insurance}" \
+    --entrypoint node core -e '
+  const pg = require("pg");
+  const c = new pg.Client({
+    host: process.env.RDS_HOST, port: 5432,
+    database: process.env.RDS_DB_NAME, user: process.env.RDS_MASTER_USER,
+    password: process.env.RDS_MASTER_PASSWORD, ssl: { rejectUnauthorized: false }
+  });
+  const q = `SELECT r.status, count(DISTINCT r.id)::int AS runs,
+    round(avg(extract(epoch from (r.finished_at - r.started_at)))::numeric, 2) AS avg_s,
+    round(percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch from (r.finished_at - r.started_at)))::numeric, 2) AS p95_s,
+    coalesce(sum(CASE WHEN l.kind=\x27model_calls\x27 THEN l.used END),0)::int AS model_calls,
+    coalesce(sum(CASE WHEN l.kind=\x27model_tokens\x27 THEN l.used END),0)::int AS model_tokens
+    FROM business.agent_runs r
+    LEFT JOIN agent_runtime.ledgers l ON l.message_id = r.message_id
+    WHERE r.started_at IS NOT NULL
+    GROUP BY r.status ORDER BY r.status`;
+  c.connect().then(() => c.query(q)).then(r => { console.table(r.rows); return c.end(); });
+  '
+  ```
+
+### 11.4. Sơ đồ AWS thực tế, kết quả đo tải & dự toán chi phí Demo 2.0
+
+```text
+Internet (HTTPS/WSS :443)
+  │
+  ▼
+EC2-App (Nginx Gateway TLS + Next.js Web + NestJS Core + Mailhog)
+  ├── Private VPC (:8090, HMAC LI-HMAC-SHA256-v1) ──▶ EC2-Agent (LangGraph + Retrieval)
+  ├── PostgreSQL SSL (:5432) ─────────────────────────▶ AWS RDS (business, rag, agent_runtime)
+  ├── Presigned URL / S3 API ─────────────────────────▶ AWS S3 (Public/Private PDFs + RDS backups)
+  └── Metrics / Alarms ───────────────────────────────▶ AWS CloudWatch + Budgets
+```
+
+- **Đo tải HTTP qua HTTPS gateway** (50 request, 10 luồng đồng thời tới `/gateway-health`): `50/50` thành công (`0` lỗi), trung bình `740,7 ms`, `p95 = 926,2 ms`.
+- **Đo luồng AI từ AWS RDS**: `34 COMPLETED` (`avg = 5,01 s`, `p95 = 7,35 s`, `62` model calls, `265.458` tokens); kiểm chứng mở PDF Private `DEMO-HTHP-0001` từ S3 (`1.133.829` bytes, khớp SHA-256) và từ chối `404` khi Customer khác truy cập.
+- **Dự toán chi phí vận hành mức Demo/MVP (tháng):**
+  - **2 EC2 (`t3.small`/`t3.medium`) + EBS + Elastic IP:** ~\$20–\$45/tháng (tùy loại instance và giờ bật).
+  - **AWS RDS (`db.t3.micro`/`db.t4g.micro` Single-AZ) + Storage:** ~\$15–\$20/tháng (hoặc trong Free Tier năm đầu).
+  - **AWS S3 + CloudWatch:** <\$1/tháng (dưới ngưỡng 5 GB logs / 10 alarms Free Tier).
+  - **Gemini API (`gemini-3.8-flash` + `gemini-embedding-2`):** tính theo token thực tế (mức thử nghiệm ~265k tokens tiêu tốn dưới \$0,50; đặt AWS Budgets ngưỡng \$20/tháng để kiểm soát chi phí AWS).
