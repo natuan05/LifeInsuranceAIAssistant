@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import json
 import math
+import re
+import socket
 import time
 import urllib.error
 import urllib.request
@@ -297,6 +299,70 @@ DECISION_SCHEMA: dict[str, Any] = {
 }
 
 
+_EVIDENCE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_VERIFIED_REF_RE = re.compile(r"^(?:evidence|core):[A-Za-z0-9_-]{1,64}$")
+_CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def _clean_text(value: Any, max_len: int) -> str | None:
+    if not isinstance(value, str):
+        return None
+    cleaned = _CONTROL_CHARS_RE.sub("", value).strip()
+    return cleaned[:max_len] if cleaned else None
+
+
+def _normalize_citation(raw: Any) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    s = raw.strip().strip("[]").strip()
+    if s.startswith("evidence:"):
+        s = s[len("evidence:"):].strip()
+    return s if _EVIDENCE_ID_RE.match(s) else None
+
+
+def _normalize_verified_ref(raw: Any) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    s = raw.strip().strip("[]").strip()
+    if _VERIFIED_REF_RE.match(s):
+        return s
+    if _EVIDENCE_ID_RE.match(s) and s.startswith("op-"):
+        return f"evidence:{s}" if "-E" in s else f"core:{s}"
+    return None
+
+
+def _sanitize_ticket(raw: Mapping[str, Any]) -> dict[str, Any] | None:
+    req = _clean_text(raw.get("request"), 1000)
+    if not req:
+        return None
+    ctx = _clean_text(raw.get("context"), 1000) or ""
+
+    def str_list(key: str) -> list[str]:
+        items = raw.get(key)
+        if not isinstance(items, list):
+            return []
+        return [s for s in (_clean_text(x, 500) for x in items) if s][:20]
+
+    findings: list[dict[str, Any]] = []
+    for item in (raw.get("verified_findings") or []):
+        if not isinstance(item, dict):
+            continue
+        text = _clean_text(item.get("text"), 500)
+        refs = list(dict.fromkeys(
+            r for r in (_normalize_verified_ref(ref) for ref in (item.get("source_refs") or [])) if r
+        ))[:10]
+        if text and refs:
+            findings.append({"text": text, "source_refs": refs})
+    return {
+        "request": req,
+        "context": ctx,
+        "customer_statements": str_list("customer_statements"),
+        "verified_findings": findings[:20],
+        "attempted_steps": str_list("attempted_steps"),
+        "pending_issues": str_list("pending_issues"),
+    }
+
+
 def _sections_schema(target_field: str, targets: Sequence[Mapping[str, str]], *, verbatim: bool = False) -> dict[str, Any]:
     properties = {
         target_field: {"type": "string", "enum": [target["code"] for target in targets]},
@@ -323,11 +389,23 @@ def envelope_to_decision(envelope: Any) -> tuple[Any, dict[str, Any]]:
     if envelope.get("kind") == "TOOL" and isinstance(envelope.get("tool"), dict):
         tool = envelope["tool"]
         name = tool.get("name")
+        query = _clean_text(tool.get("query"), 500)
+        policy_number = _clean_text(tool.get("policy_number"), 64)
+        if name == "get_contract_overview" and not policy_number:
+            return {"tool": "list_contracts", "arguments": {}}, notes
+        if name == "retrieve_private" and not policy_number:
+            if query:
+                return {"tool": "retrieve_public", "arguments": {"query": query}}, notes
+            return {"tool": "list_contracts", "arguments": {}}, notes
+        if name == "retrieve_private" and not query:
+            return {"tool": "get_contract_overview", "arguments": {"policy_number": policy_number}}, notes
+        if name == "retrieve_public" and not query:
+            return {"tool": "list_contracts", "arguments": {}}, notes
         args: dict[str, Any] = {}
         if name in ("retrieve_public", "retrieve_private"):
-            args["query"] = tool.get("query")
+            args["query"] = query
         if name in ("get_contract_overview", "retrieve_private"):
-            args["policy_number"] = tool.get("policy_number")
+            args["policy_number"] = policy_number
         return {"tool": name, "arguments": args}, notes
     answer = envelope.get("answer")
     if envelope.get("kind") != "ANSWER" or not isinstance(answer, dict):
@@ -338,12 +416,20 @@ def envelope_to_decision(envelope: Any) -> tuple[Any, dict[str, Any]]:
         notes["topic_sections"] = envelope["topic_sections"]
     actions: list[dict[str, Any]] = []
     if isinstance(answer.get("ticket"), dict):
-        actions.append({"type": "PROPOSE_TICKET", "summary": answer["ticket"]})
+        ticket = _sanitize_ticket(answer["ticket"])
+        if ticket:
+            actions.append({"type": "PROPOSE_TICKET", "summary": ticket})
     if isinstance(answer.get("handoff"), dict):
-        actions.append({"type": "PROPOSE_HANDOFF", **answer["handoff"]})
-    citations = list(dict.fromkeys(c for c in answer.get("citations") or [] if isinstance(c, str)))
-    return {"response_type": answer.get("response_type"), "message": answer.get("message"),
-            "citations": [{"evidence_id": c} for c in citations], "actions": actions}, notes
+        subject = _clean_text(answer["handoff"].get("subject"), 180)
+        if subject:
+            reason = _clean_text(answer["handoff"].get("reason"), 1000)
+            actions.append({"type": "PROPOSE_HANDOFF", "subject": subject, "reason": reason})
+    citations = list(dict.fromkeys(
+        cid for cid in (_normalize_citation(c) for c in (answer.get("citations") or [])) if cid
+    ))[:20]
+    message = _clean_text(answer.get("message"), 8000)
+    return {"response_type": answer.get("response_type"), "message": message,
+            "citations": [{"evidence_id": c} for c in citations], "actions": actions[:2]}, notes
 
 
 def render_context(context: Any) -> str:
@@ -366,11 +452,21 @@ def render_context(context: Any) -> str:
 class GeminiModel:
     """ModelAdapter over generateContent with JSON output. Counts input/output/thinking tokens per call."""
 
+    _DEFAULT_FALLBACKS = (
+        "gemini-3-flash-preview",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-flash-lite-latest",
+        "gemini-3.5-flash",
+    )
+
     def __init__(self, config: GenerationConfig, env: Mapping[str, str] | None = None, *,
-                 http: GeminiHttp | None = None, clock: Callable[[], float] = time.monotonic) -> None:
+                 http: GeminiHttp | None = None, clock: Callable[[], float] = time.monotonic,
+                 fallback_models: Sequence[str] | None = None) -> None:
         self.config = config
         self._http = http or GeminiHttp((env or {}).get("GEMINI_API_KEY", ""))
         self._clock = clock
+        self._fallback_models = tuple(fallback_models) if fallback_models is not None else self._DEFAULT_FALLBACKS
         self.latencies_s: list[float] = []
 
     def _generate(self, system: str, user: str, *, schema: Mapping[str, Any] | None,

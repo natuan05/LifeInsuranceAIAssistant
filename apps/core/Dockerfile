@@ -43,6 +43,7 @@ COPY --chown=node:node apps/web/public/fonts/lexend-400.ttf apps/web/public/font
 COPY --chown=node:node data/synthetic/manulife-demo-v1/policies.json data/synthetic/manulife-demo-v1/manifest.json ./data/synthetic/manulife-demo-v1/
 COPY --chown=node:node data/public/manifest-manulife-text.json ./data/public/manifest-manulife-text.json
 COPY --chown=node:node data/public/manulife/text/ ./data/public/manulife/text/
+COPY --chown=node:node data/private/DEMO-HTHP-0001/manifest.json data/private/DEMO-HTHP-0001/Hop-dong-demo-HTHP-0001.md data/private/DEMO-HTHP-0001/Hop-dong-demo-HTHP-0001.pdf ./data/private/DEMO-HTHP-0001/
 USER node
 WORKDIR /app/apps/core
 EXPOSE 4000
@@ -50,5 +51,5 @@ CMD ["node", "dist/main.js"]
 
 FROM seed AS runtime
 USER root
-RUN rm -rf /app/apps/core/dist/cli /app/data/synthetic /app/data/public/manulife
+RUN rm -rf /app/apps/core/dist/cli /app/data/synthetic /app/data/public/manulife /app/data/private
 USER node

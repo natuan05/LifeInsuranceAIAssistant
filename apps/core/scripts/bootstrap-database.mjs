@@ -1,20 +1,35 @@
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
 
-const connection = { host: process.env.PGHOST ?? 'postgres', port: 5432, database: 'life_insurance', user: 'local_owner', password: readFileSync('/credentials/bootstrap/password', 'utf8').trim() };
+const ssl = process.env.PGSSLMODE === 'require' ? { rejectUnauthorized: false } : undefined;
+const user = process.env.PGUSER ?? 'local_owner';
+const password = process.env.PGPASSWORD ?? readFileSync('/credentials/bootstrap/password', 'utf8').trim();
+const connection = { host: process.env.PGHOST ?? 'postgres', port: Number(process.env.PGPORT ?? '5432'), database: process.env.PGDATABASE ?? 'life_insurance', user, password, ssl };
 const client = new pg.Client(connection);
 const roles = { app_migrator: 'migration', core_runtime: 'core', admin_runtime: 'admin', db_viewer: 'viewer', rag_indexer: 'rag_indexer', rag_retriever: 'rag_retriever', agent_migrator: 'agent_migrator', agent_runtime: 'agent_runtime' };
 const literal = value => `'${value.replace(/'/g, "''")}'`;
 try {
   await client.connect();
   await client.query('BEGIN');
+  const [{ rolsuper }] = (await client.query('SELECT rolsuper FROM pg_roles WHERE rolname = current_user')).rows;
   for (const [role, directory] of Object.entries(roles)) {
-    const password = readFileSync(`/credentials/${directory}/password`, 'utf8').trim();
+    const rolePassword = readFileSync(`/credentials/${directory}/password`, 'utf8').trim();
     const exists = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role]);
-    if (!exists.rowCount) await client.query(`CREATE ROLE ${role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD ${literal(password)}`);
+    if (!exists.rowCount) {
+      await client.query(
+        rolsuper
+          ? `CREATE ROLE ${role} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD ${literal(rolePassword)}`
+          : `CREATE ROLE ${role} LOGIN PASSWORD ${literal(rolePassword)}`
+      );
+    }
     // Do not silently rotate an existing role's password at application startup.
-    await client.query(`ALTER ROLE ${role} NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION`);
+    if (rolsuper) {
+      await client.query(`ALTER ROLE ${role} NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION`);
+    }
     await client.query(`GRANT CONNECT ON DATABASE life_insurance TO ${role}`);
+  }
+  if (user !== 'local_owner' && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(user)) {
+    await client.query(`GRANT app_migrator, agent_migrator TO "${user}"`);
   }
   await client.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
   await client.query('GRANT CREATE ON DATABASE life_insurance TO app_migrator');

@@ -35,3 +35,10 @@ data/public/manulife/text/**
 !data/public/manulife/text/*/
 data/public/manulife/text/*/**
 !data/public/manulife/text/*/*.md
+!data/private/
+data/private/**
+!data/private/DEMO-HTHP-0001/
+data/private/DEMO-HTHP-0001/**
+!data/private/DEMO-HTHP-0001/manifest.json
+!data/private/DEMO-HTHP-0001/Hop-dong-demo-HTHP-0001.md
+!data/private/DEMO-HTHP-0001/Hop-dong-demo-HTHP-0001.pdf

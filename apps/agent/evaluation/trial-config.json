@@ -50,7 +50,7 @@
   "thinking_level": "low",
   "max_output_tokens": 4096,
   "temperature": null,
-  "timeout_s": 45
+  "timeout_s": 15
  },
  "agent": {
   "graph_version": "graph-0.1",

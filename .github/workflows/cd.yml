@@ -1,0 +1,44 @@
+name: Deploy Cloud (EC2)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: vars.ENABLE_CLOUD_CD == 'true'
+    steps:
+      - name: Deploy to AWS EC2 App via SSH
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            cd ~/LifeInsuranceAIAssistant
+            git pull origin main
+            docker compose -f compose.yaml -f compose.cloud.yaml up -d --build --wait
+            docker image prune -f
+
+  deploy-agent:
+    runs-on: ubuntu-latest
+    if: vars.ENABLE_CLOUD_CD == 'true' && vars.ENABLE_AGENT_CD == 'true'
+    steps:
+      - name: Deploy to AWS EC2 Agent via SSH
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.AGENT_EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            cd ~/LifeInsuranceAIAssistant
+            git pull origin main
+            docker compose -f compose.agent.yaml up -d --build --wait
+            docker image prune -f

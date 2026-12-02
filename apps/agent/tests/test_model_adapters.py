@@ -158,6 +158,37 @@ def test_offline_document_embedding_waits_out_outages_but_queries_never_retry():
         adapter.embed_query("q", emb_config())  # retrieval falls back to keyword-only instead
 
 
+def test_envelope_sanitizes_citations_handoff_and_null_tool_args():
+    answer = {**TOOL, "kind": "ANSWER", "tool": None, "answer": {
+        "response_type": "ANSWER", "message": "Chi tiết hợp đồng.",
+        "citations": ["[op-1-E1]", "evidence:op-1-E2", "core:op-3", "message:m1", "op-1-E1"],
+        "handoff": {"subject": "Cần Staff hỗ trợ", "reason": "   "}, "ticket": None}}
+    decision, _ = envelope_to_decision(answer)
+    assert contracts.is_valid("AgentDecision", decision)
+    assert decision["citations"] == [{"evidence_id": "op-1-E1"}, {"evidence_id": "op-1-E2"}]
+    assert decision["actions"] == [{"type": "PROPOSE_HANDOFF", "subject": "Cần Staff hỗ trợ", "reason": None}]
+
+    d1, _ = envelope_to_decision({**TOOL, "tool": {"name": "get_contract_overview", "query": None, "policy_number": None}})
+    assert d1 == {"tool": "list_contracts", "arguments": {}} and contracts.is_valid("AgentDecision", d1)
+
+    d2, _ = envelope_to_decision({**TOOL, "tool": {"name": "retrieve_private", "query": "quyền lợi", "policy_number": None}})
+    assert d2 == {"tool": "retrieve_public", "arguments": {"query": "quyền lợi"}} and contracts.is_valid("AgentDecision", d2)
+
+    d3, _ = envelope_to_decision({**TOOL, "tool": {"name": "retrieve_private", "query": None, "policy_number": "BH-2026-01002"}})
+    assert d3 == {"tool": "get_contract_overview", "arguments": {"policy_number": "BH-2026-01002"}} and contracts.is_valid("AgentDecision", d3)
+
+    t_ans = {**TOOL, "kind": "ANSWER", "tool": None, "answer": {
+        "response_type": "ANSWER", "message": "Tôi đề xuất tạo phiếu hỗ trợ.", "citations": [], "handoff": None,
+        "ticket": {
+            "request": "Điều chỉnh người thụ hưởng BH-2026-01002", "context": None,
+            "customer_statements": ["Khách yêu cầu sửa người thụ hưởng", ""],
+            "verified_findings": [{"text": "Có hợp đồng", "source_refs": ["op-3"]}, {"text": "Thiếu ref", "source_refs": []}],
+            "attempted_steps": [], "pending_issues": ["Cần Staff xác minh"]}}}
+    t_dec, _ = envelope_to_decision(t_ans)
+    assert contracts.is_valid("AgentDecision", t_dec)
+    assert t_dec["actions"][0]["summary"]["verified_findings"] == [{"text": "Có hợp đồng", "source_refs": ["core:op-3"]}]
+
+
 _PROVIDER_DETAIL = "mock-provider-body-never-expose"
 _ANSWER = {**TOOL, "kind": "ANSWER", "tool": None, "answer": {
     "response_type": "ANSWER", "message": "Đã nhận câu hỏi.", "citations": [], "handoff": None, "ticket": None,

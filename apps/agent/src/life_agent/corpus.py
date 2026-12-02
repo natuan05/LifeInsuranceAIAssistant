@@ -20,7 +20,7 @@ import sys
 import unicodedata
 import uuid
 from collections import Counter
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Protocol, Sequence
 
@@ -817,6 +817,90 @@ def prepare_private_fixture(directory: Path, config: CorpusConfig, *, repo_root:
         owner_customer_id=contract["owner_customer"]["proposed_uuid"])
 
 
+def prepare_private_demo(directory: Path, handoff: Mapping[str, Any], config: CorpusConfig,
+                         *, repo_root: Path = REPO_ROOT) -> PreparedVersion:
+    """Prepare the de-identified/demo Private contract using Core handoff IDs (docs/agent/data-embedding-handoff.md §4)."""
+    required_keys = ("access_scope", "policy_number", "policy_id", "owner_customer_id",
+                     "document_id", "document_version", "pdf_version_id", "pdf_sha256", "markdown_sha256")
+    missing = [k for k in required_keys if not handoff.get(k)]
+    if missing or handoff.get("access_scope") != "PRIVATE_POLICY":
+        raise CorpusError("invalid Core private handoff metadata")
+    directory = Path(directory)
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("access_scope") != "PRIVATE_POLICY" or \
+            manifest.get("policy_number") != handoff["policy_number"] or \
+            manifest.get("document_version") != handoff["document_version"]:
+        raise CorpusError("private demo manifest does not match Core handoff")
+    md_entry = next((f for f in manifest.get("files", []) if str(f.get("path", "")).endswith(".md")), None)
+    pdf_entry = next((f for f in manifest.get("files", []) if str(f.get("path", "")).endswith(".pdf")), None)
+    if not md_entry or not pdf_entry:
+        raise CorpusError("private demo manifest must list both Markdown and PDF files")
+    md_path = directory / md_entry["path"]
+    pdf_path = directory / pdf_entry["path"]
+    md_bytes = md_path.read_bytes()
+    pdf_bytes = pdf_path.read_bytes()
+    md_sha256 = hashlib.sha256(md_bytes).hexdigest()
+    pdf_sha256 = hashlib.sha256(pdf_bytes).hexdigest()
+    if md_sha256 != md_entry["sha256"] or md_sha256 != handoff["markdown_sha256"] or \
+            pdf_sha256 != pdf_entry["sha256"] or pdf_sha256 != handoff["pdf_sha256"]:
+        raise CorpusError("private demo file checksum differs from manifest or Core handoff")
+
+    text = unicodedata.normalize("NFC", md_bytes.decode("utf-8")).replace("\r\n", "\n")
+    start = text.find('<a id="pdf-page-1"></a>')
+    if start < 0:
+        raise CorpusError("private demo Markdown missing pdf-page-1 anchor")
+    body = re.sub(r">\s+<", "><", text[start:])
+    page_count = int(manifest.get("pdf_page_count") or 0)
+    if page_count <= 0:
+        raise CorpusError("private demo manifest missing pdf_page_count")
+    anchors = [int(m.group(1)) for m in re.finditer(r'<a id="pdf-page-(\d+)"></a>', body)]
+    if anchors != list(range(1, page_count + 1)):
+        raise CorpusError(f"private demo anchors mismatch: expected 1..{page_count}, got {len(anchors)}")
+
+    demo_cfg = replace(
+        config,
+        config_id="private-demo-page-v1",
+        dataset_version=str(handoff["document_version"]),
+        parent_max_chars=max(config.parent_max_chars, 8000),
+        allow_unapproved=True,
+    )
+    blocks = parse_blocks(body)
+    try:
+        rel = str(md_path.resolve().relative_to(repo_root.resolve())).replace("\\", "/")
+    except ValueError:
+        rel = md_entry["path"]
+    policy_number = str(handoff["policy_number"])
+    product = {"code": "PUB-HTHP-GTBV-V2", "name": "Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ", "role": "MAIN", "option": None}
+    return PreparedVersion(
+        document_id=str(handoff["document_id"]),
+        document_version=str(handoff["document_version"]),
+        title=f"Hợp đồng {policy_number} – Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ"[:255],
+        document_type="CONTRACT",
+        access_scope="PRIVATE_POLICY",
+        product=product,
+        source={
+            "relative_path": rel,
+            "sha256": pdf_sha256,
+            "output_markdown": rel,
+            "output_sha256": md_sha256,
+            "document_title": f"Hợp đồng {policy_number}",
+            "dataset_id": manifest["dataset_id"],
+            "dataset_version": str(handoff["document_version"]),
+            "pdf_version_id": str(handoff["pdf_version_id"]),
+            "synthetic": bool(manifest.get("synthetic", False)),
+        },
+        approval={"status": "private_demo_explicit_cloud", "human_approved": bool(manifest.get("human_approved", False))},
+        dataset_version=demo_cfg.dataset_version,
+        corpus_config=demo_cfg,
+        blocks=blocks,
+        source_issues=[],
+        boilerplate_removed=0,
+        page_count=page_count,
+        policy_id=str(handoff["policy_id"]),
+        owner_customer_id=str(handoff["owner_customer_id"]),
+    )
+
+
 def prepare_corpus(manifest: Mapping[str, Any], config: CorpusConfig, *, repo_root: Path = REPO_ROOT
                    ) -> list[tuple[PreparedVersion, RefReport]]:
     out = []
@@ -848,14 +932,20 @@ def corpus_summary(prepared: Iterable[tuple[PreparedVersion, RefReport]]) -> dic
 def _main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Prepare (and optionally index) the Public corpus and the synthetic "
                                                  "Private fixture offline.")
-    parser.add_argument("--manifest", required=True, type=Path)
+    parser.add_argument("--manifest", type=Path)
     parser.add_argument("--trial", required=True, type=Path, help="approved trial configuration JSON")
     parser.add_argument("--out", type=Path, help="write chunk JSONL here (outside the repository)")
     parser.add_argument("--index", action="store_true", help="embed and write to rag (needs indexer credential)")
     parser.add_argument("--env-file", type=Path)
     parser.add_argument("--embed-retries", type=int, default=4, help="retries per batch on provider outage (offline)")
     parser.add_argument("--private-fixture", type=Path, help="also prepare/index a synthetic Private fixture directory")
+    parser.add_argument("--private-demo", type=Path, help="prepare/index a Private demo directory with Core handoff JSON")
+    parser.add_argument("--private-handoff", type=str, help="Core handoff JSON string or file path for --private-demo")
     args = parser.parse_args(argv)
+    if not args.manifest and not args.private_demo:
+        parser.error("at least one of --manifest or --private-demo is required")
+    if args.private_demo and not args.private_handoff:
+        parser.error("--private-handoff is required when --private-demo is set")
     out = args.out.resolve() if args.out else None
     if out is not None and out.is_relative_to(REPO_ROOT.resolve()):
         # Host tool output stays outside the checkout (AGENTS.md); refused before any work or provider call.
@@ -864,12 +954,20 @@ def _main(argv: Sequence[str] | None = None) -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     trial = json.loads(args.trial.read_text(encoding="utf-8"))
     config = CorpusConfig.from_mapping(trial["corpus"])
-    manifest = load_manifest(args.manifest)
-    inv = inventory(manifest)
-    prepared = prepare_corpus(manifest, config)
+    inv: dict[str, Any] = {}
+    prepared: list[tuple[PreparedVersion, RefReport]] = []
+    if args.manifest:
+        manifest = load_manifest(args.manifest)
+        inv = inventory(manifest)
+        prepared.extend(prepare_corpus(manifest, config))
     if args.private_fixture:
         private = prepare_private_fixture(args.private_fixture, config)
         prepared.append((private, resolve_refs(build_chunks(private))))
+    if args.private_demo:
+        raw_handoff = args.private_handoff.strip()
+        handoff_text = raw_handoff if raw_handoff.startswith("{") else Path(raw_handoff).read_text(encoding="utf-8")
+        private_demo = prepare_private_demo(args.private_demo, json.loads(handoff_text), config)
+        prepared.append((private_demo, resolve_refs(build_chunks(private_demo))))
     summary = corpus_summary(prepared)
     print(json.dumps({"inventory": inv, "summary": summary["totals"], "refs": summary["refs"]}, ensure_ascii=False))
     if out is not None:
@@ -883,6 +981,8 @@ def _main(argv: Sequence[str] | None = None) -> int:
         from .model import EmbeddingConfig, GeminiEmbedding
         env = load_env(args.env_file)
         emb_cfg = EmbeddingConfig.from_mapping(trial["embedding"])
+        if args.private_demo:
+            emb_cfg = replace(emb_cfg, batch_size=min(emb_cfg.batch_size, 25))
         embedder = GeminiEmbedding(env, document_retries=args.embed_retries)
         writer = PgIndexWriter(require(env, "LIFE_AGENT_RAG_INDEXER_DSN"), embedder, emb_cfg)
         for version, _ in prepared:

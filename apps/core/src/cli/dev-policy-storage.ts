@@ -7,10 +7,10 @@ export interface FixtureStorage { bucket: string; ensure(key: string, body: Buff
 export function localFixtureStorage(): FixtureStorage & { close(): void } {
   const bucket = process.env.STORAGE_BUCKET ?? 'life-insurance-documents';
   if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket)) throw new Error('Invalid local fixture bucket.');
-  const s3 = new S3Client({ endpoint: 'http://minio:9000', region: process.env.STORAGE_REGION ?? 'ap-southeast-1',
+  const s3 = new S3Client({ endpoint: process.env.STORAGE_INTERNAL_ENDPOINT ?? 'http://minio:9000', region: process.env.STORAGE_REGION ?? 'ap-southeast-1',
     forcePathStyle: true, maxAttempts: 1, credentials: {
-      accessKeyId: readFileSync('/credentials/storage-writer/access-key', 'utf8').trim(),
-      secretAccessKey: readFileSync('/credentials/storage-writer/secret-key', 'utf8').trim(),
+      accessKeyId: process.env.STORAGE_ACCESS_KEY?.trim() || readFileSync('/credentials/storage-writer/access-key', 'utf8').trim(),
+      secretAccessKey: process.env.STORAGE_SECRET_KEY?.trim() || readFileSync('/credentials/storage-writer/secret-key', 'utf8').trim(),
     } });
   function status(error: unknown) {
     return error && typeof error === 'object' && '$metadata' in error ? (error.$metadata as { httpStatusCode?: number }).httpStatusCode : undefined;

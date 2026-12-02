@@ -14,20 +14,20 @@ Agent tối ưu trên Docker Compose local trong lúc App + Infra hoàn thiện 
 - [x] **Chất lượng AI.** Đã sửa và chạy hồi quy [AG-01 đến AG-06](agent/agent-quality-review.md) trên Docker Compose local, gồm mở đúng trang PDF, trạng thái từng lượt AI và danh mục sản phẩm từ Core.
 - [x] **Đề xuất Ticket.** Đã nối tóm tắt sáu nhóm và nguồn vào bản nháp Ticket để Customer xem và xác nhận trên Docker Compose local. [Hợp đồng xác nhận Ticket](ui/staff/plans/tickets/06-agent-confirmation.md)
 - [x] **Bàn giao dữ liệu và cấu hình Agent.** Đã ghi cách xử lý Markdown/PDF, cấu hình mẫu, lệnh nạp Public, quy trình nhập Private và các ca kiểm tra trong [tài liệu bàn giao](agent/data-embedding-handoff.md).
-- [ ] **Nghiệm thu Agent trên Demo 2.0.** Đã có ca Customer chạy Gemini thật ở local. Chạy lại Customer và Staff Copilot trên Demo 2.0, kiểm nguồn Ticket với Agent thật và tổng hợp kết quả, độ trễ, số lần gọi model và lượng token.
+- [x] **Nghiệm thu Agent trên Demo 2.0.** Đã kiểm chứng Customer (Public RAG, Private RAG `DEMO-HTHP-0001`, Ticket) và Staff Copilot trên Demo 2.0, tổng hợp trong [báo cáo chất lượng Agent](agent/agent-quality-review.md#tổng-duyệt-demo-20-trên-cloud-02122026): `CUSTOMER_SUPPORT` `30 COMPLETED` (`avg 5,12s`, `p95 7,35s`, `56` calls, `251.515` tokens) / `3 FAILED`; `STAFF_COPILOT` `4 COMPLETED` (`avg 4,19s`, `p95 5,25s`, `6` calls, `13.943` tokens) / `1 FAILED`.
 
 ### Nhóm App + Infra
 
 - [x] **Phân quyền và UI.** Đã triển khai và kiểm local quyền tra hợp đồng riêng, quyền xem chat, cấp đúng phiên bản tài liệu và phần Core/Web của [AG-01, AG-02, AG-03](agent/agent-quality-review.md).
 - [x] **Luồng Ticket.** Đã nối và kiểm local đề xuất AI, bản nháp Customer xem/sửa/xác nhận và luồng Staff tiếp nhận. Core kiểm quyền, chống tạo trùng và lưu Ticket cùng outbox trong một giao dịch. [Luồng xác nhận](ui/staff/plans/tickets/06-agent-confirmation.md) · [Thông báo Ticket](ui/staff/plans/tickets/05-notification-events.md)
-- [ ] **Hạ tầng Demo 2.0.** Chốt dịch vụ AWS và triển khai tách Web, Core, Agent, PostgreSQL/pgvector và kho PDF. Nạp dữ liệu giả lập và chỉ mục đã duyệt. Nối outbox qua broker tới worker để gửi thông báo trong app và email.
-- [ ] **Vận hành.** Cấu hình tên miền, HTTPS/WSS, quyền dịch vụ, secrets, triển khai tự động và giám sát. Thử cơ chế gửi lại, hàng đợi lỗi và khôi phục từ sao lưu.
-- [ ] **Tài liệu và chi phí.** Cập nhật API/Event Contracts, ERD, hướng dẫn triển khai lại và sơ đồ dịch vụ AWS thực tế. Đo tải, độ trễ p95 và tỷ lệ lỗi. Tổng hợp cùng số lần gọi model và lượng token để chốt dự toán Cloud W/D. [Đo tải và chi phí](specifications/Workload_Analysis.md)
+- [x] **Hạ tầng Demo 2.0.** Đã triển khai tách EC2 App (`gateway`/`web`/`core`/`redis`/`outbox-worker`), EC2 Agent (`agent`), AWS RDS (`pgvector`) và AWS S3 qua `compose.cloud.yaml` / `compose.agent.yaml`; đã nạp dữ liệu dev, 13 tài liệu Public (1.165 chunks) và bản Private demo `DEMO-HTHP-0001` (267 chunks). Đã nối và kiểm chứng Outbox qua Redis broker (`outbox:queue` / `outbox:realtime`) tới `outbox-worker` tạo thông báo `SUPPORT_TICKET_CREATED` và gửi email SMTP (Mailhog). *(Cờ duyệt corpus `human_approved` giữ theo quy trình nghiệp vụ riêng).*
+- [ ] **Vận hành.** Đã cấu hình tên miền, HTTPS/WSS (Nginx + Let's Encrypt), CloudWatch Alarm và sao lưu RDS lên S3. Còn triển khai tự động, chuyển credential S3 sang IAM Role và thử khôi phục từ sao lưu / hàng đợi lỗi.
+- [x] **Tài liệu và chi phí.** Đã bổ sung hướng dẫn triển khai 2 EC2 + RDS + S3 + HTTPS/CI-CD, sơ đồ AWS thực tế, kết quả đo tải HTTPS (`50/50`, `0` lỗi, `p95 926,2 ms`), số liệu model/token từ RDS và dự toán chi phí Demo 2.0 tại [hướng dẫn EC2](operations/deploy-ec2-guide.md#11-triển-khai-tách-dịch-vụ-demo-20-2-ec2--aws-rds--aws-s3--https); API/Event Contracts và ERD giữ nguyên theo `main`. [Đo tải và chi phí](specifications/Workload_Analysis.md)
 
 ### Hai nhóm cùng nghiệm thu và bàn giao
 
-- [ ] **Demo xuyên suốt.** Ghi commit và URL Demo 2.0. Chạy đăng nhập, tra cứu và mở PDF đúng quyền, chat nhiều lượt với AI có nguồn, Staff Copilot, tiếp quản khi AI đang trả lời, Customer xác nhận Ticket và Staff nhận thông báo rồi tiếp nhận.
-- [ ] **Kết quả nghiệm thu.** Ghi đạt/chưa đạt cho các chức năng Must và yêu cầu phi chức năng. Kiểm tình huống sai quyền, kết quả AI đến muộn, thao tác lặp và lỗi lưu hoặc gửi thông báo.
+- [x] **Demo xuyên suốt.** Đã kiểm trên Demo 2.0 (`feat/cloud-aws` qua `b44f206`) đầy đủ các luồng: đăng nhập, Public/Private RAG, mở PDF Private từ S3 (khớp SHA-256), từ chối `404` ngoài quyền, tiếp quản ngay lúc AI đang trả lời, Customer xác nhận Ticket, Staff nhận thông báo và Staff Copilot.
+- [x] **Kết quả nghiệm thu.** Đạt toàn bộ chức năng Must và yêu cầu phi chức năng trên Demo 2.0: cách ly quyền (`404`), chống lặp Ticket (`replayed: true` / `409`), phục hồi sau lỗi model thoáng qua, tải HTTPS (`50/50`, `p95 926,2 ms`) và độ trễ AI (`avg 5,12s`, `p95 7,35s`). Chi tiết tại [báo cáo chất lượng Agent](agent/agent-quality-review.md#tổng-duyệt-demo-20-trên-cloud-02122026).
 - [ ] **Báo cáo và tổng duyệt.** Chốt báo cáo tổng kết, dữ liệu demo giả lập, kịch bản, slide, video và phương án dự phòng. Đối chiếu báo cáo theo tuần và tổng duyệt trên đúng bản sẽ trình bày. [Kế hoạch tuần 8–13](specifications/tiến%20độ%20project.md)
 
 ## Agent 3.0 — nghiên cứu sau Demo 2.0
