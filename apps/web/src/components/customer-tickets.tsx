@@ -83,6 +83,17 @@ function CustomerTicketPanel({
   }, [initialTicketId, onTicketOpened]);
   const [ticketDetail, setTicketDetail] = useState<CustomerTicketDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const detailDialog = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!selectedTicketId) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    detailDialog.current?.focus();
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); setSelectedTicketId(null); }
+    };
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('keydown', escape); if (previous?.isConnected) previous.focus(); };
+  }, [selectedTicketId]);
 
   // Create Modal
   const intent = useRef<CustomerTicketIntent | null>(null);
@@ -367,7 +378,7 @@ function CustomerTicketPanel({
       )}
 
       <nav aria-label="Ticket pagination" className="tw:flex tw:items-center tw:justify-between tw:text-sm">
-        <span>{total} tickets ? Page {page}</span>
+        <span>{total} tickets · Page {page}</span>
         <button type="button" disabled={loading || page <= 1} onClick={() => setPage(value => value - 1)}>Previous</button>
         <button type="button" disabled={loading || page * 10 >= total} onClick={() => setPage(value => value + 1)}>Next</button>
       </nav>
@@ -376,87 +387,95 @@ function CustomerTicketPanel({
         <div
           role="dialog"
           aria-label="Ticket details"
+          ref={detailDialog}
+          tabIndex={-1}
           aria-modal="true"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setSelectedTicketId(null);
+          }}
           className="tw:fixed tw:inset-0 tw:bg-slate-900/40 tw:backdrop-blur-xs tw:z-50 tw:flex tw:items-center tw:justify-center tw:p-4"
         >
-          <div className="tw:bg-white tw:rounded-2xl tw:max-w-lg tw:w-full tw:shadow-2xl tw:overflow-hidden tw:border tw:border-slate-200 tw:space-y-4 tw:p-6 tw:animate-in tw:fade-in-50">
-            <div className="tw:flex tw:items-center tw:justify-between tw:border-b tw:border-slate-100 tw:pb-3">
-              <div>
+          <div className="tw:bg-white tw:rounded-2xl tw:max-w-lg tw:w-full tw:max-h-[90dvh] tw:flex tw:flex-col tw:shadow-2xl tw:overflow-hidden tw:border tw:border-slate-200 tw:animate-in tw:fade-in-50">
+            <div className="tw:shrink-0 tw:flex tw:items-start tw:justify-between tw:gap-3 tw:border-b tw:border-slate-100 tw:px-6 tw:pt-6 tw:pb-3">
+              <div className="tw:min-w-0">
                 <span className="tw:font-mono tw:font-bold tw:text-xs tw:text-emerald-700">
                   {ticketDetail?.ticketCode || 'Ticket details'}
                 </span>
-                <h3 className="tw:text-sm tw:font-bold tw:text-slate-900 tw:mt-0.5">
+                <h3 className="tw:text-sm tw:font-bold tw:text-slate-900 tw:mt-0.5 tw:break-words">
                   {ticketDetail?.title || 'Loading...'}
                 </h3>
               </div>
               <button
                 type="button"
+                aria-label="Close ticket details"
                 onClick={() => setSelectedTicketId(null)}
-                className="tw:text-slate-400 tw:hover:text-slate-600 tw:p-1 tw:rounded-lg tw:cursor-pointer"
+                className="tw:shrink-0 tw:text-slate-400 tw:hover:text-slate-600 tw:p-1 tw:rounded-lg tw:cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
-            {detailLoading ? (
-              <div className="tw:py-8 tw:text-center tw:text-xs tw:text-slate-500">
-                <div className="tw:inline-block tw:w-5 tw:h-5 tw:border-2 tw:border-emerald-600 tw:border-t-transparent tw:rounded-full tw:animate-spin tw:mb-2" />
-                <p>Loading ticket details...</p>
-              </div>
-            ) : ticketDetail && ticketDetail.id === selectedTicketId ? (
-              <div className="tw:space-y-3 tw:text-xs">
-                <div className="tw:bg-slate-50 tw:p-3.5 tw:rounded-xl tw:border tw:border-slate-200/70 tw:space-y-2">
-                  <div className="tw:flex tw:items-center tw:justify-between">
-                    <span className="tw:text-slate-400 tw:font-medium">Status:</span>
-                    <span
-                      className={`tw:px-2.5 tw:py-0.5 tw:rounded-full tw:text-[11px] tw:font-bold tw:border ${
-                        statusStyles[ticketDetail.status]?.style || ''
-                      }`}
-                    >
-                      {statusStyles[ticketDetail.status]?.label || ticketDetail.status}
-                    </span>
-                  </div>
-
-                  {ticketDetail.policyNumber && (
+            <div className="tw:min-h-0 tw:flex-1 tw:overflow-y-auto tw:px-6 tw:py-4">
+              {detailLoading ? (
+                <div className="tw:py-8 tw:text-center tw:text-xs tw:text-slate-500">
+                  <div className="tw:inline-block tw:w-5 tw:h-5 tw:border-2 tw:border-emerald-600 tw:border-t-transparent tw:rounded-full tw:animate-spin tw:mb-2" />
+                  <p>Loading ticket details...</p>
+                </div>
+              ) : ticketDetail && ticketDetail.id === selectedTicketId ? (
+                <div className="tw:space-y-3 tw:text-xs">
+                  <div className="tw:bg-slate-50 tw:p-3.5 tw:rounded-xl tw:border tw:border-slate-200/70 tw:space-y-2">
                     <div className="tw:flex tw:items-center tw:justify-between">
-                      <span className="tw:text-slate-400 tw:font-medium">Related policy:</span>
-                      <span className="tw:font-mono tw:font-semibold tw:text-slate-800">
-                        {ticketDetail.policyNumber}
+                      <span className="tw:text-slate-400 tw:font-medium">Status:</span>
+                      <span
+                        className={`tw:px-2.5 tw:py-0.5 tw:rounded-full tw:text-[11px] tw:font-bold tw:border ${
+                          statusStyles[ticketDetail.status]?.style || ''
+                        }`}
+                      >
+                        {statusStyles[ticketDetail.status]?.label || ticketDetail.status}
                       </span>
                     </div>
-                  )}
 
-                  <div className="tw:flex tw:items-center tw:justify-between">
-                    <span className="tw:text-slate-400 tw:font-medium">Created:</span>
-                    <span className="tw:text-slate-700">
-                      {new Date(ticketDetail.createdAt).toLocaleString('en-GB')}
-                    </span>
+                    {ticketDetail.policyNumber && (
+                      <div className="tw:flex tw:items-center tw:justify-between">
+                        <span className="tw:text-slate-400 tw:font-medium">Related policy:</span>
+                        <span className="tw:font-mono tw:font-semibold tw:text-slate-800">
+                          {ticketDetail.policyNumber}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="tw:flex tw:items-center tw:justify-between">
+                      <span className="tw:text-slate-400 tw:font-medium">Created:</span>
+                      <span className="tw:text-slate-700">
+                        {new Date(ticketDetail.createdAt).toLocaleString('en-GB')}
+                      </span>
+                    </div>
+
+                    {ticketDetail.assignedStaff && (
+                      <div className="tw:flex tw:items-center tw:justify-between">
+                        <span className="tw:text-slate-400 tw:font-medium">Assigned staff:</span>
+                        <span className="tw:font-semibold tw:text-slate-800">
+                          {ticketDetail.assignedStaff.fullName}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
-                  {ticketDetail.assignedStaff && (
-                    <div className="tw:flex tw:items-center tw:justify-between">
-                      <span className="tw:text-slate-400 tw:font-medium">Assigned staff:</span>
-                      <span className="tw:font-semibold tw:text-slate-800">
-                        {ticketDetail.assignedStaff.fullName}
-                      </span>
+                  {/* Confirmed / Manual Content */}
+                  {ticketDetail.confirmedContent && (
+                    <div className="tw:bg-white tw:border tw:border-slate-200 tw:rounded-xl tw:p-3.5 tw:space-y-1.5">
+                      <span className="tw:text-slate-400 tw:font-medium tw:block">Saved request content:</span>
+                      <p className="tw:text-slate-700 tw:whitespace-pre-line tw:leading-relaxed tw:break-words">
+                        {(ticketDetail.confirmedContent.description as string) || (ticketDetail.confirmedContent.title as string) || 'No description'}
+                      </p>
+                      <TicketHandoffSummary handoff={ticketDetail.confirmedContent.handoff} />
                     </div>
                   )}
                 </div>
+              ) : null}
+            </div>
 
-                {/* Confirmed / Manual Content */}
-                {ticketDetail.confirmedContent && (
-                  <div className="tw:bg-white tw:border tw:border-slate-200 tw:rounded-xl tw:p-3.5 tw:space-y-1.5">
-                    <span className="tw:text-slate-400 tw:font-medium tw:block">Saved request content:</span>
-                    <p className="tw:text-slate-700 tw:whitespace-pre-line tw:leading-relaxed">
-                      {(ticketDetail.confirmedContent.description as string) || (ticketDetail.confirmedContent.title as string) || 'No description'}
-                    </p>
-                    <TicketHandoffSummary handoff={ticketDetail.confirmedContent.handoff} />
-                  </div>
-                )}
-              </div>
-            ) : null}
-
-            <div className="tw:flex tw:items-center tw:justify-between tw:pt-3 tw:border-t tw:border-slate-100">
+            <div className="tw:shrink-0 tw:flex tw:items-center tw:justify-between tw:px-6 tw:pt-3 tw:pb-6 tw:border-t tw:border-slate-100">
               <button
                 type="button"
                 onClick={() => {
@@ -488,8 +507,8 @@ function CustomerTicketPanel({
           aria-modal="true"
           className="tw:fixed tw:inset-0 tw:bg-slate-900/40 tw:backdrop-blur-xs tw:z-50 tw:flex tw:items-center tw:justify-center tw:p-4"
         >
-          <div className="tw:bg-white tw:rounded-2xl tw:max-w-md tw:max-h-[90dvh] tw:overflow-y-auto tw:w-full tw:shadow-2xl tw:overflow-hidden tw:border tw:border-slate-200 tw:space-y-4 tw:p-6 tw:animate-in tw:fade-in-50">
-            <div className="tw:flex tw:items-center tw:justify-between tw:border-b tw:border-slate-100 tw:pb-3">
+          <div className="tw:bg-white tw:rounded-2xl tw:max-w-md tw:max-h-[90dvh] tw:w-full tw:flex tw:flex-col tw:shadow-2xl tw:overflow-hidden tw:border tw:border-slate-200 tw:animate-in tw:fade-in-50">
+            <div className="tw:shrink-0 tw:flex tw:items-center tw:justify-between tw:border-b tw:border-slate-100 tw:px-6 tw:pt-6 tw:pb-3">
               <div>
                 <h3 className="tw:text-sm tw:font-bold tw:text-slate-900">New support ticket</h3>
                 <p className="tw:text-xs tw:text-slate-500 tw:mt-0.5">Your ticket will start with status Open.</p>
@@ -504,50 +523,52 @@ function CustomerTicketPanel({
               </button>
             </div>
 
-            {submitError && (
-              <div role="alert" className="tw:p-3 tw:rounded-xl tw:bg-red-50 tw:border tw:border-red-200 tw:text-xs tw:text-red-700">
-                {submitError}
-                {unresolved && !submitting && <button type="button" onClick={() => { intent.current = null; setUnresolved(false); setSubmitError(null); setNewSubject(''); setNewDesc(''); setSelectedPolicyId(''); }} className="tw:block tw:mt-2 tw:underline">Start a different request (the previous request may still complete)</button>}
-              </div>
-            )}
+            <div className="tw:min-h-0 tw:flex-1 tw:overflow-y-auto tw:px-6 tw:py-4 tw:space-y-4">
+              {submitError && (
+                <div role="alert" className="tw:p-3 tw:rounded-xl tw:bg-red-50 tw:border tw:border-red-200 tw:text-xs tw:text-red-700">
+                  {submitError}
+                  {unresolved && !submitting && <button type="button" onClick={() => { intent.current = null; setUnresolved(false); setSubmitError(null); setNewSubject(''); setNewDesc(''); setSelectedPolicyId(''); }} className="tw:block tw:mt-2 tw:underline">Start a different request (the previous request may still complete)</button>}
+                </div>
+              )}
 
-            <div className="tw:space-y-3 tw:text-xs">
-              <CustomerTicketPolicySelect value={selectedPolicyId} onChange={setSelectedPolicyId} disabled={unresolved || blocked} />
+              <div className="tw:space-y-3 tw:text-xs">
+                <CustomerTicketPolicySelect value={selectedPolicyId} onChange={setSelectedPolicyId} disabled={unresolved || blocked} />
 
-              <div>
-                <label className="tw:block tw:font-semibold tw:text-slate-700 tw:mb-1">
-                  Ticket title <span className="tw:text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  placeholder="Briefly describe your request"
-                  aria-label="Ticket title" disabled={unresolved || blocked} value={newSubject}
-                  onChange={(e) => setNewSubject(e.target.value)}
-                  maxLength={255}
-                  className="tw:w-full tw:rounded-xl tw:border tw:border-slate-200 tw:px-3 tw:py-2 tw:text-xs tw:text-slate-900 tw:focus:outline-hidden tw:focus:border-emerald-500"
-                />
-              </div>
+                <div>
+                  <label className="tw:block tw:font-semibold tw:text-slate-700 tw:mb-1">
+                    Ticket title <span className="tw:text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Briefly describe your request"
+                    aria-label="Ticket title" disabled={unresolved || blocked} value={newSubject}
+                    onChange={(e) => setNewSubject(e.target.value)}
+                    maxLength={255}
+                    className="tw:w-full tw:rounded-xl tw:border tw:border-slate-200 tw:px-3 tw:py-2 tw:text-xs tw:text-slate-900 tw:focus:outline-hidden tw:focus:border-emerald-500"
+                  />
+                </div>
 
-              <div>
-                <label className="tw:block tw:font-semibold tw:text-slate-700 tw:mb-1">
-                  Description <span className="tw:text-red-500">*</span>
-                </label>
-                <textarea
-                  rows={4}
-                  placeholder="Describe what happened and the help you need"
-                  aria-label="Ticket description" disabled={unresolved || blocked} value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
-                  maxLength={4000}
-                  className="tw:w-full tw:rounded-xl tw:border tw:border-slate-200 tw:px-3 tw:py-2 tw:text-xs tw:text-slate-900 tw:focus:outline-hidden tw:focus:border-emerald-500 tw:resize-none"
-                />
-              </div>
+                <div>
+                  <label className="tw:block tw:font-semibold tw:text-slate-700 tw:mb-1">
+                    Description <span className="tw:text-red-500">*</span>
+                  </label>
+                  <textarea
+                    rows={4}
+                    placeholder="Describe what happened and the help you need"
+                    aria-label="Ticket description" disabled={unresolved || blocked} value={newDesc}
+                    onChange={(e) => setNewDesc(e.target.value)}
+                    maxLength={4000}
+                    className="tw:w-full tw:rounded-xl tw:border tw:border-slate-200 tw:px-3 tw:py-2 tw:text-xs tw:text-slate-900 tw:focus:outline-hidden tw:focus:border-emerald-500 tw:resize-none"
+                  />
+                </div>
 
-              <div className="tw:bg-blue-50 tw:border tw:border-blue-200/60 tw:p-3 tw:rounded-xl tw:text-[11px] tw:text-blue-800">
-                Your request will be saved as a support ticket.
+                <div className="tw:bg-blue-50 tw:border tw:border-blue-200/60 tw:p-3 tw:rounded-xl tw:text-[11px] tw:text-blue-800">
+                  Your request will be saved as a support ticket.
+                </div>
               </div>
             </div>
 
-            <div className="tw:flex tw:items-center tw:justify-end tw:gap-2 tw:pt-3 tw:border-t tw:border-slate-100">
+            <div className="tw:shrink-0 tw:flex tw:items-center tw:justify-end tw:gap-2 tw:px-6 tw:pt-3 tw:pb-6 tw:border-t tw:border-slate-100">
               <button
                 type="button"
                 disabled={submitting || blocked}
