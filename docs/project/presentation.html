@@ -262,7 +262,7 @@
     .uc-scene :is(.uc-chat-flow, .uc-handoff-flow) { animation: none !important; }
   }
 
-  .tech-passage, .tech-lanes, .tech-gates, .tech-graph, .tech-rag-flow {
+  .tech-passage, .tech-lanes {
     display: grid;
     gap: 0.74rem;
   }
@@ -271,7 +271,7 @@
     align-items: stretch;
   }
   .tech-lanes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .tech-passage .panel, .tech-lanes .panel, .tech-gates .panel {
+  .tech-passage .panel, .tech-lanes .panel {
     min-width: 0;
   }
   .tech-passage .panel strong, .tech-lanes .panel strong {
@@ -279,7 +279,7 @@
     font-size: 1.3em;
     margin-block: 0.1em 0.25em;
   }
-  .tech-passage .panel p, .tech-lanes .panel p, .tech-gates .panel p {
+  .tech-passage .panel p, .tech-lanes .panel p {
     font-size: 0.88em;
     margin: 0.35em 0 0;
   }
@@ -313,49 +313,163 @@
   .tech-matrix { font-size: 0.92em; }
   .tech-matrix td:first-child { width: 24%; }
   .tech-matrix td { vertical-align: top; }
-  .tech-graph {
-    grid-template-columns: 1fr auto 1.28fr auto 1fr;
-    align-items: stretch;
+  .agent-workflow, .rag-workflow {
+    position: relative; isolation: isolate; border-radius: 14px; border: 1px solid #c6d8c9;
+    background: radial-gradient(circle, #cbdad0 1px, transparent 1px) 6px 6px / 20px 20px, #e9f1e8;
   }
-  .tech-graph .panel { text-align: center; }
-  .tech-graph .panel p, .tech-rag-flow .panel p { font-size: 0.83em; margin: 0.35em 0 0; }
-  .tech-graph .tech-recheck { grid-column: 3; padding: 0; }
-  .tech-graph .tech-tools { grid-column: 2 / 5; }
-  .tech-tools ul, .tech-statuses {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.55em;
-    padding: 0;
-    margin: 0.5em 0 0;
-    list-style: none;
-    font-size: 0.78em;
+  .agent-workflow { height: 374px; }
+  .rag-workflow { height: 292px; }
+  .agent-edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; color: #235947; }
+  .agent-edges text { fill: currentColor; font: 700 15px "Segoe UI", Arial, sans-serif; }
+  .agent-edges .agent-repair { color: #80541a; }
+  .agent-node, .rag-node {
+    position: absolute; padding: 14px 17px; border-radius: 12px;
+    background: #fcfef9; border: 1px solid #aac5b5; box-shadow: 0 4px 8px #20493212;
   }
-  .tech-rag-flow {
-    grid-template-columns: 1.05fr auto 1.18fr auto 0.72fr auto 1.05fr;
-    align-items: stretch;
+  .agent-node { top: 67px; min-height: 132px; width: 22.6%; }
+  .agent-node h3 { font-size: 27px; }
+  .agent-node p { font-size: 17px; line-height: 1.27; margin-top: 5px; color: #405d51; }
+  .agent-prepare { left: 2.3%; }
+  .agent-decide {
+    left: 37%; width: 26%; color: #f5fbf2; border-color: #184d3b; background: linear-gradient(135deg, #184d3b, #28634e);
   }
-  .tech-rag-branches { display: grid; gap: 0.65rem; }
-  .tech-statuses {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.62rem;
-    margin: 0;
-    font-size: 0.75em;
+  .agent-decide p { color: #e2f2e1; }
+  .agent-finalize { right: 2.3%; }
+  .agent-finalize .agent-core { font-size: 14px; font-weight: 750; color: #245e49; }
+  .agent-tools { inset: 252px auto auto 22.5%; width: 55%; min-height: 0; padding: 12px 17px; }
+  .agent-tools .agent-tools-head { display: flex; gap: 8px 14px; align-items: baseline; flex-wrap: wrap; }
+  .agent-tools .agent-tools-head p { margin-top: 0; }
+  .agent-tool-list { display: flex; flex-wrap: wrap; gap: 7px; list-style: none; margin-top: 8px; padding: 0; }
+  .agent-tool-list li { border-radius: 5px; background: #e4efe3; color: #244b3a; padding: 3px 8px; font-size: 15px; font-weight: 700; }
+  .agent-mobile-route, .rag-mobile-route { display: none; }
+  .rag-edges { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .rag-node h3 { font-size: 23px; }
+  .rag-node p { font-size: 17px; line-height: 1.25; margin-top: 5px; color: #405d51; }
+  .rag-scope { left: 2.3%; top: 76px; width: 20%; }
+  .rag-scope code { display: inline-block; margin-top: 6px; font-size: 14px; font-weight: bold; color: #245e49; }
+  .rag-branches { display: contents; }
+  .rag-keyword, .rag-vector { left: 29%; width: 22%; padding: 12px 15px; }
+  .rag-keyword { top: 29px; }
+  .rag-vector { top: 170px; background: #f3f6fc; border-color: #b5c5dc; }
+  .rag-node .rag-branch-tech { font-size: 15px; font-weight: 750; color: #24624d; }
+  .rag-vector .rag-branch-tech { color: #385484; }
+  .rag-merge {
+    left: 59%; top: 94px; width: 14%; min-height: 100px; text-align: center;
+    color: #f5fbf2; border-color: #184d3b; background: linear-gradient(135deg, #184d3b, #28634e);
   }
-  .tech-statuses li { padding: 0.65em 0.75em; border: 1px solid #cad9d5; border-radius: 0.65em; }
-  .tech-statuses code { display: block; font-size: 1.05em; font-weight: 750; }
-  .tech-gates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tech-gates .panel strong { display: block; font-size: 1.07em; }
-  .tech-gates .panel .tech-route { font-weight: 700; }
+  .rag-merge h3 { font-size: 28px; }
+  .rag-merge p { color: #e2f2e1; }
+  .rag-evidence { right: 2.3%; top: 76px; width: 18.7%; }
+  .rag-node .rag-source { font-size: 15px; font-weight: 750; color: #245e49; }
+  .rag-statuses { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 0; list-style: none; }
+  .rag-statuses li { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--muted); font-size: 15px; }
+  .rag-statuses code { display: block; margin-bottom: 2px; font-size: 15px; font-weight: 750; color: #235c48; }
+  .rag-statuses li:first-child { background: #e3eee1; }
+  .rag-statuses li:nth-last-child(-n+2) code { color: #854b29; }
+  .ticket-decision, .ticket-draft-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+  .ticket-decision .stack { gap: 9px; }
+  .ticket-condition { padding: 12px 16px; }
+  .ticket-condition p { font-size: 18px; color: var(--muted); }
+  .ticket-proposal {
+    display: grid; align-content: center; gap: 12px; padding: 23px;
+    border-radius: 13px; background: linear-gradient(145deg, #184d3b, #28634e); color: #f5fbf2;
+  }
+  .ticket-proposal h3 { font-size: 30px; }
+  .ticket-proposal p { font-size: 18px; color: #e2f2e1; }
+  .ticket-proposal .tech { color: #c8e598; }
+  .ticket-stub, .ticket-paper { border: 1px solid #d1ac63; border-radius: 12px; background: #fffaec; color: #4c3618; }
+  .ticket-stub { position: relative; display: inline-grid; gap: 3px; padding: 9px 16px; text-align: center; }
+  .ticket-stub::before, .ticket-stub::after {
+    content: ""; position: absolute; top: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%; background: var(--ticket-cut, #e3eee2);
+  }
+  .ticket-stub::before { left: -7px; border-right: 1px solid #d1ac63; }
+  .ticket-stub::after { right: -7px; border-left: 1px solid #d1ac63; }
+  .ticket-stub strong { font-size: 17px; line-height: 1.15; }
+  .ticket-stub span { color: #735522; font-size: 13px; font-weight: 750; }
+  .ticket-proposal .ticket-stub { --ticket-cut: #205844; justify-self: start; }
+  .ticket-draft-layout { grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr); align-items: start; }
+  .ticket-paper { --ticket-cut: var(--paper); position: relative; }
+  .ticket-paper::before, .ticket-paper::after {
+    content: ""; position: absolute; top: 65px; width: 16px; height: 16px; border-radius: 50%; background: var(--ticket-cut);
+  }
+  .ticket-paper::before { left: -9px; border-right: 1px solid #d1ac63; }
+  .ticket-paper::after { right: -9px; border-left: 1px solid #d1ac63; }
+  .ticket-paper-head {
+    min-height: 74px; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px;
+    padding: 10px 17px; border-bottom: 1px dashed #b99658; border-radius: 11px 11px 0 0; background: #fff0cc;
+  }
+  .ticket-paper-head .label { color: #785820; }
+  .ticket-paper-head h3 { margin-top: 4px; font-size: 25px; }
+  .ticket-paper-status { padding: 5px 8px; border-radius: 6px; background: #f3d99b; color: #503613; font-size: 14px; font-weight: 750; white-space: nowrap; }
+  .ticket-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 12px 16px 15px; }
+  .ticket-fields > div { padding: 9px 11px; border: 1px solid #e8d7ac; border-radius: 7px; background: #fffdf5; }
+  .ticket-fields dt { color: #644817; font-size: 15px; font-weight: 750; }
+  .ticket-fields dd { margin: 4px 0 0; font-size: 17px; line-height: 1.24; }
+  .ticket-fields small { display: block; margin-top: 5px; color: #735522; font-size: 13px; font-weight: 700; }
+  .ticket-review { padding: 15px 17px; }
+  .ticket-review ol { display: grid; gap: 10px; padding-inline-start: 1.3em; }
+  .ticket-review li { padding-inline-start: 3px; font-size: 17px; color: var(--muted); }
+  .ticket-review li strong { display: block; color: var(--ink); }
+  .ticket-route {
+    position: relative; min-height: 159px; border: 1px solid #bfd2c2; border-radius: 13px;
+    background: radial-gradient(circle, #ccdcd0 1px, transparent 1px) 6px 6px / 20px 20px, #e3eee2;
+  }
+  .ticket-route::before { content: ""; position: absolute; top: 96px; inset-inline: 16.666%; border-top: 3px dashed #8aab98; }
+  .ticket-waypoints { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; padding: 10px 0 0; }
+  .ticket-waypoints li { position: relative; padding: 0 4px; text-align: center; font-size: 16px; color: #34574a; }
+  .ticket-waypoints strong { display: block; color: #183d30; font-size: 22px; }
+  .ticket-waypoints li::after { content: ""; position: absolute; top: 78px; left: calc(50% - 8px); width: 16px; height: 16px; border: 3px solid #2c7157; border-radius: 50%; background: #f3f8ee; }
+  .ticket-parcel {
+    position: absolute; top: 69px; left: 83.333%; z-index: 1; transform: translateX(-50%);
+    width: min(192px, 31%); padding-inline: 9px; box-shadow: 0 3px 11px #345c3e35;
+  }
+  .ticket-route.is-moving .ticket-parcel { animation: ticket-transfer 2.25s ease-in-out both; }
+  @keyframes ticket-transfer {
+    0% { left: 16.667%; transform: translate(-50%, 7px) rotate(-5deg); }
+    17% { transform: translate(-50%, -8px) rotate(2deg); }
+    40%, 56% { left: 50%; transform: translate(-50%, 0) rotate(0); }
+    84% { transform: translate(-50%, -8px) rotate(2deg); }
+    100% { left: 83.333%; transform: translate(-50%, 0) rotate(0); }
+  }
+  .ticket-delivery-steps { gap: 10px; }
+  .ticket-delivery-steps .panel { padding: 11px 13px; }
+  .ticket-delivery-steps h3 { font-size: 20px; }
+  .ticket-delivery-steps p { font-size: 16px; color: var(--muted); }
+  .ticket-delivery-foot { display: flex; align-items: center; gap: 8px 12px; }
+  .ticket-delivery-foot .callout { flex: 1; }
+  .ticket-replay { border: 1px solid var(--line); border-radius: 7px; color: var(--accent); background: var(--panel); padding: 8px 10px; font-size: 15px; font-weight: 750; }
   @media screen and (max-width: 760px) {
-    .tech-passage, .tech-graph, .tech-lanes, .tech-rag-flow, .tech-gates {
+    .tech-passage, .tech-lanes {
       grid-template-columns: minmax(0, 1fr);
     }
-    .tech-graph .tech-recheck, .tech-graph .tech-tools { grid-column: auto; }
+    .agent-workflow, .rag-workflow { display: grid; gap: 7px; height: auto; padding: 10px; }
+    .agent-edges, .rag-edges { display: none; }
+    .agent-node, .rag-node { position: static; min-height: 0; width: 100%; padding: 11px 12px; }
+    .agent-node h3, .rag-node h3 { font-size: 22px; }
+    .agent-node p, .rag-node p { font-size: 16px; }
+    .agent-mobile-route, .rag-mobile-route { display: block; text-align: center; color: #245e49; font-size: 14px; font-weight: 700; }
+    .agent-mobile-repair { color: #80541a; }
+    .rag-branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .rag-branches h3 { font-size: 19px; }
     .tech-wire b { transform: rotate(90deg); }
-    .tech-recheck b { transform: none; }
-    .tech-statuses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .tech-tools ul { grid-template-columns: minmax(0, 1fr); }
+    .rag-statuses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .tech-matrix { font-size: 0.78em; }
+    .ticket-decision, .ticket-draft-layout { grid-template-columns: minmax(0, 1fr); }
+    .ticket-proposal { padding: 17px; }
+    .ticket-condition p, .ticket-proposal p { font-size: 16px; }
+    .ticket-paper-head { padding-inline: 12px; }
+    .ticket-paper-head h3 { font-size: 20px; }
+    .ticket-fields { padding-inline: 9px; }
+    .ticket-fields > div { padding-inline: 7px; }
+    .ticket-fields dd { font-size: 15px; }
+    .ticket-waypoints strong { font-size: 17px; }
+    .ticket-waypoints li, .ticket-parcel strong { font-size: 13px; }
+    .ticket-parcel span { font-size: 11px; }
+    .ticket-delivery-foot { align-items: flex-start; flex-direction: column; }
+  }
+  @media print, (prefers-reduced-motion: reduce) {
+    .ticket-route.is-moving .ticket-parcel { animation: none !important; }
+    .ticket-replay { display: none; }
   }
 
 
@@ -778,27 +892,59 @@
     <p class="deck">Agent chọn bước tiếp theo trong ngân sách của lượt.</p>
   </header>
   <div class="content stack">
-    <div class="tech-graph" aria-label="Prepare đến Agent, Agent gọi Execute tools và nhận lại kết quả, khi sẵn sàng đến Finalize">
-      <article class="panel"><strong>Prepare</strong><p>Nạp context đã xác thực và checkpoint.</p></article>
-      <div class="tech-wire"><b aria-hidden="true">→</b></div>
-      <article class="panel"><strong>Agent</strong><p>Chọn tool, hỏi lại hoặc chuẩn bị trả lời.</p></article>
-      <div class="tech-wire"><span>Sẵn sàng</span><b aria-hidden="true">→</b></div>
-      <article class="panel"><strong>Finalize</strong><p>Kiểm cấu trúc, trích dẫn và action.</p></article>
-      <div class="tech-wire tech-recheck"><span>Gọi tool ↓ · Kết quả ↑</span></div>
-      <article class="panel tech-tools">
-        <strong>Execute tools</strong>
-        <ul>
-          <li>Danh mục sản phẩm đang hoạt động</li>
-          <li><code>list_contracts</code><br><code>get_contract_overview</code></li>
-          <li>Public RAG<br>Private RAG</li>
+    <figure class="agent-workflow" aria-label="Prepare nạp trạng thái cho Agent. Agent gọi một tool mỗi vòng và nhận kết quả để đánh giá lại, hoặc chuyển nội dung trả lời hay hỏi lại sang Finalize. Finalize có thể trả về Agent để sửa đầu ra tối đa một lần khi còn ngân sách.">
+      <svg class="agent-edges" viewBox="0 0 1132 372" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <marker id="agent-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#2a7158"/>
+          </marker>
+          <marker id="agent-repair-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#98651e"/>
+          </marker>
+        </defs>
+        <g fill="none" stroke="#2a7158" stroke-width="3" stroke-linecap="round" marker-end="url(#agent-arrow)">
+          <path d="M287 133 H414"/>
+          <path d="M718 133 H844"/>
+          <path d="M527 202 V248"/>
+          <path d="M605 249 V203"/>
+        </g>
+        <path d="M978 63 V44 Q978 34 968 34 H576 Q566 34 566 44 V63" fill="none" stroke="#98651e" stroke-width="2.5" stroke-dasharray="5 5" stroke-linecap="round" marker-end="url(#agent-repair-arrow)"/>
+        <rect x="621" y="22" width="302" height="24" rx="5" fill="#faf0db"/>
+        <text class="agent-repair" x="772" y="39" text-anchor="middle">Sửa tối đa 1 lần nếu còn ngân sách</text>
+        <text x="781" y="121" text-anchor="middle">Trả lời / hỏi lại</text>
+        <text x="509" y="233" text-anchor="end">Gọi 1 tool</text>
+        <text x="623" y="233">Kết quả vào state</text>
+      </svg>
+
+      <article class="agent-node agent-prepare">
+        <h3>Prepare</h3>
+        <p>Nạp ngữ cảnh đã xác thực và phục hồi trạng thái từ checkpoint nếu có.</p>
+      </article>
+      <p class="agent-mobile-route" aria-hidden="true">↓ Ngữ cảnh và trạng thái của lượt</p>
+      <article class="agent-node agent-decide">
+        <h3>Agent</h3>
+        <p>Đánh giá thông tin. Chọn gọi tool, trả lời hoặc hỏi lại.</p>
+      </article>
+      <p class="agent-mobile-route" aria-hidden="true">↓ Gọi 1 tool · ↑ Agent nhận kết quả và đánh giá lại</p>
+      <article class="agent-node agent-tools">
+        <div class="agent-tools-head"><h3>Execute tools</h3><p>Thực thi trong phạm vi được cấp.</p></div>
+        <ul class="agent-tool-list">
+          <li>Danh mục sản phẩm</li><li>Thông tin hợp đồng</li><li>Public RAG</li><li>Private RAG</li>
         </ul>
       </article>
-    </div>
+      <p class="agent-mobile-route" aria-hidden="true">↓ Agent chuyển câu trả lời hoặc câu hỏi làm rõ đến Finalize</p>
+      <article class="agent-node agent-finalize">
+        <h3>Finalize</h3>
+        <p>Kiểm cấu trúc, trích dẫn và action.</p>
+        <p class="agent-core">Kết quả gửi Core</p>
+      </article>
+      <p class="agent-mobile-route agent-mobile-repair" aria-hidden="true">↑ Về Agent để sửa tối đa 1 lần nếu còn ngân sách</p>
+    </figure>
     <div class="callout"><strong>Mỗi hội thoại có một thread LangGraph.</strong> Core xử lý FIFO theo hội thoại. Checkpoint lưu bền, có writer fence để chặn attempt hết hiệu lực ghi đè.</div>
   </div>
   <aside class="notes" hidden>
     <p><strong>Tuấn · Phần 4 · Thời lượng chờ chốt.</strong> Prepare nạp trạng thái và lịch sử đến tin đang xử lý. Khi cần dữ liệu, Agent gọi một tool logic rồi đánh giá lại. Số lần gọi model theo nhánh và ngân sách. Finalize có thể trả về Agent để sửa đầu ra tối đa một lần khi còn điều kiện.</p>
-    <p>Các tool RAG chỉ trả bằng chứng. Agent tổng hợp bằng chứng trong context của lượt hiện tại. Luồng khôi phục giữ tiến trình và phần ngân sách đã dùng của lượt.</p>
+    <p>Agent có thể đọc danh mục sản phẩm đang hoạt động, dùng <code>list_contracts</code> hoặc <code>get_contract_overview</code>, hay truy xuất Public RAG và Private RAG. Hai tool RAG trả bằng chứng để Agent tổng hợp. Luồng khôi phục giữ tiến trình và phần ngân sách đã dùng của lượt.</p>
     <p class="sources">Nguồn <a href="../specifications/Agent_Design.md#initial-agent-graph">Agent Design / Khung graph</a> · <a href="../specifications/Agent_Design.md#checkpoint-write-ownership">Quyền ghi checkpoint</a></p>
   </aside>
 </section>
@@ -807,69 +953,160 @@
   <header class="slide-head">
     <p class="eyebrow">04 / RAG</p>
     <h2>Giới hạn nguồn trước khi xếp hạng</h2>
-    <p class="deck">Core cấp đúng <code>documentId + version</code> cho mỗi lượt truy xuất.</p>
+    <p class="deck">Tìm theo từ khóa và ngữ nghĩa trong cùng phạm vi tài liệu do Core cấp.</p>
   </header>
   <div class="content stack">
-    <div class="tech-rag-flow" aria-label="Core cấp scope, hai nhánh tìm từ khóa và ngữ nghĩa cùng scope, RRF hợp nhất, trả bằng chứng">
-      <article class="panel"><strong>Phạm vi Core</strong><p>Public hoặc toàn bộ hồ sơ hợp đồng Private đã được cấp quyền, kể cả tài liệu kèm theo.</p></article>
-      <div class="tech-wire"><b aria-hidden="true">→</b></div>
-      <div class="tech-rag-branches">
-        <article class="panel"><strong>Từ khóa</strong><p>PostgreSQL FTS</p></article>
-        <article class="panel"><strong>Ngữ nghĩa</strong><p>pgvector và embedding</p></article>
+    <figure class="rag-workflow" aria-label="Core cấp tài liệu và phiên bản. Hai nhánh tìm từ khóa và ngữ nghĩa dùng cùng phạm vi, sau đó đưa danh sách ứng viên vào RRF. RRF hợp nhất thứ hạng để chọn bằng chứng có nguồn và trang PDF.">
+      <svg class="rag-edges" viewBox="0 0 1132 290" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <marker id="rag-keyword-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#2a7158"/>
+          </marker>
+          <marker id="rag-vector-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M0 0 L10 5 L0 10 Z" fill="#5976a3"/>
+          </marker>
+        </defs>
+        <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M258 145 H280" stroke="#7c9c88"/>
+          <g stroke="#2a7158" marker-end="url(#rag-keyword-arrow)">
+            <path d="M280 145 H288 Q297 145 297 136 V91 Q297 82 306 82 H324"/>
+            <path d="M582 82 H618 Q628 82 628 92 V114 Q628 124 638 124 H663"/>
+            <path d="M832 145 H891"/>
+          </g>
+          <g stroke="#5976a3" marker-end="url(#rag-vector-arrow)">
+            <path d="M280 145 H288 Q297 145 297 154 V215 Q297 224 306 224 H324"/>
+            <path d="M582 224 H618 Q628 224 628 214 V178 Q628 168 638 168 H663"/>
+          </g>
+        </g>
+      </svg>
+      <article class="rag-node rag-scope">
+        <h3>Core cấp phạm vi</h3>
+        <code>documentId + version</code>
+        <p>Nguồn Public hoặc hồ sơ hợp đồng Private được cấp quyền.</p>
+      </article>
+      <p class="rag-mobile-route" aria-hidden="true">↓ Áp dụng cùng phạm vi cho cả hai nhánh</p>
+      <div class="rag-branches">
+        <article class="rag-node rag-keyword"><h3>Từ khóa</h3><p class="rag-branch-tech">PostgreSQL FTS</p><p>Khớp thuật ngữ và mã điều.</p></article>
+        <article class="rag-node rag-vector"><h3>Ngữ nghĩa</h3><p class="rag-branch-tech">Embedding + pgvector</p><p>Tìm cả cách diễn đạt khác.</p></article>
       </div>
-      <div class="tech-wire"><b aria-hidden="true">→</b></div>
-      <article class="panel"><strong>RRF</strong><p>Hợp nhất thứ hạng</p></article>
-      <div class="tech-wire"><b aria-hidden="true">→</b></div>
-      <article class="panel"><strong>Bằng chứng</strong><p>Đoạn, cấu trúc, parent–child, tham chiếu chéo và trang PDF.</p></article>
-    </div>
-    <ul class="tech-statuses" aria-label="Năm trạng thái truy xuất">
-      <li><code>OK</code>Có bằng chứng</li>
-      <li><code>NO_MATCH</code>Không có đoạn khớp</li>
-      <li><code>NO_SOURCE</code>Phạm vi hợp lệ rỗng</li>
+      <p class="rag-mobile-route" aria-hidden="true">↓ Hai danh sách ứng viên</p>
+      <article class="rag-node rag-merge"><h3>RRF</h3><p>Hợp nhất thứ hạng</p></article>
+      <p class="rag-mobile-route" aria-hidden="true">↓ Chọn bằng chứng</p>
+      <article class="rag-node rag-evidence">
+        <h3>Bằng chứng</h3>
+        <p>Đoạn liên quan, ngữ cảnh và dẫn chiếu.</p>
+        <p class="rag-source">Tài liệu, phiên bản và trang PDF</p>
+      </article>
+    </figure>
+    <ul class="rag-statuses" aria-label="Năm trạng thái truy xuất">
+      <li><code>OK</code>Có bằng chứng trả về</li>
+      <li><code>NO_MATCH</code>Có nguồn, thiếu đoạn khớp</li>
+      <li><code>NO_SOURCE</code>Phạm vi hợp lệ, chưa có tài liệu</li>
       <li><code>DENIED</code>Core từ chối quyền</li>
-      <li><code>ERROR</code>Truy xuất lỗi kỹ thuật</li>
+      <li><code>ERROR</code>Lỗi kỹ thuật khi truy xuất</li>
     </ul>
-    <div class="callout">Embedding lỗi → tìm theo từ khóa trong phạm vi hợp lệ và gắn <code>degraded=true</code>. Agent đánh giá riêng độ đủ của bằng chứng.</div>
+    <p class="callout"><strong>Embedding lỗi</strong> · Dùng FTS nếu còn khả dụng, giữ nguyên phạm vi và gắn <code>degraded=true</code>. Agent đánh giá riêng độ đủ của bằng chứng.</p>
   </div>
   <aside class="notes" hidden>
-    <p>Hai nhánh dùng cùng bộ lọc trước khi RRF hợp nhất thứ hạng. Whole-contract retrieval là tìm trong các tài liệu đã được cấp cho một hợp đồng, sau đó chọn đoạn liên quan. Mở rộng ngữ cảnh hoặc thử lại vẫn bị giới hạn theo phạm vi đó. RRF là Reciprocal Rank Fusion.</p>
+    <p>Hai nhánh dùng cùng bộ lọc trước khi RRF hợp nhất thứ hạng. Whole-contract retrieval tìm trong các tài liệu đã được cấp cho một hợp đồng, kể cả phụ lục và tài liệu kèm theo, rồi chọn đoạn liên quan. Mở rộng ngữ cảnh hoặc thử lại vẫn bị giới hạn theo phạm vi đó. Kết quả giữ metadata cấu trúc, quan hệ cha–con và dẫn chiếu theo trang vật lý PDF. RRF là Reciprocal Rank Fusion.</p>
     <p>Ví dụ, tìm được quy định về thời gian chờ có thể cho kết quả <code>OK</code>, nhưng vẫn cần lấy điều khoản loại trừ nếu tài liệu dẫn chiếu tiếp. Timeout từ Core thuộc <code>ERROR</code>. Khi quyền chưa xác minh, Private RAG không chạy.</p>
     <p class="sources">Nguồn <a href="../specifications/Agent_Design.md#hybrid-retrieval">Hybrid retrieval</a> · <a href="../specifications/Agent_Design.md#whole-contract-retrieval">Whole-contract retrieval</a> · <a href="../specifications/Agent_Design.md#rag-retrieval-statuses">Trạng thái retrieval</a></p>
   </aside>
 </section>
 
-<section class="slide" id="business-safeguards" data-part="4" data-title="Xác nhận Ticket và tiếp quản">
+<section class="slide" id="business-safeguards" data-part="4" data-title="Khi nào Agent đề xuất Ticket">
   <header class="slide-head">
     <p class="eyebrow">04 / KIỂM SOÁT NGHIỆP VỤ</p>
-    <h2>Customer xác nhận, Core mới ghi Ticket</h2>
+    <h2>Khi nào Agent đề xuất tạo Ticket?</h2>
+    <p class="deck">Ticket ghi nhận yêu cầu cần Staff theo dõi hoặc xử lý tiếp.</p>
   </header>
-  <div class="content tech-gates">
-    <article class="panel">
-      <span class="label">Tạo Ticket</span>
-      <strong>Customer quyết định gửi</strong>
-      <p class="tech-route">Agent đề xuất → Customer xem, sửa, xác nhận → Core lưu.</p>
-      <p>Core ghi <code>SupportTicket + Outbox</code> trong một giao dịch và chống trùng theo idempotency key.</p>
-    </article>
-    <article class="panel">
-      <span class="label">Bằng chứng</span>
-      <strong>Finalize kiểm nguồn và trang PDF gốc</strong>
-      <p>Kiểm cấu trúc, định dạng action và cho sửa tối đa một lần. Thiếu căn cứ thì hỏi rõ hoặc đề xuất Staff.</p>
-    </article>
-    <article class="panel">
-      <span class="label">Tiếp quản</span>
-      <strong>Staff Takeover/Accept chặn kết quả đến muộn</strong>
-      <p>Core chuyển người điều khiển và đặt fence. Email/SĐT mặc định che. Bấm <em>Hiện</em> sẽ kiểm quyền lại và ghi audit.</p>
-    </article>
-    <article class="panel">
-      <span class="label">Staff Copilot</span>
-      <strong>Kết quả chỉ hiển thị nội bộ</strong>
-      <p>Copilot đọc lịch sử Customer-facing đến mốc cố định theo quyền hiện hành của Staff.</p>
+  <div class="content stack">
+    <div class="ticket-decision">
+      <div class="stack">
+        <article class="panel ticket-condition"><h3>Khách muốn ghi nhận yêu cầu</h3><p>Ví dụ, khách nhờ nhân viên kiểm tra một trường hợp và theo dõi kết quả.</p></article>
+        <article class="panel ticket-condition"><h3>Yêu cầu vượt thẩm quyền của Agent</h3><p>Ví dụ, một trường hợp cần nhân viên xem xét trước khi kết luận.</p></article>
+        <article class="panel ticket-condition"><h3>Tra cứu xong vẫn còn phần chưa xác minh</h3><p>Agent nêu phần đã kiểm tra và chỉ rõ nội dung còn cần Staff xác minh.</p></article>
+      </div>
+      <article class="ticket-proposal">
+        <p class="tech">PROPOSE_TICKET</p>
+        <h3>Agent đề xuất bản nháp</h3>
+        <p>Agent tóm tắt yêu cầu và phần còn vướng để Customer xem trước khi quyết định gửi.</p>
+        <div class="ticket-stub"><strong>Ticket hỗ trợ</strong><span>Chờ Customer xác nhận</span></div>
+      </article>
+    </div>
+    <p class="callout">Đủ căn cứ thì trả lời kèm nguồn. Thiếu thông tin khách có thể bổ sung thì hỏi làm rõ. Đề xuất Ticket khi cần người xử lý tiếp.</p>
+  </div>
+  <aside class="notes" hidden>
+    <p>UC-005 bắt đầu từ yêu cầu cần ghi nhận hỗ trợ. Agent có thể vừa giải thích phần đã xác minh vừa đề xuất Ticket cho phần còn lại. Việc thiếu căn cứ hoặc vượt thẩm quyền cũng có thể dẫn tới đề xuất chuyển Staff chat, với xác nhận riêng. Finalize kiểm cấu trúc, nguồn và action trước khi giao về Core.</p>
+    <p class="sources">Nguồn <a href="../specifications/Requirement.md#2-uc-005-đề-xuất-và-xác-nhận-tạo-ticket-hỗ-trợ">SRS / UC-005</a> · <a href="../../apps/agent/src/life_agent/prompts.py">Chỉ dẫn Agent / Customer Support</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="ticket-draft" data-part="4" data-title="Bản nháp Ticket và xác nhận">
+  <header class="slide-head">
+    <p class="eyebrow">04 / XÁC NHẬN TICKET</p>
+    <h2>Bản nháp Ticket có gì?</h2>
+    <p class="deck">Sáu nhóm tóm tắt giúp Staff thấy phần đã kiểm tra và việc cần làm tiếp.</p>
+  </header>
+  <div class="content ticket-draft-layout">
+    <figure class="ticket-paper" aria-labelledby="ticket-example-title">
+      <figcaption class="ticket-paper-head">
+        <div><p class="label">Ticket minh họa</p><h3 id="ticket-example-title">Đối chiếu điều khoản</h3></div>
+        <span class="ticket-paper-status">Bản nháp</span>
+      </figcaption>
+      <dl class="ticket-fields">
+        <div><dt>Yêu cầu hỗ trợ</dt><dd>Nhờ Staff kiểm tra điều khoản áp dụng.</dd></div>
+        <div><dt>Bối cảnh</dt><dd>Khách hỏi về quyền lợi của hợp đồng đã chọn.</dd></div>
+        <div><dt>Lời khách cung cấp</dt><dd>“Tôi cần biết trường hợp của mình có thuộc quyền lợi này không.”</dd></div>
+        <div><dt>Kết quả đã xác minh</dt><dd>Đã xác định sản phẩm ghi trên hợp đồng.<small>Nguồn minh họa · Hồ sơ hợp đồng</small></dd></div>
+        <div><dt>Việc Agent đã thử</dt><dd>Đã tra các điều khoản liên quan trong tài liệu được cấp.</dd></div>
+        <div><dt>Phần còn vướng</dt><dd>Cần Staff đối chiếu điều kiện áp dụng cho trường hợp cụ thể.</dd></div>
+      </dl>
+    </figure>
+    <article class="panel ticket-review">
+      <h3>Customer duyệt</h3>
+      <ol>
+        <li><strong>Xem bản nháp</strong>Đọc tóm tắt và đối chiếu nguồn.</li>
+        <li><strong>Sửa nếu cần</strong>Sửa tiêu đề, mô tả hoặc hợp đồng liên kết, rồi xem lại bản hiện hành.</li>
+        <li><strong>Xác nhận gửi</strong>Core kiểm quyền và xác nhận trước khi tạo Ticket.</li>
+      </ol>
     </article>
   </div>
   <aside class="notes" hidden>
-    <p>Đề xuất Ticket gồm sáu nhóm kèm nguồn: yêu cầu, bối cảnh, lời Customer, phát hiện đã xác minh, bước đã thử và vấn đề còn chờ. Customer xem và sửa phần cho phép trước khi xác nhận nội dung hợp lệ. Outbox phát thông báo sau commit. AI không tự tạo Ticket hay cam kết chi trả.</p>
-    <p>Takeover chủ động hoặc Accept yêu cầu chuyển Staff đều do Core xác thực. Core chặn callback kết quả của lượt AI bị fence. Cơ chế này bảo vệ cập nhật hội thoại, khác với writer fence bảo vệ checkpoint Agent. Copilot đọc theo mốc chụp của lượt và không tự gửi kết quả sang kênh Customer.</p>
-    <p class="sources">Nguồn <a href="../specifications/Agent_Design.md">Agent Design</a> · <a href="../ui/staff/plans/tickets/06-agent-confirmation.md">Xác nhận Ticket</a> · <a href="../ui/staff/plans/inbox/00-inbox-spec.md">Staff Inbox</a></p>
+    <p>Tình huống và nội dung trên phiếu dùng để minh họa bố cục. Lời khách cung cấp nằm riêng với phần đã xác minh. Finding lấy nguồn từ bằng chứng hoặc dữ liệu Core hợp lệ. Nhóm chưa có dữ liệu để trống theo contract. Customer duyệt revision hiện hành trước khi gửi.</p>
+    <p class="sources">Nguồn <a href="../specifications/Agent_Design.md#ticket-handoff-summary">Sáu nhóm tóm tắt Ticket</a> · <a href="../ui/staff/plans/tickets/06-agent-confirmation.md#ticket-handoff-content">Khung xác nhận và nguồn</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="ticket-delivery" data-part="4" data-title="Ticket đến Staff phụ trách">
+  <header class="slide-head">
+    <p class="eyebrow">04 / TIẾP NHẬN TICKET</p>
+    <h2>Ticket đến Staff phụ trách</h2>
+    <p class="deck">Cùng yêu cầu “Đối chiếu điều khoản” sau khi Customer xác nhận.</p>
+  </header>
+  <div class="content stack">
+    <figure class="ticket-route" aria-label="Customer xác nhận, Core lưu Ticket cùng Outbox, Staff phụ trách nhận thông báo và mở Ticket theo quyền.">
+      <ol class="ticket-waypoints">
+        <li><strong>Customer</strong>Đã xác nhận</li>
+        <li><strong>Core</strong>Lưu Ticket</li>
+        <li><strong>Staff</strong>Nhận thông báo</li>
+      </ol>
+      <div class="ticket-stub ticket-parcel" aria-hidden="true"><strong>Đối chiếu điều khoản</strong><span>Ticket hỗ trợ</span></div>
+    </figure>
+    <div class="cols-3 ticket-delivery-steps">
+      <article class="panel"><h3>Core lưu giao dịch</h3><p>Kiểm xác nhận và chống trùng. Ghi Ticket <code>OPEN</code> cùng Outbox.</p></article>
+      <article class="panel"><h3>Outbox phát thông báo</h3><p>Sau commit, Staff phụ trách nhận thông báo in-app và email theo luồng thông báo.</p></article>
+      <article class="panel"><h3>Staff mở và tiếp nhận</h3><p>Đọc tóm tắt đã duyệt theo quyền. Khi tiếp nhận, Ticket chuyển <code>IN_PROGRESS</code>.</p></article>
+    </div>
+    <div class="ticket-delivery-foot">
+      <p class="callout">Staff xử lý Ticket từ nội dung đã bàn giao. Tiếp quản cuộc chat là thao tác riêng.</p>
+      <button type="button" class="ticket-replay" hidden>↻ Phát lại chuyển Ticket</button>
+    </div>
+  </div>
+  <aside class="notes" hidden>
+    <p>Animation minh họa Ticket đi từ Customer đã xác nhận đến Staff có phân công. Core lưu <code>SupportTicket + Outbox</code> trong một giao dịch và chỉ trả mã Ticket sau commit. Outbox phát thông báo bất đồng bộ. Staff mở Ticket đã lưu, xem snapshot đã duyệt và mở nguồn theo quyền hiện hành. Thông báo lỗi có thể thử lại mà vẫn giữ Ticket đã lưu.</p>
+    <p>Accept yêu cầu chat và Takeover chủ động là luồng riêng. Khi Staff tiếp quản chat, Core chuyển người điều khiển và chặn callback AI không còn hiệu lực. Email/SĐT mặc định che ở Staff, thao tác Hiện kiểm quyền và ghi audit. Copilot đọc theo mốc chụp và chỉ trả kết quả nội bộ.</p>
+    <p class="sources">Nguồn <a href="../specifications/Requirement.md#2-uc-005-đề-xuất-và-xác-nhận-tạo-ticket-hỗ-trợ">SRS / UC-005</a> · <a href="../ui/staff/plans/tickets/03-accept-command.md">Staff tiếp nhận Ticket</a> · <a href="../ui/staff/plans/tickets/05-notification-events.md">Sự kiện và thông báo</a> · <a href="../ui/staff/plans/inbox/00-inbox-spec.md">Staff Inbox</a></p>
   </aside>
 </section>
 <section class="slide" id="cloud-dich" data-part="5" data-title="Kiến trúc Cloud đích">
@@ -1423,6 +1660,29 @@
     document.addEventListener('visibilitychange', syncPlayback);
     new MutationObserver(syncPlayback).observe(slide, { attributes: true, attributeFilter: ['hidden'] });
     syncPlayback();
+  })();
+</script>
+<script>
+  (() => {
+    const slide = document.getElementById('ticket-delivery');
+    const route = slide.querySelector('.ticket-route');
+    const parcel = route.querySelector('.ticket-parcel');
+    const replay = slide.querySelector('.ticket-replay');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    replay.hidden = false;
+
+    function playTransfer() {
+      route.classList.remove('is-moving');
+      if (slide.hidden || reducedMotion.matches) return;
+      void parcel.offsetWidth;
+      route.classList.add('is-moving');
+    }
+
+    parcel.addEventListener('animationend', () => route.classList.remove('is-moving'));
+    replay.addEventListener('click', playTransfer);
+    reducedMotion.addEventListener('change', playTransfer);
+    new MutationObserver(playTransfer).observe(slide, { attributes: true, attributeFilter: ['hidden'] });
+    playTransfer();
   })();
 </script>
 </body>
