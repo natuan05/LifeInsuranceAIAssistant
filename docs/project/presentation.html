@@ -87,7 +87,8 @@
   .cover-copy { display: grid; gap: 21px; align-content: center; }
   .cover h1 { font-size: 82px; line-height: .99; letter-spacing: -.067em; }
   .cover-copy .subtitle { color: var(--muted); font-size: 25px; max-width: 470px; }
-  .cover .presenters { color: var(--muted); font-size: 18px; }
+  .cover .course-info { color: var(--muted); font-size: 18px; }
+  .cover .group-name { color: var(--accent); font-size: 20px; font-weight: 700; margin-bottom: 4px; }
   .cover-visual {
     display: grid; align-content: center; gap: 16px; margin: 8px 0; padding: 36px;
     height: 460px; border-radius: 14px; color: #173d30;
@@ -101,6 +102,34 @@
   .trace-text { display: grid; gap: 4px; padding: 12px 15px; border-radius: 10px; background: #f5fae9; box-shadow: 0 4px 12px #24482916; }
   .trace-text strong { font-size: 21px; }
   .trace-text span { font-size: 16px; line-height: 1.35; color: #365449; }
+
+  .member-layout { display: grid; grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr); gap: 54px; align-items: center; }
+  .member-heading { display: grid; align-content: center; min-height: 440px; padding: 34px; border-radius: 14px; background: var(--tint); }
+  .member-heading h2 { font-size: 58px; letter-spacing: -.04em; }
+  .member-roster { list-style: none; padding: 0; border-top: 1px solid var(--line); }
+  .member-roster li {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: center;
+    min-height: 88px; padding-block: 12px; border-bottom: 1px solid var(--line);
+  }
+  .member-roster strong { font-size: 28px; font-weight: 650; }
+  .member-code { display: grid; gap: 2px; color: var(--muted); text-align: right; font-size: 19px; font-variant-numeric: tabular-nums; }
+
+  .slide.agenda { background: var(--paper); }
+  .agenda-layout { display: grid; grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr); gap: 48px; align-items: center; }
+  .agenda-heading h2 { font-size: 80px; line-height: 1; letter-spacing: -.04em; }
+  .agenda-heading::after { content: ""; display: block; width: 76px; height: 4px; margin-top: 24px; background: var(--highlight); }
+  .agenda-list { list-style: none; padding: 0; border-top: 1px solid var(--line); }
+  .agenda-list li { border-bottom: 1px solid var(--line); }
+  .agenda-list a {
+    display: grid; grid-template-columns: 2ch minmax(0, 1fr) 12px; align-items: center; gap: 20px;
+    padding: .6em .5em; min-height: 48px; font-size: 1.14em; font-weight: 650; text-decoration: none;
+  }
+  .agenda-number { color: var(--accent); font-size: .82em; font-variant-numeric: tabular-nums; }
+  .agenda-list a::after {
+    content: ""; justify-self: center; width: 8px; height: 8px; color: var(--accent);
+    border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg);
+  }
+  .agenda-list a:is(:hover, :focus-visible) { background: var(--panel); text-decoration: underline; }
 
   .problem-layout { display: grid; grid-template-columns: 1.06fr 1fr; gap: 24px; }
   .paper-visual { min-height: 385px; padding: 28px 32px; display: grid; align-content: center; background: #254c3b; border-radius: 13px; overflow: hidden; }
@@ -120,13 +149,19 @@
   .role-card p { font-size: 19px; }
   .scope-list { display: grid; gap: 5px; font-size: 16px; }
   .scope-list strong { color: var(--accent); }
-  .corpus-layout { grid-template-columns: 1fr .93fr; }
-  .product-list { display:grid; gap:5px; padding-inline-start:1.05em; font-size:19px; }
-  .product-list small { display:block; color:var(--muted); font-size:14px; }
-  .corpus-metrics .metric { font-size: 49px; }
-  .corpus-metrics .panel { padding: 15px 14px; }
-  .corpus-metrics p { font-size: 16px; }
-  .corpus-private p { font-size: 18px; }
+  .corpus-layout { display: grid; align-content: start; gap: 18px; }
+  .corpus-public { padding: 23px 27px; }
+  .corpus-metrics { display: flex; flex-wrap: wrap; gap: 12px 28px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  .corpus-metrics > div { display: flex; align-items: baseline; gap: 9px; color: var(--muted); font-size: 18px; }
+  .corpus-metrics .metric { font-size: 39px; }
+  .corpus-products { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; margin-top: 18px; }
+  .corpus-products > section + section { border-inline-start: 1px solid var(--line); padding-inline-start: 24px; }
+  .corpus-products h3 { margin-bottom: 9px; }
+  .product-list { display: grid; gap: 6px; padding-inline-start: 1.05em; font-size: 19px; }
+  .product-list small { display: block; color: var(--muted); font-size: 15px; }
+  .corpus-private { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: 24px; padding: 16px 27px; border-radius: 13px; background: var(--tint); }
+  .corpus-private h3 { margin-top: 4px; }
+  .corpus-private > p { color: var(--muted); font-size: 18px; }
   .uc-layout { display: grid; grid-template-columns: minmax(0, 2.18fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   .uc-story { display: grid; gap: 8px; min-width: 0; }
   .uc-scene { border: 1px solid #bbd2c3; border-radius: 13px; background: #e3eee3; overflow: hidden; }
@@ -164,11 +199,10 @@
   .uc-controls button[aria-pressed="true"] { background: #235c48; color: #fff; border-color: #235c48; }
   .uc-controls .uc-play { margin-inline-start: auto; }
   .uc-caption { font-size: 16px; min-height: 2.72em; color: var(--muted); }
-  .uc-summary { list-style: none; padding: 0; display: grid; gap: 8px; }
-  .uc-summary > li { padding: 11px 13px; }
-  .uc-summary h3 { font-size: 20px; }
-  .uc-summary .tech { color: var(--accent); font-weight: bold; font-size: 13px; }
-  .uc-summary p:last-child { font-size: 16px; color: var(--muted); margin-block-start: 3px; }
+  .fr-summary { list-style: none; padding: 0; display: grid; gap: 7px; }
+  .fr-summary > li { padding: 11px 13px; }
+  .fr-summary h3 { font-size: 20px; }
+  .fr-summary p { color: var(--muted); font-size: 16px; margin-top: 3px; }
   .nfr-grid { align-content: start; }
   .nfr-grid article { min-height: 151px; padding: 16px 17px; }
   .nfr-grid article > p:last-child { font-size: 17px; color: var(--muted); }
@@ -229,10 +263,26 @@
     .cover-copy .subtitle { font-size: 19px; }
     .cover-visual { height: auto; min-height: 330px; padding: 18px; }
     .cover-layout, .problem-layout, .cols-2, .cols-3, .cols-4 { grid-template-columns: minmax(0,1fr); gap: 12px; }
+    .member-layout, .agenda-layout { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px; }
+    .member-heading { min-height: 0; padding: 20px; }
+    .member-heading h2 { font-size: clamp(34px, 8vw, 46px); }
+    .member-roster li { min-height: 64px; gap: 12px; padding-block: 9px; }
+    .member-roster strong { font-size: 21px; }
+    .member-code { font-size: 16px; }
+    .agenda-heading h2 { font-size: clamp(40px, 9vw, 57px); }
+    .agenda-heading::after { width: 50px; margin-top: 14px; }
+    .agenda-list a { gap: 12px; }
     .uc-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-    .uc-layout .uc-summary, .nfr-grid, .corpus-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
-    .uc-summary h3, .nfr-grid h3 { font-size: 18px; }
-    .uc-summary p:last-child, .nfr-grid article > p:last-child { font-size: 15px; }
+    .fr-summary { grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); }
+    .nfr-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .corpus-public, .corpus-private { padding: 16px; }
+    .corpus-products, .corpus-private { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .corpus-products > section + section { border-inline-start: 0; padding-inline-start: 0; border-top: 1px solid var(--line); padding-top: 14px; }
+    .corpus-metrics > div { display: grid; gap: 3px; font-size: 16px; }
+    .corpus-metrics .metric { font-size: 32px; }
+    .product-list, .corpus-private > p { font-size: 17px; }
+    .nfr-grid h3 { font-size: 18px; }
+    .nfr-grid article > p:last-child { font-size: 15px; }
     .nfr-grid article { min-height: 0; padding: 11px 10px; }
     .paper-visual { min-height: 295px; }
     .flow { flex-direction: column; }
@@ -262,57 +312,41 @@
     .uc-scene :is(.uc-chat-flow, .uc-handoff-flow) { animation: none !important; }
   }
 
-  .tech-passage, .tech-lanes {
-    display: grid;
-    gap: 0.74rem;
-  }
-  .tech-passage {
-    grid-template-columns: 1fr auto 1.22fr auto 1fr;
-    align-items: stretch;
-  }
-  .tech-lanes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .tech-passage .panel, .tech-lanes .panel {
-    min-width: 0;
-  }
-  .tech-passage .panel strong, .tech-lanes .panel strong {
-    display: block;
-    font-size: 1.3em;
-    margin-block: 0.1em 0.25em;
-  }
-  .tech-passage .panel p, .tech-lanes .panel p {
-    font-size: 0.88em;
-    margin: 0.35em 0 0;
-  }
-  .tech-wire {
-    display: grid;
-    align-content: center;
-    justify-items: center;
-    gap: 0.3em;
-    color: inherit;
-    font-weight: 700;
-    font-size: 0.72em;
-    text-align: center;
-    white-space: nowrap;
-  }
-  .tech-wire b { font-size: 2.15em; line-height: 1; }
-  .tech-schema-bar {
-    display: grid;
-    grid-template-columns: 24fr 1fr 10fr;
-    gap: 3px;
-    height: 0.6rem;
-    border-radius: 999px;
-    overflow: hidden;
-    background: #e7ede9;
-  }
-  .tech-schema-bar span:nth-child(1) { background: #327963; }
-  .tech-schema-bar span:nth-child(2) { background: #d3963d; }
-  .tech-schema-bar span:nth-child(3) { background: #5c72a9; }
-  .tech-lanes .panel:first-child { border-top: 3px solid #327963; }
-  .tech-lanes .panel:nth-child(2) { border-top: 3px solid #d3963d; }
-  .tech-lanes .panel:nth-child(3) { border-top: 3px solid #5c72a9; }
-  .tech-matrix { font-size: 0.92em; }
-  .tech-matrix td:first-child { width: 24%; }
-  .tech-matrix td { vertical-align: top; }
+  .architecture-map { overflow-x: auto; }
+  .architecture-map svg { display: block; width: 100%; height: auto; font-family: inherit; }
+  .architecture-map text { fill: var(--ink); }
+  .architecture-map .arch-box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  .architecture-map .arch-core { fill: var(--tint); stroke: var(--accent); }
+  .architecture-map .arch-data { fill: var(--tint); }
+  .architecture-map .arch-divider { stroke: var(--line); stroke-width: 1.5; }
+  .architecture-map .arch-arrow { fill: none; stroke: var(--accent); stroke-width: 1.6; marker-end: url(#app-arrowhead); }
+  .architecture-map .arch-branch { marker-end: none; }
+  .architecture-map .arch-arrowhead { fill: var(--accent); }
+  .architecture-map .arch-ws { stroke-dasharray: 4 4; }
+  .architecture-map .arch-title { font-size: 26px; font-weight: 750; }
+  .architecture-map .arch-schema { font-size: 21px; font-weight: 700; }
+  .architecture-map .arch-caption { fill: var(--muted); font-size: 17px; }
+  .architecture-map .arch-link-label { fill: var(--accent); font-size: 15px; }
+  .architecture-map .arch-data-label { font-size: 14px; letter-spacing: .08em; font-weight: 700; fill: var(--accent); }
+  .architecture-map-hint { display: none; }
+
+  .data-boundary-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 20px; }
+  .schema-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 19px; text-align: left; }
+  .schema-table thead th { padding: 0 14px 12px; color: var(--muted); font-size: 15px; }
+  .schema-table thead th:first-child { width: 19%; }
+  .schema-table thead th:nth-child(2) { width: 12%; }
+  .schema-table tbody :is(th, td) { padding: 21px 14px; border-top: 1px solid var(--line); vertical-align: middle; }
+  .schema-table tbody tr:last-child > * { border-bottom: 1px solid var(--line); }
+  .schema-table th[scope="row"] { font-size: 22px; white-space: nowrap; }
+  .schema-table :is(th, td):nth-child(2) { text-align: center; white-space: nowrap; }
+  .schema-table tbody td:nth-child(2) { color: var(--accent); font-size: 30px; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .schema-table :is(th, td):last-child { padding-inline-start: 22px; }
+  .pdf-storage-detail { display: grid; grid-template-columns: 31% minmax(0, 1fr); align-items: start; padding-block: 19px; border-radius: 14px; background: var(--tint); }
+  .pdf-storage-detail h3 { padding-inline: 14px; font-size: 24px; }
+  .pdf-storage-detail > div { padding-inline: 22px 14px; }
+  .pdf-storage-detail p { color: var(--muted); font-size: 18px; }
+  .pdf-storage-detail p + p { margin-top: 6px; }
+
   .agent-workflow, .rag-workflow {
     position: relative; isolation: isolate; border-radius: 14px; border: 1px solid #c6d8c9;
     background: radial-gradient(circle, #cbdad0 1px, transparent 1px) 6px 6px / 20px 20px, #e9f1e8;
@@ -439,9 +473,21 @@
   .ticket-delivery-foot .callout { flex: 1; }
   .ticket-replay { border: 1px solid var(--line); border-radius: 7px; color: var(--accent); background: var(--panel); padding: 8px 10px; font-size: 15px; font-weight: 750; }
   @media screen and (max-width: 760px) {
-    .tech-passage, .tech-lanes {
-      grid-template-columns: minmax(0, 1fr);
-    }
+    .architecture-map svg { min-width: 1000px; }
+    .architecture-map-hint { display: block; position: sticky; left: 0; font-size: 14px; margin-bottom: 12px; color: var(--muted); }
+    .data-boundary-layout { gap: 18px; }
+    .schema-table, .schema-table tbody { display: block; }
+    .schema-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .schema-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 12px; padding-block: 12px; border-top: 1px solid var(--line); }
+    .schema-table tbody :is(th, td), .schema-table tbody tr:last-child > * { border: 0; padding: 0; }
+    .schema-table tbody th[scope="row"] { font-size: 21px; }
+    .schema-table tbody td:nth-child(2) { font-size: 24px; }
+    .schema-table tbody td:nth-child(2)::after { content: " bảng" / ""; color: var(--muted); font-size: 14px; font-weight: 400; }
+    .schema-table td:last-child { grid-column: 1 / -1; font-size: 16px; }
+    .pdf-storage-detail { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 17px; }
+    .pdf-storage-detail h3, .pdf-storage-detail > div { padding: 0; }
+    .pdf-storage-detail h3 { font-size: 22px; }
+    .pdf-storage-detail p { font-size: 16px; }
     .agent-workflow, .rag-workflow { display: grid; gap: 7px; height: auto; padding: 10px; }
     .agent-edges, .rag-edges { display: none; }
     .agent-node, .rag-node { position: static; min-height: 0; width: 100%; padding: 11px 12px; }
@@ -451,9 +497,7 @@
     .agent-mobile-repair { color: #80541a; }
     .rag-branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
     .rag-branches h3 { font-size: 19px; }
-    .tech-wire b { transform: rotate(90deg); }
     .rag-statuses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .tech-matrix { font-size: 0.78em; }
     .ticket-decision, .ticket-draft-layout { grid-template-columns: minmax(0, 1fr); }
     .ticket-proposal { padding: 17px; }
     .ticket-condition p, .ticket-proposal p { font-size: 16px; }
@@ -595,10 +639,14 @@
 <section class="slide cover dark" id="mo-dau" data-part="0" data-title="Giới thiệu dự án">
   <div class="content cover-layout">
     <header class="cover-copy">
-      <p class="eyebrow">Thuyết trình dự án · Demo 2.0</p>
+      <p class="eyebrow">Thuyết trình dự án</p>
       <h1>Life Insurance<br>AI Assistant</h1>
       <p class="subtitle">Trợ lý AI hỗ trợ chăm sóc khách hàng bảo hiểm nhân thọ</p>
-      <p class="presenters">Vũ · Tuấn · Trung</p>
+      <div class="course-info">
+        <p class="group-name">Nhóm 4</p>
+        <p><strong>Môn học</strong> Phát triển ứng dụng Cloud</p>
+        <p><strong>Giảng viên</strong> Dương Lê Minh</p>
+      </div>
     </header>
     <figure class="cover-visual" aria-label="Luồng trả lời có căn cứ từ câu hỏi của Customer qua kiểm quyền của Core đến trích dẫn PDF">
       <p class="label" style="color:#28533e">Một lượt hỏi đáp có căn cứ</p>
@@ -610,10 +658,42 @@
     </figure>
   </div>
   <aside class="notes" hidden>
-    <p>Tên đầy đủ trong kịch bản là Enterprise Customer Service AI Agent cho Bảo hiểm Nhân thọ. Nhóm thực hiện, môn học/bối cảnh, ngày trình bày và tổng thời lượng chờ bổ sung.</p>
+    <p>Tên đầy đủ trong kịch bản là Enterprise Customer Service AI Agent cho Bảo hiểm Nhân thọ. Ngày trình bày và tổng thời lượng chờ bổ sung.</p>
     <p>Vũ trình bày phần 1–3, Tuấn phần 4 và 7, Trung phần 5–6. Phần 1–3 dự kiến lần lượt 1:20, 1:05 và 2:05. Thời lượng các phần sau chờ chốt trong tổng duyệt.</p>
     <p class="sources">Nguồn <a href="presentation-outline.md">Khung thuyết trình</a></p>
   </aside>
+</section>
+
+<section class="slide" id="thanh-vien" data-part="0" data-title="Thành viên nhóm">
+  <div class="content member-layout">
+    <header class="member-heading">
+      <h2>Thành viên</h2>
+    </header>
+    <ul class="member-roster" role="list">
+      <li><strong>Ngô Xuân Hậu</strong><span class="member-code"><small>MSSV</small> 24021463</span></li>
+      <li><strong>Phan Tiến Thịnh</strong><span class="member-code"><small>MSSV</small> 23021727</span></li>
+      <li><strong>Đặng Phạm Trung</strong><span class="member-code"><small>MSSV</small> 23021743</span></li>
+      <li><strong>Nguyễn Anh Tuấn</strong><span class="member-code"><small>MSSV</small> 23021707</span></li>
+      <li><strong>Lê Duy Vũ</strong><span class="member-code"><small>MSSV</small> 23021751</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide dark agenda" id="muc-luc" data-part="0" data-title="Mục lục">
+  <div class="content agenda-layout">
+    <header class="agenda-heading">
+      <h2>Mục lục</h2>
+    </header>
+    <ol class="agenda-list" role="list">
+      <li><a href="#dat-van-de"><span class="agenda-number">01</span><span>Đặt vấn đề</span></a></li>
+      <li><a href="#vai-tro"><span class="agenda-number">02</span><span>Phạm vi MVP và yêu cầu hệ thống</span></a></li>
+      <li><a href="#app-architecture"><span class="agenda-number">03</span><span>Kiến trúc và quyết định thiết kế</span></a></li>
+      <li><a href="#agent-graph"><span class="agenda-number">04</span><span>AI Agent, RAG và cơ chế an toàn</span></a></li>
+      <li><a href="#cloud-dich"><span class="agenda-number">05</span><span>Kiến trúc Cloud, tải và chi phí</span></a></li>
+      <li><a href="#nghiem-thu"><span class="agenda-number">06</span><span>Kết quả, kiểm thử và đánh giá</span></a></li>
+      <li><a href="#mvp-limits"><span class="agenda-number">07</span><span>Giới hạn, hướng phát triển và kết luận</span></a></li>
+    </ol>
+  </div>
 </section>
 
 <section class="slide" id="dat-van-de" data-part="1" data-title="Bài toán chăm sóc khách hàng">
@@ -636,7 +716,8 @@
     </div>
   </div>
   <aside class="notes" hidden>
-    <p>Bối cảnh trong kịch bản là một tư vấn viên chăm sóc từ hàng chục đến hàng trăm khách hàng. Dẫn từ một câu hỏi thường gặp đến lúc cần chuyển cho nhân viên. Tra cứu đúng điều khoản là một bước trong luồng hỗ trợ và giúp câu trả lời có căn cứ.</p>
+    <p>Bối cảnh trong kịch bản là một tư vấn viên chăm sóc từ hàng chục đến hàng trăm khách hàng. Khách thường hỏi lại về quyền lợi, nhưng mỗi hợp đồng có thể áp dụng điều khoản và sản phẩm bổ trợ khác nhau. Khi nhận yêu cầu, nhân viên phải tìm lại hồ sơ, đọc lịch sử chat và hỏi thêm nếu còn thiếu thông tin. AI có thể nêu sai quyền lợi khi dùng nhầm phiên bản, hoặc làm lộ dữ liệu nếu tra cứu vượt quyền.</p>
+    <p>Thì hệ thống của bọn em được tạo ra nhằm hỗ trợ hỏi đáp những câu hỏi này thay cho tư vấn viên</p>
     <p class="sources">Nguồn <a href="presentation-outline.md#phần-1-mở-đầu--đặt-vấn-đề">Khung thuyết trình</a></p>
   </aside>
 </section>
@@ -659,7 +740,7 @@
     </div>
   </div>
   <aside class="notes" hidden>
-    <p>Staff tra cứu hồ sơ Customer theo phân công đang hiệu lực. Riêng phạm vi đọc chat có quy tắc FR-006 cho Customer chưa phân công. Nêu rõ Ticket là yêu cầu hỗ trợ, còn Claim là yêu cầu giải quyết quyền lợi bảo hiểm.</p>
+    <p>Từ mục tiêu đó, MVP phục vụ hai vai trò là Customer và Staff. Khách hàng xem hợp đồng và PDF của mình, chat với AI hay nhân viên, tự tạo hoặc xác nhận Ticket. Nhân viên tra cứu khách theo phân công, tiếp quản chat, dùng Copilot nội bộ và tiếp nhận Ticket</p>
     <p class="sources">Nguồn <a href="../specifications/Requirement.md">SRS</a> · <a href="presentation-outline.md#phần-2-phạm-vi-mvp--yêu-cầu-hệ-thống">Khung thuyết trình</a></p>
   </aside>
 </section>
@@ -670,37 +751,52 @@
     <h2>7 sản phẩm Manulife trong MVP</h2>
     <p class="deck">Tài liệu sản phẩm Public và hồ sơ hợp đồng Private phục vụ hai nhu cầu tra cứu.</p>
   </header>
-  <div class="content cols-2 corpus-layout">
-    <div class="panel stack">
-      <h3>4 sản phẩm chính</h3>
-      <ul class="product-list"><li>Xanh Phú Quý</li><li>Xanh Tương Lai</li><li>Xanh Ước Mơ <small>Hai lựa chọn điều khoản UL049 và ULP50</small></li><li>Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ</li></ul>
-      <h3>3 sản phẩm bổ trợ</h3>
-      <ul class="product-list"><li>Dự Phòng Xanh</li><li>Hộ Vệ Xanh</li><li>Lá Chắn Xanh</li></ul>
-    </div>
-    <div class="stack">
-      <div class="cols-2 corpus-metrics" aria-label="Quy mô tài liệu Public">
-        <div class="panel tint"><p class="metric">13</p><p>PDF Public</p></div>
-        <div class="panel tint"><p class="metric">243</p><p>Trang Public</p></div>
+  <div class="content corpus-layout">
+    <section class="panel corpus-public" aria-label="Tài liệu Public">
+      <div class="corpus-metrics" aria-label="Quy mô tài liệu Public">
+        <div><p class="metric">13</p><p>PDF Public</p></div>
+        <div><p class="metric">243</p><p>Trang Public</p></div>
       </div>
-      <article class="panel corpus-private">
+      <div class="corpus-products">
+        <section>
+          <h3>4 sản phẩm chính</h3>
+          <ul class="product-list">
+            <li>Xanh Phú Quý</li>
+            <li>Xanh Tương Lai</li>
+            <li>Xanh Ước Mơ <small>Hai lựa chọn điều khoản UL049 và ULP50</small></li>
+            <li>Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ</li>
+          </ul>
+        </section>
+        <section>
+          <h3>3 sản phẩm bổ trợ</h3>
+          <ul class="product-list">
+            <li>Dự Phòng Xanh</li>
+            <li>Hộ Vệ Xanh</li>
+            <li>Lá Chắn Xanh</li>
+          </ul>
+        </section>
+      </div>
+    </section>
+    <article class="corpus-private">
+      <div>
         <p class="label">Hồ sơ Private</p>
         <h3>Hợp đồng demo 65 trang</h3>
-        <p>Dùng để tra cứu quyền lợi và đối chiếu tài liệu của hợp đồng.</p>
-      </article>
-    </div>
+      </div>
+      <p>Dùng để tra cứu quyền lợi và đối chiếu tài liệu của hợp đồng.</p>
+    </article>
   </div>
   <aside class="notes" hidden>
-    <p>13 PDF Public gồm 8 bộ điều khoản (TnC) và 5 tài liệu lưu ý (ImportantNote). Xanh Ước Mơ được tính là một sản phẩm, nhưng UL049 (số tiền bảo hiểm không tự động gia tăng) và ULP50 (số tiền bảo hiểm tự động gia tăng) được truy xuất riêng.</p>
-    <p>Manifest của bản dựng lại DEMO-HTHP-0001 xác nhận PDF có 65 trang. Bản demo được kiểm tra retrieval, còn <code>human_approved=false</code> và <code>rag_approved=false</code>.</p>
+    <p>Trong phiên bản này, nhóm em chuẩn bị tài liệu cho 7 sản phẩm bảo hiểm của Manulife. Bốn sản phẩm chính gồm Xanh Phú Quý, Xanh Tương Lai, Xanh Ước Mơ và Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ. Ba sản phẩm bổ trợ là Dự Phòng Xanh, Hộ Vệ Xanh và Lá Chắn Xanh. Tài liệu Public gồm 13 PDF, tổng cộng 243 trang, dùng để tra điều khoản chung.</p>
+    <p>Ngoài ra, nhóm em chuẩn bị một hồ sơ hợp đồng Private demo dài 65 trang. Khi demo, nhóm sẽ dùng hồ sơ này để minh họa cách khách hàng tra cứu quyền lợi và mở tài liệu của hợp đồng để đối chiếu.</p>
     <p class="sources">Nguồn <a href="../specifications/Agent_Design.md#mvp-products">Danh sách MVP</a> · <a href="../../data/public/manulife/README.md">Corpus Public</a> · <a href="../../data/private/DEMO-HTHP-0001/README.md">Mô tả bản Private demo</a></p>
   </aside>
 </section>
 
-<section class="slide" id="yeu-cau" data-part="2" data-title="Use case hỗ trợ khách hàng">
+<section class="slide" id="yeu-cau" data-part="2" data-title="Yêu cầu chức năng">
   <header class="slide-head">
     <p class="eyebrow">02 / Yêu cầu chức năng</p>
     <h2>Agent hỗ trợ, Staff tiếp quản khi cần</h2>
-    <p class="deck">Bốn use case tiêu biểu trong 12 yêu cầu chức năng.</p>
+    <p class="deck">12 yêu cầu chức năng bao quát đăng nhập, tra cứu, hội thoại, Ticket và thông báo.</p>
   </header>
   <div class="content uc-layout">
     <figure class="uc-story">
@@ -773,18 +869,31 @@
       </div>
       <figcaption class="uc-caption">Sáu khách hàng trao đổi riêng với Agent. Staff theo dõi những cuộc chat được phép xem.</figcaption>
     </figure>
-    <ul class="uc-summary" aria-label="Các use case tiêu biểu">
-      <li class="panel"><h3><code class="tech">UC-004</code> Hỏi đáp với AI</h3><p>Customer đặt câu hỏi và nhận trả lời kèm nguồn.</p></li>
-      <li class="panel"><h3><code class="tech">UC-005</code> Xác nhận Ticket</h3><p>Agent đề xuất, Customer duyệt, Core ghi Ticket.</p></li>
-      <li class="panel"><h3><code class="tech">UC-006</code> Staff Copilot</h3><p>Staff tra cứu và tóm tắt nội bộ theo ngữ cảnh chat.</p></li>
-      <li class="panel"><h3><code class="tech">UC-007</code> Tra cứu hợp đồng</h3><p>Customer và Staff đối chiếu tài liệu gốc theo quyền.</p></li>
+    <ul class="fr-summary" role="list" aria-label="Yêu cầu chức năng trong sơ đồ">
+      <li class="panel">
+        <h3>Chat với AI và Staff</h3>
+        <p>Customer hỏi Agent và có thể tiếp tục chat với Staff trong cùng cuộc.</p>
+      </li>
+      <li class="panel">
+        <h3>Tạo Ticket hỗ trợ</h3>
+        <p>Customer xác nhận bản nháp của Agent, rồi Core lưu Ticket.</p>
+      </li>
+      <li class="panel">
+        <h3>Thông báo cho Staff</h3>
+        <p>Staff nhận thông báo theo quyền sau khi Core lưu Ticket.</p>
+      </li>
+      <li class="panel">
+        <h3>Staff tiếp quản chat</h3>
+        <p>Staff tiếp quản một cuộc chat theo quyền. Các cuộc khác tiếp tục với AI.</p>
+      </li>
     </ul>
   </div>
   <aside class="notes" hidden>
-    <p>Tổng 12 FR gồm 10 Must và 2 Should. Hai Should là FR-011 (lịch sử hội thoại) và FR-013 (thông báo). Dải mã FR-001 đến FR-013 bỏ FR-004.</p>
-    <p>Sơ đồ lặp ba nhịp để thuyết trình: hỏi đáp, xác nhận Ticket và Staff chủ động Takeover. Chọn một nhịp để dừng lại giải thích. Staff xem lịch sử theo quyền hiện hành. Copilot là luồng tra cứu nội bộ riêng của Staff. Tra cứu PDF gốc là UC-007.</p>
-    <p>Ticket và tiếp quản có điều kiện kích hoạt riêng. Core ghi Ticket và Outbox sau khi Customer xác nhận đề xuất. Takeover theo FR-006 chuyển quyền trả lời của một cuộc chat sang Staff và chặn kết quả AI đến muộn. Năm khách hàng khác tiếp tục chat với AI.</p>
-    <p class="sources">Nguồn <a href="../specifications/Requirement.md#iii-use-case">SRS và Use Cases</a> · <a href="../ui/staff/plans/inbox/00-inbox-spec.md">Staff Inbox và Takeover</a></p>
+    <p>Về mặt chức năng, hệ thống của bọn em có 12 yêu cầu chức năng. Bên phải là 4 chức năng tiêu biểu gồm chat với AI và Staff, tạo Ticket hỗ trợ, thông báo cho Staff và Staff tiếp quản chat. Nhìn sang sơ đồ bên trái, em sẽ giải thích bốn chức năng này đi với nhau như thế nào.</p>
+    <p><em>Bấm Trao đổi.</em> Sáu khách hàng trong hình đang chat riêng với Agent. Staff có thể theo dõi những cuộc chat mà mình được quyền xem.</p>
+    <p><em>Bấm Ticket.</em> Khi khách hàng cần hỗ trợ thêm, Agent có thể đề xuất một bản nháp Ticket. Sau khi khách xác nhận, Core lưu Ticket rồi hệ thống thông báo cho Staff phụ trách.</p>
+    <p><em>Bấm Tiếp quản.</em> Khi cần trực tiếp hỗ trợ, Staff có thể tiếp quản một cuộc chat theo quyền. Staff tiếp tục trao đổi trong chính cuộc chat đó, còn năm khách hàng khác vẫn chat với Agent.</p>
+    <p class="sources">Nguồn <a href="../specifications/Requirement.md#2-yêu-cầu-chức-năng-functional-requirements">Yêu cầu chức năng trong SRS</a> · <a href="../ui/staff/plans/inbox/00-inbox-spec.md">Staff Inbox và Takeover</a></p>
   </aside>
 </section>
 
@@ -795,16 +904,19 @@
   </header>
   <div class="content cols-4 nfr-grid">
     <article class="panel"><p class="tech">NFR-001</p><h3>Phân quyền</h3><p>Backend kiểm quyền ở từng API và công cụ truy cập dữ liệu.</p></article>
-    <article class="panel"><p class="tech">NFR-002</p><h3>Riêng tư dữ liệu</h3><p>Giới hạn dữ liệu gửi đến model và lọc quyền trước Private RAG.</p></article>
+    <article class="panel"><p class="tech">NFR-002</p><h3>Riêng tư dữ liệu</h3><p>Chỉ gửi dữ liệu cần thiết cho AI. Kiểm quyền trước khi tra tài liệu riêng.</p></article>
     <article class="panel"><p class="tech">NFR-003</p><h3>AI có căn cứ</h3><p>Ưu tiên nguồn đúng phiên bản. Nêu giới hạn khi thiếu bằng chứng.</p></article>
-    <article class="panel"><p class="tech">NFR-004</p><h3>Hiệu năng</h3><p>Đo riêng từng lớp. Mục tiêu thử nghiệm p95 API nghiệp vụ ≤ 2 giây.</p></article>
-    <article class="panel"><p class="tech">NFR-005</p><h3>Ticket và Outbox</h3><p>Ghi cùng giao dịch, chống tạo trùng khi thử lại.</p></article>
-    <article class="panel"><p class="tech">NFR-006</p><h3>Thông báo</h3><p>Gần thời gian thực. Mục tiêu thử nghiệm ≤ 5 giây dưới tải W.</p></article>
-    <article class="panel"><p class="tech">NFR-007</p><h3>PDF đúng phiên bản</h3><p>Core kiểm quyền trước khi cấp Presigned URL có thời hạn.</p></article>
+    <article class="panel"><p class="tech">NFR-004</p><h3>Hiệu năng</h3><p>Mục tiêu là 95% lượt gọi API nghiệp vụ cơ bản phản hồi trong vòng 2 giây.</p></article>
+    <article class="panel"><p class="tech">NFR-005</p><h3>Ticket và Outbox</h3><p>Lưu Ticket và sự kiện thông báo trong cùng giao dịch. Chống tạo trùng khi thử lại.</p></article>
+    <article class="panel"><p class="tech">NFR-006</p><h3>Thông báo</h3><p>Mục tiêu là thông báo hiển thị trong vòng 5 giây ở mức tải kiểm thử.</p></article>
+    <article class="panel"><p class="tech">NFR-007</p><h3>PDF đúng phiên bản</h3><p>Core kiểm tra quyền và phiên bản rồi cấp đường dẫn xem PDF có thời hạn.</p></article>
     <article class="panel"><p class="tech">NFR-008</p><h3>Giám sát và audit</h3><p>Ghi lỗi, độ trễ và thao tác nhạy cảm với dữ liệu log tối thiểu.</p></article>
   </div>
   <aside class="notes" hidden>
-    <p>Bốn lớp đo hiệu năng là API nghiệp vụ, truy xuất PostgreSQL/pgvector, phản hồi LLM và truyền tệp. Mốc p95 ≤ 2 giây áp dụng cho API nghiệp vụ cơ bản, loại trừ gọi LLM và tải PDF. Mốc thông báo ≤ 5 giây dùng Workload W. Xem số đo Cloud ở phần 6.</p>
+    <p>Đi kèm với các chức năng vừa trình bày, nhóm em có tám yêu cầu phi chức năng để hệ thống vận hành đúng quyền, trả lời có căn cứ và phản hồi kịp thời.</p>
+    <p>Em xin nhấn hai ý. Về quyền và nguồn, Core kiểm tra phạm vi truy cập để Agent tra đúng tài liệu và phiên bản. Về tốc độ, nhóm đặt hai mốc thử nghiệm. 95% lượt gọi API nghiệp vụ cơ bản phản hồi trong vòng 2 giây, và thông báo hiển thị trong vòng 5 giây ở mức tải kiểm thử.</p>
+    <p>Từ những yêu cầu này, em sẽ chuyển sang sơ đồ kiến trúc để giải thích cách Core kiểm quyền và Agent xử lý câu hỏi.</p>
+    <p><em>Nếu cần giải thích thêm, nhóm đo riêng API nghiệp vụ, truy xuất PostgreSQL/pgvector, phản hồi LLM và truyền tệp. Mốc 2 giây áp dụng cho API nghiệp vụ cơ bản. Mốc 5 giây áp dụng dưới Workload W. Kết quả đo Cloud nằm ở phần 6.</em></p>
     <p class="sources">Nguồn <a href="../specifications/Requirement.md#3-yêu-cầu-phi-chức-năng-non-functional-requirements">SRS / NFR-001 đến NFR-008</a></p>
   </aside>
 </section>
@@ -815,34 +927,92 @@
     <h2>Core nắm quyền, Agent xử lý ngữ cảnh</h2>
     <p class="deck">Mọi yêu cầu nghiệp vụ từ Web hoặc Agent đều đi qua Core.</p>
   </header>
-  <div class="content stack">
-    <div class="tech-passage" aria-label="Web qua Gateway đến Core, Core và AI Service trao đổi hai chiều">
-      <article class="panel">
-        <span class="label">Giao diện</span>
-        <strong>Web</strong>
-        <span class="tech">Next.js · React · Tailwind</span>
-        <p>Customer Portal<br>Staff Workspace</p>
-      </article>
-      <div class="tech-wire"><span>Gateway</span><b aria-hidden="true">⇄</b><span>REST<br>WebSocket</span></div>
-      <article class="panel">
-        <span class="label">Quyền và nghiệp vụ</span>
-        <strong>Core</strong>
-        <span class="tech">NestJS Modular Monolith</span>
-        <p>Danh tính, quyền sở hữu và phân công hiện hành, lịch sử chat, tiếp quản, Ticket, phạm vi tài liệu.</p>
-      </article>
-      <div class="tech-wire"><span>HTTP</span><b aria-hidden="true">⇄</b><span>Callback<br>JSON ký HMAC</span></div>
-      <article class="panel">
-        <span class="label">AI và tri thức</span>
-        <strong>AI Service</strong>
-        <span class="tech">Python · LangGraph</span>
-        <p>Điều phối lượt AI, truy xuất RAG theo phạm vi Core cấp, gọi Business API.</p>
-      </article>
-    </div>
-    <div class="callout"><strong>Kiểm tra quyền tại Core.</strong> Agent gửi yêu cầu qua Business API. Browser gọi nghiệp vụ qua Gateway. Core kiểm lại quyền ở từng lần đọc hoặc ghi.</div>
-  </div>
+  <figure class="content architecture-map" tabindex="0" aria-label="Sơ đồ kiến trúc ứng dụng và tầng dữ liệu">
+    <figcaption class="architecture-map-hint">Cuộn ngang để xem toàn bộ sơ đồ.</figcaption>
+    <svg viewBox="0 0 1132 414" role="img" aria-labelledby="app-map-title app-map-desc">
+      <title id="app-map-title">Kiến trúc Web, Gateway, Core, Agent và tầng dữ liệu</title>
+      <desc id="app-map-desc">Trình duyệt kết nối qua Gateway. Gateway chuyển yêu cầu giao diện đến Web, chuyển REST đến Core và chuyển cập nhật WebSocket từ Core về trình duyệt. Core gửi lượt AI đến Agent. Agent gọi Business API và gửi callback về Core. Core đọc ghi schema business. Agent đọc schema rag và lưu checkpoint vào agent_runtime. Ba schema thuộc PostgreSQL dùng pgvector.</desc>
+      <defs>
+        <marker id="app-arrowhead" viewBox="0 0 8 8" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" refX="7" refY="4" orient="auto">
+          <path class="arch-arrowhead" d="M0 0 L8 4 L0 8 Z"/>
+        </marker>
+      </defs>
+
+      <g>
+        <rect class="arch-box" x="259" y="8" width="157" height="72" rx="12"/>
+        <text class="arch-title" x="275" y="39">Web</text>
+        <text class="arch-caption" x="275" y="64">Next.js</text>
+        <path class="arch-arrow" d="M338 135 V82"/>
+        <text class="arch-link-label" x="351" y="113">Proxy trang Web</text>
+      </g>
+
+      <g>
+        <rect class="arch-box" x="1" y="135" width="167" height="126" rx="12"/>
+        <text class="arch-title" x="19" y="183">Trình duyệt</text>
+        <text class="arch-caption" x="19" y="212">Customer và Staff</text>
+
+        <rect class="arch-box" x="259" y="135" width="157" height="126" rx="12"/>
+        <text class="arch-title" x="275" y="183">Gateway</text>
+        <text class="arch-caption" x="275" y="212">Nginx</text>
+
+        <rect class="arch-box arch-core" x="512" y="135" width="207" height="126" rx="12"/>
+        <text class="arch-title" x="530" y="172">Core</text>
+        <text class="arch-caption" x="530" y="199">NestJS</text>
+        <text class="arch-caption" x="530" y="222">Phiên, phân quyền</text>
+        <text class="arch-caption" x="530" y="247">và nghiệp vụ</text>
+
+        <rect class="arch-box" x="881" y="135" width="250" height="126" rx="12"/>
+        <text class="arch-title" x="900" y="177">Agent</text>
+        <text class="arch-caption" x="900" y="207">Python và LangGraph</text>
+        <text class="arch-caption" x="900" y="234">Public RAG và Private RAG</text>
+      </g>
+
+      <g text-anchor="middle">
+        <path class="arch-arrow" d="M168 177 H257"/>
+        <text class="arch-link-label" x="214" y="167">HTTP(S)</text>
+        <path class="arch-arrow arch-ws" d="M259 228 H170"/>
+        <text class="arch-link-label" x="214" y="218">WS cập nhật</text>
+
+        <path class="arch-arrow" d="M416 177 H510"/>
+        <text class="arch-link-label" x="464" y="167">REST</text>
+        <path class="arch-arrow arch-ws" d="M512 228 H418"/>
+        <text class="arch-link-label" x="464" y="218">WS cập nhật</text>
+
+        <path class="arch-arrow" d="M719 169 H879"/>
+        <text class="arch-link-label" x="800" y="159">Gửi lượt AI</text>
+        <path class="arch-arrow" d="M881 206 H721"/>
+        <text class="arch-link-label" x="800" y="196">Gọi Business API</text>
+        <path class="arch-arrow" d="M881 244 H721"/>
+        <text class="arch-link-label" x="800" y="234">Callback lượt AI</text>
+      </g>
+
+      <g>
+        <path class="arch-arrow" d="M616 261 V323"/>
+        <text class="arch-link-label" x="627" y="302">Đọc / ghi</text>
+        <path class="arch-arrow arch-branch" d="M1006 261 V284"/>
+        <path class="arch-arrow" d="M1006 284 H821 V323"/>
+        <text class="arch-link-label" x="832" y="308">Đọc chỉ mục</text>
+        <path class="arch-arrow" d="M1006 284 H1026 V323"/>
+        <text class="arch-link-label" x="1036" y="308">Checkpoint</text>
+
+        <rect class="arch-box arch-data" x="1" y="325" width="1130" height="87" rx="12"/>
+        <path class="arch-divider" d="M489 341 V397 M722 341 V397 M921 341 V397"/>
+        <text class="arch-data-label" x="22" y="355">TẦNG DỮ LIỆU</text>
+        <text class="arch-schema" x="22" y="382">PostgreSQL + pgvector</text>
+        <text class="arch-schema" x="512" y="356">business</text>
+        <text class="arch-caption" x="512" y="383">Dữ liệu nghiệp vụ</text>
+        <text class="arch-schema" x="744" y="356">rag</text>
+        <text class="arch-caption" x="744" y="383">Chỉ mục truy xuất</text>
+        <text class="arch-schema" x="943" y="356">agent_runtime</text>
+        <text class="arch-caption" x="943" y="383">Trạng thái lượt AI</text>
+      </g>
+    </svg>
+  </figure>
   <aside class="notes" hidden>
-    <p><strong>Vũ · Phần 3 · 2 phút 5 giây cho cả phần.</strong> Web không giữ secret, gọi DB hay Agent trực tiếp. Core là nơi quyết định quyền theo ownership của Customer và active assignment của Staff. AI Service chạy Starlette với uvicorn, gọi Business API theo danh sách cho phép và không truy cập business DB.</p>
-    <p>REST dùng cho xác thực và nghiệp vụ; WebSocket dùng cho chat, trạng thái và thông báo theo quyền. Core và Agent dùng HTTP cùng callback JSON theo profile <code>LI-HMAC-SHA256-v1</code>. Outbox và Worker xử lý thông báo in-app, email gửi qua SMTP.</p>
+    <p>Tiếp theo là kiến trúc ứng dụng. Em sẽ đi theo đường đi của một câu hỏi từ lúc khách hàng bấm gửi.</p>
+    <p><em>Chỉ Trình duyệt, Gateway và Web.</em> Yêu cầu từ trình duyệt đi qua Gateway Nginx. Gateway chuyển yêu cầu giao diện tới Web chạy Next.js. Các yêu cầu đăng nhập và nghiệp vụ đi qua REST tới Core chạy NestJS. Tin nhắn mới và trạng thái xử lý được cập nhật về trình duyệt qua WebSocket.</p>
+    <p><em>Chỉ ba mũi tên giữa Core và Agent.</em> Core kiểm tra phiên và quyền của người hỏi rồi gửi lượt AI cho Agent, kèm phạm vi tài liệu mà Agent được phép tra cứu. Khi cần dữ liệu nghiệp vụ, Agent gọi Business API của Core. Xử lý xong, Agent gửi kết quả về Core qua callback để hệ thống cập nhật cho người dùng.</p>
+    <p><em>Chỉ ba mũi tên xuống tầng dữ liệu.</em> Core đọc và ghi dữ liệu nghiệp vụ trong business. Agent đọc chỉ mục ở rag để tìm tài liệu và lưu checkpoint vào agent_runtime để có thể khôi phục lượt AI. Ở slide tiếp theo, em sẽ nói rõ từng nhóm dữ liệu lưu gì và PDF gốc được lưu ở đâu.</p>
     <p class="sources">Nguồn <a href="../specifications/Application_Architecture.md">Application Architecture</a> · <a href="../architecture/overview.md">Kiến trúc nền</a> · <a href="../../contracts/agent-v1.md#129-profile-hmac-g3">Core–Agent contract</a></p>
   </aside>
 </section>
@@ -853,41 +1023,43 @@
     <h2>35 bảng ứng dụng, ba schema tách quyền</h2>
     <p class="deck">PostgreSQL 16+ và pgvector lưu nghiệp vụ, tri thức và trạng thái phục hồi.</p>
   </header>
-  <div class="content stack">
-    <div class="tech-schema-bar" aria-hidden="true"><span></span><span></span><span></span></div>
-    <div class="tech-lanes">
-      <article class="panel"><span class="label">24 bảng</span><strong><code>business</code></strong><p>Hồ sơ, hợp đồng, hội thoại, Ticket và dữ liệu điều phối của Core.</p></article>
-      <article class="panel"><span class="label">1 bảng</span><strong><code>rag</code></strong><p>Đoạn tài liệu, metadata nguồn và vector phục vụ tìm kiếm.</p></article>
-      <article class="panel"><span class="label">10 bảng</span><strong><code>agent_runtime</code></strong><p>Checkpoint và trạng thái lưu bền dùng để phục hồi lượt AI.</p></article>
-    </div>
-    <div class="callout"><strong>PDF gốc lưu trong Object Storage.</strong> Core kiểm quyền và phiên bản rồi cấp Presigned URL có TTL. PDF gốc giữ bất biến theo phiên bản và checksum.</div>
-  </div>
-  <aside class="notes" hidden>
-    <p>Ba schema có quyền truy cập khác nhau. Core sở hữu ghi nghiệp vụ. Agent dùng index <code>rag</code> để đọc bằng chứng và ghi checkpoint vào <code>agent_runtime</code> theo quyền runtime riêng. Không đồng nhất một checkpoint của LangGraph với một thao tác Ticket.</p>
-    <p>MinIO dùng cho local, S3 là hướng Cloud. Web chỉ nhận URL xem/tải có thời hạn sau kiểm tra quyền; trích dẫn gắn phiên bản và trang vật lý PDF. Metadata của tài liệu nằm ở Core.</p>
-    <p class="sources">Nguồn <a href="../specifications/Data_Model.md">Data Model</a> · <a href="../specifications/ADRs.md#4-adr--data--integration-view">ADR-DATA-001 và ADR-DATA-002</a> · <a href="../architecture/overview.md">Kiến trúc nền</a></p>
-  </aside>
-</section>
-
-<section class="slide" id="design-decisions" data-part="3" data-title="Quyết định và đánh đổi">
-  <header class="slide-head">
-    <p class="eyebrow">03 / KIẾN TRÚC</p>
-    <h2>Bốn quyết định thiết kế định hình hệ thống</h2>
-  </header>
-  <div class="content">
-    <table class="matrix tech-matrix">
-      <thead><tr><th scope="col">Quyết định</th><th scope="col">Lợi ích</th><th scope="col">Chi phí hoặc ràng buộc</th></tr></thead>
+  <div class="content data-boundary-layout">
+    <table class="schema-table" role="table" aria-label="Ba schema PostgreSQL">
+      <thead>
+        <tr><th scope="col">Schema</th><th scope="col">Số bảng</th><th scope="col">Dữ liệu lưu</th></tr>
+      </thead>
       <tbody>
-        <tr><td><strong>Core riêng, AI riêng</strong><br><small>ADR-APP-001</small></td><td>Giữ nghiệp vụ trong NestJS, tận dụng hệ sinh thái Python cho AI.</td><td>Quản lý hai runtime, hợp đồng API và xác thực liên dịch vụ.</td></tr>
-        <tr><td><strong>Custom LangGraph</strong><br><small>ADR-AI-03</small></td><td>Chủ động graph, vòng lặp, checkpoint và fallback.</td><td>Nhóm tự vận hành trạng thái và phục hồi.</td></tr>
-        <tr><td><strong>Gemini API</strong><br><small>ADR-AI-01</small></td><td>Gemini 3.5 Flash-Lite sinh câu trả lời. Gemini Embedding 2 dùng 1.536 chiều.</td><td>Giảm việc vận hành GPU, phụ thuộc quota, độ trễ và đơn giá.</td></tr>
-        <tr><td><strong>Hợp đồng tối thiểu trong Core</strong></td><td>Giữ sản phẩm chính và danh sách bổ trợ. Chi tiết đọc qua Private RAG.</td><td>Phải giữ phạm vi và ánh xạ đúng phiên bản tài liệu.</td></tr>
+        <tr>
+          <th scope="row"><code>business</code></th>
+          <td>24</td>
+          <td>Hồ sơ, hợp đồng, hội thoại, Ticket và dữ liệu điều phối của Core.</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>rag</code></th>
+          <td>1</td>
+          <td>Đoạn tài liệu, metadata nguồn và vector phục vụ tìm kiếm.</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>agent_runtime</code></th>
+          <td>10</td>
+          <td>Checkpoint và trạng thái lưu bền dùng để phục hồi lượt AI.</td>
+        </tr>
       </tbody>
     </table>
+    <section class="pdf-storage-detail">
+      <h3>PDF gốc lưu trong Object Storage</h3>
+      <div>
+        <p>Core kiểm quyền và phiên bản rồi cấp Presigned URL có TTL.</p>
+        <p>PDF gốc giữ bất biến theo phiên bản và checksum.</p>
+      </div>
+    </section>
   </div>
   <aside class="notes" hidden>
-    <p>AgentCore Harness đã bị loại khỏi lựa chọn điều phối. Cấu hình model đã chốt trong đặc tả là <code>gemini-3.5-flash-lite</code> và <code>gemini-embedding-2</code>. Đọc danh sách bổ trợ và cờ <code>ridersComplete</code> từ <code>benefitsSnapshot</code> JSONB. Sản phẩm chính giữ theo trường hiện có của hợp đồng. Dữ liệu chi tiết đến từ nguồn Private đã được Core cấp quyền.</p>
-    <p class="sources">Nguồn <a href="../specifications/ADRs.md">ADRs</a> · <a href="../specifications/Agent_Design.md#managed-model-api">Agent Design / Model</a> · <a href="../specifications/Contract_Data_Design.md">Contract Data Design</a></p>
+    <p>Tiếp theo, em nói rõ hơn về tầng dữ liệu ở dưới sơ đồ vừa rồi. Nhóm em dùng PostgreSQL 16+ với pgvector để lưu dữ liệu ứng dụng và Object Storage để lưu PDF gốc.</p>
+    <p><em>Chỉ lần lượt ba hàng trong bảng.</em> 35 bảng được chia theo nhiệm vụ. Schema business có 24 bảng lưu hồ sơ, hợp đồng, hội thoại, Ticket và dữ liệu điều phối của Core. Schema rag có một bảng chứa đoạn tài liệu, metadata nguồn và vector tìm kiếm. Mười bảng trong agent_runtime lưu trạng thái của Agent, trong đó checkpoint là mốc để khôi phục khi một lượt bị gián đoạn.</p>
+    <p><em>Chỉ khối PDF gốc ở cuối slide.</em> PDF được giữ theo từng phiên bản và có checksum để đối chiếu tệp. Khi khách hàng bấm vào nguồn trích dẫn, Core kiểm tra quyền và phiên bản tài liệu rồi cấp đường dẫn có thời hạn. Khách có thể mở đúng bản PDF và đúng trang Agent đã dẫn.</p>
+    <p>Đến đây, mình đã thấy Core cấp phạm vi tra cứu và Agent lấy bằng chứng từ tầng dữ liệu. Vậy Agent chọn đoạn nào và dùng nó để trả lời ra sao? Em xin chuyển sang bạn Tuấn để trình bày phần Agent và RAG.</p>
+    <p class="sources">Nguồn <a href="../specifications/Data_Model.md">Data Model</a> · <a href="../specifications/ADRs.md#4-adr--data--integration-view">ADR-DATA-001 và ADR-DATA-002</a> · <a href="../architecture/overview.md">Kiến trúc nền</a></p>
   </aside>
 </section>
 
@@ -1448,9 +1620,9 @@
     const formatNumber = (value) => String(value).padStart(2, '0');
     const parts = [
       ['Giới thiệu', '', ''],
-      ['Đặt vấn đề', 'Vũ', '1:20'],
-      ['Phạm vi MVP', 'Vũ', '1:05'],
-      ['Kiến trúc và ADR', 'Vũ', '2:05'],
+      ['Đặt vấn đề', 'Vũ', ''],
+      ['Phạm vi MVP', 'Vũ', ''],
+      ['Kiến trúc và ADR', 'Vũ', ''],
       ['Agent, RAG và an toàn', 'Tuấn', ''],
       ['Cloud, tải và chi phí', 'Trung', ''],
       ['Kiểm thử và đánh giá', 'Trung', ''],
@@ -1553,6 +1725,14 @@
     byId('progress').max = slides.length;
     byId('previous').addEventListener('click', () => goTo(current - 1));
     byId('next').addEventListener('click', () => goTo(current + 1));
+    byId('muc-luc').addEventListener('click', (event) => {
+      const link = event.target.closest('.agenda-list a');
+      if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const index = slides.findIndex((slide) => `#${slide.id}` === link.hash);
+      if (index < 0) return;
+      event.preventDefault();
+      goTo(index, true);
+    });
     byId('open-index').addEventListener('click', () => indexDialog.showModal());
     byId('open-notes').addEventListener('click', openNotes);
     byId('fullscreen').hidden = !document.fullscreenEnabled;
