@@ -1,0 +1,1429 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Life Insurance AI Assistant · Demo 2.0</title>
+<style>
+  :root {
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: #172f2a;
+    background: #0c231e;
+    font-synthesis: none;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; }
+  [hidden] { display: none !important; }
+  button { font: inherit; cursor: pointer; }
+  button:disabled { opacity: .38; cursor: default; }
+  :focus-visible { outline: 3px solid #d1972f; outline-offset: 4px; }
+  a { color: inherit; text-underline-offset: .18em; }
+  h1, h2, h3, h4, p, ul, ol, figure { margin: 0; }
+  small { font-size: .78em; }
+  code { font: .83em Consolas, monospace; overflow-wrap: anywhere; }
+
+  .deck-shell { min-height: 100vh; min-height: 100dvh; }
+  .is-ready .deck-shell { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; }
+  .viewport { display: grid; min-width: 0; min-height: 0; place-items: center; padding: 14px; overflow: clip; }
+  .stage { width: min(1280px, 100%); }
+  .is-ready .stage { position: relative; width: var(--stage-width); height: var(--stage-height); }
+  .is-ready .slide { position: absolute; inset: 0 auto auto 0; transform: scale(var(--stage-scale, 1)); transform-origin: top left; }
+
+  .slide {
+    --paper: #f3f6ec; --ink: #172f2a; --muted: #435d55; --line: #ccd9ce;
+    --panel: #fff; --tint: #e3ede1; --accent: #225f4b; --highlight: #d7edac;
+    display: flex; flex-direction: column; gap: 26px; position: relative;
+    width: 1280px; height: 720px; max-width: 100%; padding: 53px 74px 56px;
+    overflow: hidden; background: var(--paper); color: var(--ink);
+    font-size: 21px; line-height: 1.36;
+  }
+  .is-ready .slide { max-width: none; }
+  .slide.dark {
+    --paper: #12352d; --ink: #f3f8ed; --muted: #c2d6cb; --line: #426558;
+    --panel: #1a4137; --tint: #24483c; --accent: #d9eeac; --highlight: #c8e598;
+    background: radial-gradient(ellipse at 110% -30%, #32644e, transparent 62%), var(--paper);
+  }
+  .slide-head { flex: none; display: grid; gap: 7px; }
+  .eyebrow, .label {
+    font-weight: 750; text-transform: uppercase; letter-spacing: .085em;
+    font-size: 14px; line-height: 1.25; color: var(--accent);
+  }
+  .slide h2 { font-size: 49px; line-height: 1.07; letter-spacing: -.044em; font-weight: 750; text-wrap: balance; }
+  .slide h3 { font-size: 24px; line-height: 1.16; letter-spacing: -.017em; }
+  .slide .deck { color: var(--muted); font-size: 21px; max-width: 1030px; }
+  .content { flex: 1; min-height: 0; min-width: 0; }
+  .slide-meta { position: absolute; left: 74px; right: 74px; bottom: 20px; display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 13px; }
+  .slide-meta p:last-child { font: 14px/1.2 Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .cols-2, .cols-3, .cols-4 { display: grid; gap: 16px; }
+  .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .stack { display: grid; gap: 14px; align-content: start; }
+  .panel, .node { border: 1px solid var(--line); background: var(--panel); border-radius: 13px; padding: 19px 21px; min-width: 0; }
+  .panel > * + *, .node > * + * { margin-block-start: 7px; }
+  .panel ul, .panel ol { padding-inline-start: 1.12em; }
+  .panel li + li { margin-top: .25em; }
+  .tint { background: var(--tint); }
+  .flow { display: flex; gap: 27px; align-items: stretch; }
+  .flow > * { flex: 1 1 0; }
+  .flow > .node { position: relative; }
+  .flow > .node + .node::before {
+    content: "→"; position: absolute; left: -25px; top: 50%; transform: translateY(-50%);
+    font-weight: 750; font-size: 21px; color: var(--accent);
+  }
+  .callout { background: var(--tint); color: var(--ink); padding: 11px 16px; border-radius: 9px; font-size: 18px; }
+  .tech { font: 15px/1.38 Consolas, monospace; overflow-wrap: anywhere; color: var(--muted); }
+  .metric { font-size: 50px; line-height: 1; letter-spacing: -.055em; color: var(--accent); font-weight: 760; font-variant-numeric: tabular-nums; }
+  .matrix { border-collapse: collapse; width: 100%; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .matrix :is(th,td) { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .matrix thead th { background: var(--tint); color: var(--ink); }
+  .matrix meter { width: min(7.5em, 100%); height: .8em; margin-right: .35em; }
+  .matrix meter::-webkit-meter-optimum-value { background: var(--accent); }
+  .matrix meter::-moz-meter-bar { background: var(--accent); }
+
+  .cover { padding-top: 66px; }
+  .cover-layout { display: grid; grid-template-columns: 1.12fr 1fr; align-items: center; gap: 52px; }
+  .cover-copy { display: grid; gap: 21px; align-content: center; }
+  .cover h1 { font-size: 82px; line-height: .99; letter-spacing: -.067em; }
+  .cover-copy .subtitle { color: var(--muted); font-size: 25px; max-width: 470px; }
+  .cover .presenters { color: var(--muted); font-size: 18px; }
+  .cover-visual {
+    display: grid; align-content: center; gap: 16px; margin: 8px 0; padding: 36px;
+    height: 460px; border-radius: 14px; color: #173d30;
+    background: radial-gradient(ellipse at 5% 100%, #b6d17f, transparent 65%), #d9ebab;
+    box-shadow: 0 23px 48px #071c1660;
+  }
+  .cover-visual .thread { display: grid; gap: 4px; position: relative; z-index: 0; }
+  .cover-visual .thread::before { content:""; position:absolute; z-index:-1; left:24px; top:10%; bottom:10%; border-left:2px dashed #5c7d4d; }
+  .trace { display: grid; grid-template-columns: 50px 1fr; align-items: center; gap: 13px; min-height: 94px; }
+  .trace-index { display:grid; place-items:center; width:50px; height:50px; border-radius:50%; background:#183e31; color:#f5fae9; font:16px/1 Consolas,monospace; }
+  .trace-text { display: grid; gap: 4px; padding: 12px 15px; border-radius: 10px; background: #f5fae9; box-shadow: 0 4px 12px #24482916; }
+  .trace-text strong { font-size: 21px; }
+  .trace-text span { font-size: 16px; line-height: 1.35; color: #365449; }
+
+  .problem-layout { display: grid; grid-template-columns: 1.06fr 1fr; gap: 24px; }
+  .paper-visual { min-height: 385px; padding: 28px 32px; display: grid; align-content: center; background: #254c3b; border-radius: 13px; overflow: hidden; }
+  .paper-layer { width: 90%; max-width: 390px; margin-inline: auto; border-radius: 9px; padding: 19px 22px; box-shadow: 0 5px 10px #172f2a40; }
+  .paper-layer:nth-child(1) { background: #d9eeab; transform: rotate(-6deg) translateX(-5%); }
+  .paper-layer:nth-child(2) { background: #fafbf4; transform: rotate(4deg) translateX(6%); }
+  .paper-layer:nth-child(3) { background: #e0eae0; transform: rotate(-3deg); }
+  .paper-layer strong { display:block; margin-bottom:6px; font-size:22px; }
+  .paper-layer small { display:block; color:#435d55; }
+  .problem-rows { gap: 10px; }
+  .problem-item { padding: 12px 2px; border-bottom: 1px solid var(--line); }
+  .problem-item h3 { margin-bottom: 4px; }
+  .problem-item p { color: var(--muted); font-size: 19px; }
+  .role-layout { grid-template-columns: 1fr 1fr; }
+  .role-card { padding: 21px 22px; display: grid; gap: 7px; align-content: start; }
+  .role-card h3 { font-size: 30px; }
+  .role-card p { font-size: 19px; }
+  .scope-list { display: grid; gap: 5px; font-size: 16px; }
+  .scope-list strong { color: var(--accent); }
+  .corpus-layout { grid-template-columns: 1fr .93fr; }
+  .product-list { display:grid; gap:5px; padding-inline-start:1.05em; font-size:19px; }
+  .product-list small { display:block; color:var(--muted); font-size:14px; }
+  .corpus-metrics .metric { font-size: 49px; }
+  .corpus-metrics .panel { padding: 15px 14px; }
+  .corpus-metrics p { font-size: 16px; }
+  .corpus-private p { font-size: 18px; }
+  .uc-layout { display: grid; grid-template-columns: minmax(0, 2.18fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .uc-story { display: grid; gap: 8px; min-width: 0; }
+  .uc-scene { border: 1px solid #bbd2c3; border-radius: 13px; background: #e3eee3; overflow: hidden; }
+  .uc-scene svg { display: block; width: 100%; height: auto; color: #18362d; }
+  .uc-scene text { fill: currentColor; text-anchor: middle; font-family: "Segoe UI", Arial, sans-serif; }
+  .uc-scene .uc-node-text { fill: #fff; font-size: 22px; font-weight: 760; }
+  .uc-scene .uc-channel-text { font-size: 16px; fill: #304d44; }
+  .uc-orbit { fill: none; stroke: #c4d9ca; stroke-width: 2; stroke-dasharray: 3 7; }
+  .uc-ray, .uc-chat-flow, .uc-ticket-line, .uc-handoff-line, .uc-handoff-flow { fill: none; stroke-linecap: round; }
+  .uc-ray { stroke: #7fa793; stroke-width: 2.6; }
+  .uc-chat-flow { stroke: #1e7a5d; stroke-width: 5.2; stroke-dasharray: 1 23; animation: uc-flow-out 1.6s linear infinite; }
+  .uc-chat-flow.uc-flow-in { stroke: #53a55a; stroke-width: 4.3; animation: uc-flow-in 1.35s linear infinite; }
+  @keyframes uc-flow-out { to { stroke-dashoffset: -48; } }
+  @keyframes uc-flow-in { from { stroke-dashoffset: 11; } to { stroke-dashoffset: 59; } }
+  .uc-ticket-line { stroke: #8ea59b; stroke-width: 2.5; stroke-dasharray: 4 8; }
+  .uc-scene[data-phase="ticket"] .uc-ticket-line { stroke: #94611a; stroke-width: 3.5; }
+  .uc-ticket-token, .uc-ticket-label, .uc-selected { visibility: hidden; }
+  .uc-ticket-token text { font-size: 17px; font-weight: 750; fill: #503814; }
+  .uc-scene[data-phase="ticket"] :is(.uc-ticket-token, .uc-ticket-label, .uc-selected),
+  .uc-scene[data-phase="handoff"] .uc-selected { visibility: visible; }
+  .uc-handoff-line { stroke: #344f83; stroke-width: 3.6; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+  .uc-handoff-flow { stroke: #536cb1; stroke-width: 5.5; stroke-dasharray: 1 23; opacity: 0; animation: uc-flow-out 1.6s linear infinite; }
+  .uc-scene[data-phase="handoff"] .uc-handoff-line { stroke-dashoffset: 0; opacity: 1; }
+  .uc-scene[data-phase="handoff"] .uc-handoff-flow { opacity: 1; }
+  .uc-scene[data-phase="handoff"] .uc-switch-ray { opacity: 0; }
+  .uc-scene[data-playing="false"] :is(.uc-chat-flow, .uc-handoff-flow) { animation-play-state: paused; }
+  @media (prefers-reduced-motion: no-preference) {
+    .uc-scene[data-playing="true"] .uc-switch-ray { transition: opacity 350ms ease; }
+    .uc-scene[data-playing="true"][data-phase="handoff"] .uc-handoff-line { transition: stroke-dashoffset 700ms ease; }
+    .uc-scene[data-playing="true"][data-phase="handoff"] .uc-handoff-flow { transition: opacity 180ms 570ms; }
+  }
+  .uc-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+  .uc-controls button { flex: none; border-radius: 7px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); padding: 6px 10px; font-size: 14px; }
+  .uc-controls button:hover { border-color: var(--accent); }
+  .uc-controls button[aria-pressed="true"] { background: #235c48; color: #fff; border-color: #235c48; }
+  .uc-controls .uc-play { margin-inline-start: auto; }
+  .uc-caption { font-size: 16px; min-height: 2.72em; color: var(--muted); }
+  .uc-summary { list-style: none; padding: 0; display: grid; gap: 8px; }
+  .uc-summary > li { padding: 11px 13px; }
+  .uc-summary h3 { font-size: 20px; }
+  .uc-summary .tech { color: var(--accent); font-weight: bold; font-size: 13px; }
+  .uc-summary p:last-child { font-size: 16px; color: var(--muted); margin-block-start: 3px; }
+  .nfr-grid { align-content: start; }
+  .nfr-grid article { min-height: 151px; padding: 16px 17px; }
+  .nfr-grid article > p:last-child { font-size: 17px; color: var(--muted); }
+  .nfr-grid .tech { color: var(--accent); font-weight: bold; }
+
+  .toolbar {
+    min-height: 59px; border-top: 1px solid #2c4a3f; display: grid;
+    grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center;
+    gap: 16px; padding: 8px 15px 10px; color: #e9f4e5; background: #102b23;
+    position: relative;
+  }
+  .toolbar progress { position: absolute; inset: -3px 0 auto; width: 100%; height: 3px; appearance: none; border: 0; background: #3a5d4f; }
+  .toolbar progress::-webkit-progress-bar { background: #3a5d4f; }
+  .toolbar progress::-webkit-progress-value { background: #c5e395; }
+  .toolbar progress::-moz-progress-bar { background: #c5e395; }
+  .toolbar-group { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .toolbar-group:last-child { justify-self: end; }
+  .toolbar button { background: transparent; color: inherit; border: 1px solid #547267; border-radius: 6px; height: 37px; padding: 0 10px; font-size: 14px; white-space: nowrap; }
+  .toolbar button[aria-keyshortcuts^="Arrow"] { min-width: 42px; font-size: 22px; line-height: 1; }
+  .toolbar button:hover:not(:disabled), .toolbar button:focus-visible { background: #315145; }
+  .toolbar #counter { min-width: 65px; text-align: center; color: #cfe4d4; font: 14px Consolas, monospace; }
+  .toolbar #part-name { color: #a9c3b5; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  dialog { color: #172f2a; background: #f8faf4; border: 1px solid #cfdacc; border-radius: 14px; max-width: min(700px, calc(100vw - 28px)); width: 100%; max-height: min(84vh, 760px); padding: 0; box-shadow: 0 20px 100px #0518108c; }
+  dialog::backdrop { background: #071c17ba; }
+  .dialog-head { position: sticky; top: 0; z-index: 1; background: #f8faf4; border-bottom: 1px solid #d8e3d8; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .dialog-head h2 { font-size: 22px; line-height: 1.2; }
+  .dialog-head button { border: 1px solid #a2b9a9; background: transparent; border-radius: 5px; width: 36px; height: 36px; flex-shrink: 0; color: #183d30; font-size: 24px; }
+  .dialog-body { padding: 18px 20px 22px; }
+  .dialog-body p + p { margin-top: .8em; }
+  .dialog-body :is(ul,ol) { padding-inline-start: 1.3em; }
+  .dialog-body .sources { color: #31594a; }
+  .toc-group + .toc-group { margin-top: 15px; }
+  .toc-group h3 { font-size: 14px; color: #38614e; margin-bottom: 5px; }
+  .toc-link { display: grid; grid-template-columns: 39px 1fr; gap: 6px; align-items: center; border-radius: 5px; padding: 7px 9px; text-decoration: none; }
+  .toc-link span:first-child { font: 13px Consolas, monospace; }
+  .toc-link:is(:hover,[aria-current]) { background: #e2edda; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .is-ready .slide:not([hidden]) { animation: slide-in 160ms ease-out; }
+    @keyframes slide-in { from { opacity: .6; } to { opacity: 1; } }
+  }
+  @media screen and (max-width: 760px) {
+    .is-ready .deck-shell { grid-template-rows: minmax(0,1fr) auto; overflow: hidden; }
+    .viewport { display: block; overflow: auto; padding: 0; }
+    .stage, .is-ready .stage { width: 100%; height: auto; }
+    .slide, .is-ready .slide {
+      position: relative; inset: auto; width: 100%; height: auto; min-height: calc(100dvh - 60px); max-width: 100%;
+      padding: 30px 19px 21px; gap: 19px; transform: none; overflow: visible; font-size: 17px;
+    }
+    .slide-meta { position: static; margin-top: 11px; align-items: start; }
+    .slide h2 { font-size: clamp(29px, 7vw, 42px); }
+    .slide h3 { font-size: 21px; }
+    .slide .deck { font-size: 17px; }
+    .eyebrow, .label { font-size: 12px; }
+    .cover h1 { font-size: clamp(45px, 12vw, 70px); }
+    .cover-copy { gap: 12px; }
+    .cover-copy .subtitle { font-size: 19px; }
+    .cover-visual { height: auto; min-height: 330px; padding: 18px; }
+    .cover-layout, .problem-layout, .cols-2, .cols-3, .cols-4 { grid-template-columns: minmax(0,1fr); gap: 12px; }
+    .uc-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .uc-layout .uc-summary, .nfr-grid, .corpus-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .uc-summary h3, .nfr-grid h3 { font-size: 18px; }
+    .uc-summary p:last-child, .nfr-grid article > p:last-child { font-size: 15px; }
+    .nfr-grid article { min-height: 0; padding: 11px 10px; }
+    .paper-visual { min-height: 295px; }
+    .flow { flex-direction: column; }
+    .flow > .node + .node::before { top: -26px; left: 50%; transform: translateX(-50%) rotate(90deg); }
+    .metric { font-size: 40px; }
+    .matrix { font-size: 14px; }
+    .matrix :is(th,td) { padding: 7px 5px; overflow-wrap: anywhere; }
+    .toolbar { gap: 6px; padding: 7px; }
+    .toolbar #part-name, .toolbar #print-deck { display: none; }
+    .toolbar button { padding-inline: 6px; }
+    .toolbar button[aria-keyshortcuts^="Arrow"] { min-width: 32px; }
+    .toolbar #counter { min-width: 51px; }
+  }
+  @page { size: 13.333333in 7.5in; margin: 0; }
+  @media print {
+    html, body, .deck-shell { background: white; height: auto !important; }
+    .deck-shell, .viewport, .stage { display: block !important; padding: 0; }
+    .stage { width: auto !important; height: auto !important; }
+    .toolbar, dialog { display: none !important; }
+    .slide, .is-ready .slide, .slide[hidden] {
+      display: flex !important; position: relative; inset: auto; width: 1280px; height: 720px;
+      max-width: none; margin: 0; transform: none; animation: none !important; break-inside: avoid;
+      print-color-adjust: exact; -webkit-print-color-adjust: exact;
+    }
+    .slide + .slide { break-before: page; }
+    .uc-controls { display: none; }
+    .uc-scene :is(.uc-chat-flow, .uc-handoff-flow) { animation: none !important; }
+  }
+
+  .tech-passage, .tech-lanes, .tech-gates, .tech-graph, .tech-rag-flow {
+    display: grid;
+    gap: 0.74rem;
+  }
+  .tech-passage {
+    grid-template-columns: 1fr auto 1.22fr auto 1fr;
+    align-items: stretch;
+  }
+  .tech-lanes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tech-passage .panel, .tech-lanes .panel, .tech-gates .panel {
+    min-width: 0;
+  }
+  .tech-passage .panel strong, .tech-lanes .panel strong {
+    display: block;
+    font-size: 1.3em;
+    margin-block: 0.1em 0.25em;
+  }
+  .tech-passage .panel p, .tech-lanes .panel p, .tech-gates .panel p {
+    font-size: 0.88em;
+    margin: 0.35em 0 0;
+  }
+  .tech-wire {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 0.3em;
+    color: inherit;
+    font-weight: 700;
+    font-size: 0.72em;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .tech-wire b { font-size: 2.15em; line-height: 1; }
+  .tech-schema-bar {
+    display: grid;
+    grid-template-columns: 24fr 1fr 10fr;
+    gap: 3px;
+    height: 0.6rem;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #e7ede9;
+  }
+  .tech-schema-bar span:nth-child(1) { background: #327963; }
+  .tech-schema-bar span:nth-child(2) { background: #d3963d; }
+  .tech-schema-bar span:nth-child(3) { background: #5c72a9; }
+  .tech-lanes .panel:first-child { border-top: 3px solid #327963; }
+  .tech-lanes .panel:nth-child(2) { border-top: 3px solid #d3963d; }
+  .tech-lanes .panel:nth-child(3) { border-top: 3px solid #5c72a9; }
+  .tech-matrix { font-size: 0.92em; }
+  .tech-matrix td:first-child { width: 24%; }
+  .tech-matrix td { vertical-align: top; }
+  .tech-graph {
+    grid-template-columns: 1fr auto 1.28fr auto 1fr;
+    align-items: stretch;
+  }
+  .tech-graph .panel { text-align: center; }
+  .tech-graph .panel p, .tech-rag-flow .panel p { font-size: 0.83em; margin: 0.35em 0 0; }
+  .tech-graph .tech-recheck { grid-column: 3; padding: 0; }
+  .tech-graph .tech-tools { grid-column: 2 / 5; }
+  .tech-tools ul, .tech-statuses {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.55em;
+    padding: 0;
+    margin: 0.5em 0 0;
+    list-style: none;
+    font-size: 0.78em;
+  }
+  .tech-rag-flow {
+    grid-template-columns: 1.05fr auto 1.18fr auto 0.72fr auto 1.05fr;
+    align-items: stretch;
+  }
+  .tech-rag-branches { display: grid; gap: 0.65rem; }
+  .tech-statuses {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.62rem;
+    margin: 0;
+    font-size: 0.75em;
+  }
+  .tech-statuses li { padding: 0.65em 0.75em; border: 1px solid #cad9d5; border-radius: 0.65em; }
+  .tech-statuses code { display: block; font-size: 1.05em; font-weight: 750; }
+  .tech-gates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tech-gates .panel strong { display: block; font-size: 1.07em; }
+  .tech-gates .panel .tech-route { font-weight: 700; }
+  @media screen and (max-width: 760px) {
+    .tech-passage, .tech-graph, .tech-lanes, .tech-rag-flow, .tech-gates {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tech-graph .tech-recheck, .tech-graph .tech-tools { grid-column: auto; }
+    .tech-wire b { transform: rotate(90deg); }
+    .tech-recheck b { transform: none; }
+    .tech-statuses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tech-tools ul { grid-template-columns: minmax(0, 1fr); }
+    .tech-matrix { font-size: 0.78em; }
+  }
+
+
+  #mvp-limits .limits-grid,
+  #agent-roadmap .roadmap-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  #agent-roadmap .roadmap-grid .panel {
+    display: flex;
+    flex-direction: column;
+    gap: .55rem;
+  }
+  #agent-roadmap .roadmap-grid :is(h3, p) { margin: 0; }
+  #agent-roadmap .roadmap-route {
+    padding: .55rem .65rem;
+    border-radius: .5rem;
+    background: #e4f1ec;
+    color: #1a5248;
+    font-size: .88em;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  #closing .closing-content {
+    display: grid;
+    grid-template-columns: .95fr 1.05fr;
+    gap: 1.75rem;
+    align-items: stretch;
+  }
+  #closing .closing-proof {
+    display: grid;
+    gap: .7rem;
+    align-content: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  #closing .closing-proof li {
+    padding: .75rem .9rem;
+    background: rgba(255, 255, 255, .09);
+    border-radius: .65rem;
+  }
+  #closing .closing-proof strong { display: block; }
+  #closing .outro-image {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 13rem;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: .85rem;
+    background:
+      radial-gradient(circle at center, rgba(42, 178, 146, .4), transparent 65%),
+      linear-gradient(155deg, #103730, #0a2928);
+  }
+  #closing .outro-image::before {
+    position: absolute;
+    z-index: -1;
+    width: 59%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid rgba(155, 238, 209, .38);
+    box-shadow: 0 0 0 1.35rem rgba(147, 238, 207, .12), 0 0 0 2.8rem rgba(147, 238, 207, .08);
+    content: '';
+  }
+  #closing .closing-sheet {
+    position: absolute;
+    left: 24%;
+    top: 22%;
+    width: 23%;
+    height: 58%;
+    border: 1px solid #a4e5d2;
+    border-radius: .55rem;
+    transform: rotate(-14deg);
+    background:
+      linear-gradient(#a9dfce 0 0) 25% 28% / 56% 3% no-repeat,
+      repeating-linear-gradient(#91c2b5 0 2px, transparent 2px 8px) 30% 61% / 58% 30% no-repeat,
+      #22564c;
+  }
+  #closing .closing-sheet + .closing-sheet {
+    left: 53%;
+    top: 23%;
+    transform: rotate(14deg);
+  }
+  #closing .closing-shield {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: clamp(4.5rem, 27%, 9rem);
+    aspect-ratio: .85;
+    background: linear-gradient(145deg, #f9dc9d, #eba557);
+    clip-path: polygon(50% 0, 100% 13%, 96% 60%, 80% 82%, 50% 100%, 20% 82%, 4% 60%, 0 13%);
+  }
+  #closing .closing-shield::after {
+    width: 30%;
+    height: 17%;
+    margin-top: -10%;
+    transform: rotate(-45deg);
+    border: solid #173e37;
+    border-width: 0 0 .22rem .22rem;
+    content: '';
+  }
+  @media screen and (max-width: 760px) {
+    #mvp-limits .limits-grid,
+    #agent-roadmap .roadmap-grid,
+    #closing .closing-content { grid-template-columns: 1fr; }
+  }
+
+</style>
+</head>
+<body>
+<div class="deck-shell">
+  <main class="viewport" id="viewport" aria-label="Bộ slide thuyết trình">
+    <div class="stage" id="stage">
+
+<section class="slide cover dark" id="mo-dau" data-part="0" data-title="Giới thiệu dự án">
+  <div class="content cover-layout">
+    <header class="cover-copy">
+      <p class="eyebrow">Thuyết trình dự án · Demo 2.0</p>
+      <h1>Life Insurance<br>AI Assistant</h1>
+      <p class="subtitle">Trợ lý AI hỗ trợ chăm sóc khách hàng bảo hiểm nhân thọ</p>
+      <p class="presenters">Vũ · Tuấn · Trung</p>
+    </header>
+    <figure class="cover-visual" aria-label="Luồng trả lời có căn cứ từ câu hỏi của Customer qua kiểm quyền của Core đến trích dẫn PDF">
+      <p class="label" style="color:#28533e">Một lượt hỏi đáp có căn cứ</p>
+      <div class="thread">
+        <div class="trace"><span class="trace-index" aria-hidden="true">01</span><div class="trace-text"><strong>Customer đặt câu hỏi</strong><span>“Điều khoản nào áp dụng cho hợp đồng của tôi?”</span></div></div>
+        <div class="trace"><span class="trace-index" aria-hidden="true">02</span><div class="trace-text"><strong>Core xác minh quyền</strong><span>Cấp đúng tài liệu và phiên bản cho Agent.</span></div></div>
+        <div class="trace"><span class="trace-index" aria-hidden="true">03</span><div class="trace-text"><strong>Agent trả lời kèm nguồn</strong><span>Customer có thể mở trang PDF để đối chiếu.</span></div></div>
+      </div>
+    </figure>
+  </div>
+  <aside class="notes" hidden>
+    <p>Tên đầy đủ trong kịch bản là Enterprise Customer Service AI Agent cho Bảo hiểm Nhân thọ. Nhóm thực hiện, môn học/bối cảnh, ngày trình bày và tổng thời lượng chờ bổ sung.</p>
+    <p>Vũ trình bày phần 1–3, Tuấn phần 4 và 7, Trung phần 5–6. Phần 1–3 dự kiến lần lượt 1:20, 1:05 và 2:05. Thời lượng các phần sau chờ chốt trong tổng duyệt.</p>
+    <p class="sources">Nguồn <a href="presentation-outline.md">Khung thuyết trình</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="dat-van-de" data-part="1" data-title="Bài toán chăm sóc khách hàng">
+  <header class="slide-head">
+    <p class="eyebrow">01 / Đặt vấn đề</p>
+    <h2>Bài toán chăm sóc khách hàng bảo hiểm</h2>
+    <p class="deck">Khách hàng cần được hỗ trợ kịp thời. Nhân viên cần đủ ngữ cảnh để tiếp nhận yêu cầu.</p>
+  </header>
+  <div class="content problem-layout">
+    <figure class="paper-visual" aria-label="Luồng hỗ trợ từ câu hỏi của khách hàng đến khi nhân viên tiếp nhận">
+      <div class="paper-layer"><strong>Khách hàng liên hệ</strong><small>Hỏi quyền lợi hoặc đề nghị hỗ trợ</small></div>
+      <div class="paper-layer"><strong>AI hỗ trợ ban đầu</strong><small>Tra cứu có nguồn, tóm tắt, đề xuất Ticket</small></div>
+      <div class="paper-layer"><strong>Nhân viên tiếp nhận</strong><small>Tiếp quản chat hoặc nhận Ticket đã xác nhận</small></div>
+    </figure>
+    <div class="stack problem-rows">
+      <div class="problem-item"><h3>Khách hàng</h3><p>Các câu hỏi lặp lại cần được giải đáp kịp thời, có nguồn để đối chiếu.</p></div>
+      <div class="problem-item"><h3>Nhân viên hỗ trợ</h3><p>Mất thời gian rà hồ sơ, đọc lại hội thoại và làm rõ yêu cầu thiếu thông tin.</p></div>
+      <div class="problem-item"><h3>Rủi ro khi dùng AI</h3><p>AI có thể nêu sai quyền lợi, làm lộ dữ liệu hoặc thao tác vượt quyền.</p></div>
+      <p class="callout">Hệ thống hỗ trợ hỏi đáp và bàn giao. Core kiểm quyền, còn khách hàng xác nhận trước khi Core tạo Ticket từ đề xuất của AI.</p>
+    </div>
+  </div>
+  <aside class="notes" hidden>
+    <p>Bối cảnh trong kịch bản là một tư vấn viên chăm sóc từ hàng chục đến hàng trăm khách hàng. Dẫn từ một câu hỏi thường gặp đến lúc cần chuyển cho nhân viên. Tra cứu đúng điều khoản là một bước trong luồng hỗ trợ và giúp câu trả lời có căn cứ.</p>
+    <p class="sources">Nguồn <a href="presentation-outline.md#phần-1-mở-đầu--đặt-vấn-đề">Khung thuyết trình</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="vai-tro" data-part="2" data-title="Vai trò và phạm vi MVP">
+  <header class="slide-head">
+    <p class="eyebrow">02 / Phạm vi MVP</p>
+    <h2>Hai nhóm người dùng, hai phạm vi quyền</h2>
+    <p class="deck">Customer và Staff đăng nhập bằng tài khoản cấp sẵn.</p>
+  </header>
+  <div class="content stack">
+    <div class="cols-2 role-layout">
+      <article class="panel role-card"><h3>Customer</h3><p class="label">Customer Portal</p><p>Xem hồ sơ cá nhân ở chế độ chỉ đọc. Tra cứu sản phẩm, hợp đồng sở hữu và PDF đúng phiên bản.</p><p>Chat với AI hoặc Staff, tạo Ticket thủ công hoặc xác nhận bản nháp, nhận thông báo.</p></article>
+      <article class="panel role-card tint"><h3>Staff</h3><p class="label">Staff Workspace</p><p>Tra cứu Customer và hợp đồng theo quyền hiện hành. Theo dõi, tiếp quản chat và dùng Copilot nội bộ.</p><p>Theo dõi, tiếp nhận Ticket và nhận thông báo theo quyền.</p></article>
+    </div>
+    <div class="panel scope-list" aria-label="Các chức năng ngoài phạm vi MVP">
+      <h3>Ngoài phạm vi MVP</h3>
+      <p><strong>Nghiệp vụ</strong> · Tự duyệt hoặc từ chối Claim, cam kết chi trả, xử lý Claim trọn luồng, sửa hợp đồng hoặc thanh toán, thẩm định và phát hiện gian lận.</p>
+      <p><strong>Kênh và vận hành</strong> · Voice AI, tải lên và nạp tài liệu trong app, tự đăng ký, chat Staff độc lập với Customer, chăm sóc sinh nhật.</p>
+    </div>
+  </div>
+  <aside class="notes" hidden>
+    <p>Staff tra cứu hồ sơ Customer theo phân công đang hiệu lực. Riêng phạm vi đọc chat có quy tắc FR-006 cho Customer chưa phân công. Nêu rõ Ticket là yêu cầu hỗ trợ, còn Claim là yêu cầu giải quyết quyền lợi bảo hiểm.</p>
+    <p class="sources">Nguồn <a href="../specifications/Requirement.md">SRS</a> · <a href="presentation-outline.md#phần-2-phạm-vi-mvp--yêu-cầu-hệ-thống">Khung thuyết trình</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="du-lieu-mvp" data-part="2" data-title="Sản phẩm và corpus">
+  <header class="slide-head">
+    <p class="eyebrow">02 / Phạm vi MVP</p>
+    <h2>7 sản phẩm Manulife trong MVP</h2>
+    <p class="deck">Tài liệu sản phẩm Public và hồ sơ hợp đồng Private phục vụ hai nhu cầu tra cứu.</p>
+  </header>
+  <div class="content cols-2 corpus-layout">
+    <div class="panel stack">
+      <h3>4 sản phẩm chính</h3>
+      <ul class="product-list"><li>Xanh Phú Quý</li><li>Xanh Tương Lai</li><li>Xanh Ước Mơ <small>Hai lựa chọn điều khoản UL049 và ULP50</small></li><li>Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ</li></ul>
+      <h3>3 sản phẩm bổ trợ</h3>
+      <ul class="product-list"><li>Dự Phòng Xanh</li><li>Hộ Vệ Xanh</li><li>Lá Chắn Xanh</li></ul>
+    </div>
+    <div class="stack">
+      <div class="cols-2 corpus-metrics" aria-label="Quy mô tài liệu Public">
+        <div class="panel tint"><p class="metric">13</p><p>PDF Public</p></div>
+        <div class="panel tint"><p class="metric">243</p><p>Trang Public</p></div>
+      </div>
+      <article class="panel corpus-private">
+        <p class="label">Hồ sơ Private</p>
+        <h3>Hợp đồng demo 65 trang</h3>
+        <p>Dùng để tra cứu quyền lợi và đối chiếu tài liệu của hợp đồng.</p>
+      </article>
+    </div>
+  </div>
+  <aside class="notes" hidden>
+    <p>13 PDF Public gồm 8 bộ điều khoản (TnC) và 5 tài liệu lưu ý (ImportantNote). Xanh Ước Mơ được tính là một sản phẩm, nhưng UL049 (số tiền bảo hiểm không tự động gia tăng) và ULP50 (số tiền bảo hiểm tự động gia tăng) được truy xuất riêng.</p>
+    <p>Manifest của bản dựng lại DEMO-HTHP-0001 xác nhận PDF có 65 trang. Bản demo được kiểm tra retrieval, còn <code>human_approved=false</code> và <code>rag_approved=false</code>.</p>
+    <p class="sources">Nguồn <a href="../specifications/Agent_Design.md#mvp-products">Danh sách MVP</a> · <a href="../../data/public/manulife/README.md">Corpus Public</a> · <a href="../../data/private/DEMO-HTHP-0001/README.md">Mô tả bản Private demo</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="yeu-cau" data-part="2" data-title="Use case hỗ trợ khách hàng">
+  <header class="slide-head">
+    <p class="eyebrow">02 / Yêu cầu chức năng</p>
+    <h2>Agent hỗ trợ, Staff tiếp quản khi cần</h2>
+    <p class="deck">Bốn use case tiêu biểu trong 12 yêu cầu chức năng.</p>
+  </header>
+  <div class="content uc-layout">
+    <figure class="uc-story">
+      <div class="uc-scene" data-phase="chat" data-playing="false">
+        <svg viewBox="0 0 760 337" role="img" aria-labelledby="uc-diagram-title uc-diagram-desc">
+          <title id="uc-diagram-title">Sáu khách hàng quanh Agent và một Staff bên phải</title>
+          <desc id="uc-diagram-desc">Mỗi khách hàng có đường trao đổi hai chiều với Agent. Core thông báo Ticket cho Staff sau khi khách hàng xác nhận. Khi Staff chọn tiếp quản, một đường chat chuyển từ Agent sang Staff, còn năm đường giữ nguyên.</desc>
+          <defs>
+            <path id="uc-five-rays" d="M235 166 L235 42 M235 166 L343 104 M235 166 L235 290 M235 166 L127 228 M235 166 L127 104"/>
+            <path id="uc-one-ray" d="M235 166 L343 228"/>
+            <path id="uc-staff-ray" d="M343 228 C430 300 550 282 618 166"/>
+            <g id="uc-customer-icon">
+              <circle r="26" fill="#f9fcf6" stroke="#6e9d85" stroke-width="2"/>
+              <circle cy="-5.3" r="5" fill="#2c6b55"/>
+              <path d="M-10 10c.5-5 4.4-8 10-8s9.5 3 10 8" fill="none" stroke="#2c6b55" stroke-width="3" stroke-linecap="round"/>
+            </g>
+          </defs>
+          <circle class="uc-orbit" cx="235" cy="166" r="124"/>
+          <text class="uc-channel-text" x="86" y="47">6 khách hàng</text>
+          <g aria-hidden="true">
+            <use class="uc-ray" href="#uc-five-rays"/>
+            <use class="uc-chat-flow" href="#uc-five-rays"/>
+            <use class="uc-chat-flow uc-flow-in" href="#uc-five-rays"/>
+            <g class="uc-switch-ray">
+              <use class="uc-ray" href="#uc-one-ray"/>
+              <use class="uc-chat-flow" href="#uc-one-ray"/>
+              <use class="uc-chat-flow uc-flow-in" href="#uc-one-ray"/>
+            </g>
+            <path class="uc-ticket-line" d="M283 166 H570"/>
+            <path class="uc-handoff-line" pathLength="1" d="M343 228 C430 300 550 282 618 166"/>
+            <use class="uc-handoff-flow" href="#uc-staff-ray"/>
+          </g>
+          <circle class="uc-selected" cx="343" cy="228" r="31" fill="none" stroke="#a66b1f" stroke-width="3"/>
+          <g class="uc-customers">
+            <use href="#uc-customer-icon" x="235" y="42"/>
+            <use href="#uc-customer-icon" x="343" y="104"/>
+            <use href="#uc-customer-icon" x="343" y="228"/>
+            <use href="#uc-customer-icon" x="235" y="290"/>
+            <use href="#uc-customer-icon" x="127" y="228"/>
+            <use href="#uc-customer-icon" x="127" y="104"/>
+          </g>
+          <g transform="translate(235 166)">
+            <circle r="49" fill="#205745"/>
+            <path d="M0-31v7" stroke="#c6ec9e" stroke-width="3" stroke-linecap="round"/>
+            <circle cy="-33" r="2.5" fill="#c6ec9e"/>
+            <rect x="-16" y="-24" width="32" height="22" rx="5" fill="none" stroke="#e9f7df" stroke-width="2.8"/>
+            <circle cx="-6" cy="-13" r="2.3" fill="#e9f7df"/><circle cx="6" cy="-13" r="2.3" fill="#e9f7df"/>
+            <text class="uc-node-text" y="28">Agent</text>
+          </g>
+          <g transform="translate(618 166)">
+            <circle r="49" fill="#324b79"/>
+            <circle cy="-17" r="6" fill="#f0f4ff"/>
+            <path d="M-12-2c.7-5.7 5-8 12-8s11.3 2.3 12 8" fill="none" stroke="#f0f4ff" stroke-width="3" stroke-linecap="round"/>
+            <path d="M-11-16v-2a11 11 0 0 1 22 0v4l-4 2" fill="none" stroke="#b7c9f8" stroke-width="2.5" stroke-linecap="round"/>
+            <text class="uc-node-text" y="28">Staff</text>
+            <text class="uc-channel-text" y="76">Theo dõi theo quyền</text>
+          </g>
+          <text class="uc-ticket-label uc-channel-text" x="425" y="135">Thông báo qua Core</text>
+          <g class="uc-ticket-token" transform="translate(304 166)" aria-hidden="true">
+            <rect x="-37" y="-16" width="74" height="32" rx="7" fill="#ffdf97" stroke="#9d661c" stroke-width="1.6"/>
+            <text y="5.5">Ticket</text>
+          </g>
+        </svg>
+      </div>
+      <div class="uc-controls" aria-label="Điều khiển sơ đồ">
+        <button type="button" data-uc-phase="chat" aria-pressed="true">Trao đổi</button>
+        <button type="button" data-uc-phase="ticket" aria-pressed="false">Ticket</button>
+        <button type="button" data-uc-phase="handoff" aria-pressed="false">Tiếp quản</button>
+        <button type="button" class="uc-play">Phát</button>
+      </div>
+      <figcaption class="uc-caption">Sáu khách hàng trao đổi riêng với Agent. Staff theo dõi những cuộc chat được phép xem.</figcaption>
+    </figure>
+    <ul class="uc-summary" aria-label="Các use case tiêu biểu">
+      <li class="panel"><h3><code class="tech">UC-004</code> Hỏi đáp với AI</h3><p>Customer đặt câu hỏi và nhận trả lời kèm nguồn.</p></li>
+      <li class="panel"><h3><code class="tech">UC-005</code> Xác nhận Ticket</h3><p>Agent đề xuất, Customer duyệt, Core ghi Ticket.</p></li>
+      <li class="panel"><h3><code class="tech">UC-006</code> Staff Copilot</h3><p>Staff tra cứu và tóm tắt nội bộ theo ngữ cảnh chat.</p></li>
+      <li class="panel"><h3><code class="tech">UC-007</code> Tra cứu hợp đồng</h3><p>Customer và Staff đối chiếu tài liệu gốc theo quyền.</p></li>
+    </ul>
+  </div>
+  <aside class="notes" hidden>
+    <p>Tổng 12 FR gồm 10 Must và 2 Should. Hai Should là FR-011 (lịch sử hội thoại) và FR-013 (thông báo). Dải mã FR-001 đến FR-013 bỏ FR-004.</p>
+    <p>Sơ đồ lặp ba nhịp để thuyết trình: hỏi đáp, xác nhận Ticket và Staff chủ động Takeover. Chọn một nhịp để dừng lại giải thích. Staff xem lịch sử theo quyền hiện hành. Copilot là luồng tra cứu nội bộ riêng của Staff. Tra cứu PDF gốc là UC-007.</p>
+    <p>Ticket và tiếp quản có điều kiện kích hoạt riêng. Core ghi Ticket và Outbox sau khi Customer xác nhận đề xuất. Takeover theo FR-006 chuyển quyền trả lời của một cuộc chat sang Staff và chặn kết quả AI đến muộn. Năm khách hàng khác tiếp tục chat với AI.</p>
+    <p class="sources">Nguồn <a href="../specifications/Requirement.md#iii-use-case">SRS và Use Cases</a> · <a href="../ui/staff/plans/inbox/00-inbox-spec.md">Staff Inbox và Takeover</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="nfr" data-part="2" data-title="8 yêu cầu phi chức năng">
+  <header class="slide-head">
+    <p class="eyebrow">02 / Phạm vi MVP</p>
+    <h2>8 yêu cầu phi chức năng</h2>
+  </header>
+  <div class="content cols-4 nfr-grid">
+    <article class="panel"><p class="tech">NFR-001</p><h3>Phân quyền</h3><p>Backend kiểm quyền ở từng API và công cụ truy cập dữ liệu.</p></article>
+    <article class="panel"><p class="tech">NFR-002</p><h3>Riêng tư dữ liệu</h3><p>Giới hạn dữ liệu gửi đến model và lọc quyền trước Private RAG.</p></article>
+    <article class="panel"><p class="tech">NFR-003</p><h3>AI có căn cứ</h3><p>Ưu tiên nguồn đúng phiên bản. Nêu giới hạn khi thiếu bằng chứng.</p></article>
+    <article class="panel"><p class="tech">NFR-004</p><h3>Hiệu năng</h3><p>Đo riêng từng lớp. Mục tiêu thử nghiệm p95 API nghiệp vụ ≤ 2 giây.</p></article>
+    <article class="panel"><p class="tech">NFR-005</p><h3>Ticket và Outbox</h3><p>Ghi cùng giao dịch, chống tạo trùng khi thử lại.</p></article>
+    <article class="panel"><p class="tech">NFR-006</p><h3>Thông báo</h3><p>Gần thời gian thực. Mục tiêu thử nghiệm ≤ 5 giây dưới tải W.</p></article>
+    <article class="panel"><p class="tech">NFR-007</p><h3>PDF đúng phiên bản</h3><p>Core kiểm quyền trước khi cấp Presigned URL có thời hạn.</p></article>
+    <article class="panel"><p class="tech">NFR-008</p><h3>Giám sát và audit</h3><p>Ghi lỗi, độ trễ và thao tác nhạy cảm với dữ liệu log tối thiểu.</p></article>
+  </div>
+  <aside class="notes" hidden>
+    <p>Bốn lớp đo hiệu năng là API nghiệp vụ, truy xuất PostgreSQL/pgvector, phản hồi LLM và truyền tệp. Mốc p95 ≤ 2 giây áp dụng cho API nghiệp vụ cơ bản, loại trừ gọi LLM và tải PDF. Mốc thông báo ≤ 5 giây dùng Workload W. Xem số đo Cloud ở phần 6.</p>
+    <p class="sources">Nguồn <a href="../specifications/Requirement.md#3-yêu-cầu-phi-chức-năng-non-functional-requirements">SRS / NFR-001 đến NFR-008</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="app-architecture" data-part="3" data-title="Phân vùng ứng dụng">
+  <header class="slide-head">
+    <p class="eyebrow">03 / KIẾN TRÚC</p>
+    <h2>Core nắm quyền, Agent xử lý ngữ cảnh</h2>
+    <p class="deck">Mọi yêu cầu nghiệp vụ từ Web hoặc Agent đều đi qua Core.</p>
+  </header>
+  <div class="content stack">
+    <div class="tech-passage" aria-label="Web qua Gateway đến Core, Core và AI Service trao đổi hai chiều">
+      <article class="panel">
+        <span class="label">Giao diện</span>
+        <strong>Web</strong>
+        <span class="tech">Next.js · React · Tailwind</span>
+        <p>Customer Portal<br>Staff Workspace</p>
+      </article>
+      <div class="tech-wire"><span>Gateway</span><b aria-hidden="true">⇄</b><span>REST<br>WebSocket</span></div>
+      <article class="panel">
+        <span class="label">Quyền và nghiệp vụ</span>
+        <strong>Core</strong>
+        <span class="tech">NestJS Modular Monolith</span>
+        <p>Danh tính, quyền sở hữu và phân công hiện hành, lịch sử chat, tiếp quản, Ticket, phạm vi tài liệu.</p>
+      </article>
+      <div class="tech-wire"><span>HTTP</span><b aria-hidden="true">⇄</b><span>Callback<br>JSON ký HMAC</span></div>
+      <article class="panel">
+        <span class="label">AI và tri thức</span>
+        <strong>AI Service</strong>
+        <span class="tech">Python · LangGraph</span>
+        <p>Điều phối lượt AI, truy xuất RAG theo phạm vi Core cấp, gọi Business API.</p>
+      </article>
+    </div>
+    <div class="callout"><strong>Kiểm tra quyền tại Core.</strong> Agent gửi yêu cầu qua Business API. Browser gọi nghiệp vụ qua Gateway. Core kiểm lại quyền ở từng lần đọc hoặc ghi.</div>
+  </div>
+  <aside class="notes" hidden>
+    <p><strong>Vũ · Phần 3 · 2 phút 5 giây cho cả phần.</strong> Web không giữ secret, gọi DB hay Agent trực tiếp. Core là nơi quyết định quyền theo ownership của Customer và active assignment của Staff. AI Service chạy Starlette với uvicorn, gọi Business API theo danh sách cho phép và không truy cập business DB.</p>
+    <p>REST dùng cho xác thực và nghiệp vụ; WebSocket dùng cho chat, trạng thái và thông báo theo quyền. Core và Agent dùng HTTP cùng callback JSON theo profile <code>LI-HMAC-SHA256-v1</code>. Outbox và Worker xử lý thông báo in-app, email gửi qua SMTP.</p>
+    <p class="sources">Nguồn <a href="../specifications/Application_Architecture.md">Application Architecture</a> · <a href="../architecture/overview.md">Kiến trúc nền</a> · <a href="../../contracts/agent-v1.md#129-profile-hmac-g3">Core–Agent contract</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="data-boundaries" data-part="3" data-title="Ba schema và PDF gốc">
+  <header class="slide-head">
+    <p class="eyebrow">03 / KIẾN TRÚC</p>
+    <h2>35 bảng ứng dụng, ba schema tách quyền</h2>
+    <p class="deck">PostgreSQL 16+ và pgvector lưu nghiệp vụ, tri thức và trạng thái phục hồi.</p>
+  </header>
+  <div class="content stack">
+    <div class="tech-schema-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="tech-lanes">
+      <article class="panel"><span class="label">24 bảng</span><strong><code>business</code></strong><p>Hồ sơ, hợp đồng, hội thoại, Ticket và dữ liệu điều phối của Core.</p></article>
+      <article class="panel"><span class="label">1 bảng</span><strong><code>rag</code></strong><p>Đoạn tài liệu, metadata nguồn và vector phục vụ tìm kiếm.</p></article>
+      <article class="panel"><span class="label">10 bảng</span><strong><code>agent_runtime</code></strong><p>Checkpoint và trạng thái lưu bền dùng để phục hồi lượt AI.</p></article>
+    </div>
+    <div class="callout"><strong>PDF gốc lưu trong Object Storage.</strong> Core kiểm quyền và phiên bản rồi cấp Presigned URL có TTL. PDF gốc giữ bất biến theo phiên bản và checksum.</div>
+  </div>
+  <aside class="notes" hidden>
+    <p>Ba schema có quyền truy cập khác nhau. Core sở hữu ghi nghiệp vụ. Agent dùng index <code>rag</code> để đọc bằng chứng và ghi checkpoint vào <code>agent_runtime</code> theo quyền runtime riêng. Không đồng nhất một checkpoint của LangGraph với một thao tác Ticket.</p>
+    <p>MinIO dùng cho local, S3 là hướng Cloud. Web chỉ nhận URL xem/tải có thời hạn sau kiểm tra quyền; trích dẫn gắn phiên bản và trang vật lý PDF. Metadata của tài liệu nằm ở Core.</p>
+    <p class="sources">Nguồn <a href="../specifications/Data_Model.md">Data Model</a> · <a href="../specifications/ADRs.md#4-adr--data--integration-view">ADR-DATA-001 và ADR-DATA-002</a> · <a href="../architecture/overview.md">Kiến trúc nền</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="design-decisions" data-part="3" data-title="Quyết định và đánh đổi">
+  <header class="slide-head">
+    <p class="eyebrow">03 / KIẾN TRÚC</p>
+    <h2>Bốn quyết định thiết kế định hình hệ thống</h2>
+  </header>
+  <div class="content">
+    <table class="matrix tech-matrix">
+      <thead><tr><th scope="col">Quyết định</th><th scope="col">Lợi ích</th><th scope="col">Chi phí hoặc ràng buộc</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Core riêng, AI riêng</strong><br><small>ADR-APP-001</small></td><td>Giữ nghiệp vụ trong NestJS, tận dụng hệ sinh thái Python cho AI.</td><td>Quản lý hai runtime, hợp đồng API và xác thực liên dịch vụ.</td></tr>
+        <tr><td><strong>Custom LangGraph</strong><br><small>ADR-AI-03</small></td><td>Chủ động graph, vòng lặp, checkpoint và fallback.</td><td>Nhóm tự vận hành trạng thái và phục hồi.</td></tr>
+        <tr><td><strong>Gemini API</strong><br><small>ADR-AI-01</small></td><td>Gemini 3.5 Flash-Lite sinh câu trả lời. Gemini Embedding 2 dùng 1.536 chiều.</td><td>Giảm việc vận hành GPU, phụ thuộc quota, độ trễ và đơn giá.</td></tr>
+        <tr><td><strong>Hợp đồng tối thiểu trong Core</strong></td><td>Giữ sản phẩm chính và danh sách bổ trợ. Chi tiết đọc qua Private RAG.</td><td>Phải giữ phạm vi và ánh xạ đúng phiên bản tài liệu.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <aside class="notes" hidden>
+    <p>AgentCore Harness đã bị loại khỏi lựa chọn điều phối. Cấu hình model đã chốt trong đặc tả là <code>gemini-3.5-flash-lite</code> và <code>gemini-embedding-2</code>. Đọc danh sách bổ trợ và cờ <code>ridersComplete</code> từ <code>benefitsSnapshot</code> JSONB. Sản phẩm chính giữ theo trường hiện có của hợp đồng. Dữ liệu chi tiết đến từ nguồn Private đã được Core cấp quyền.</p>
+    <p class="sources">Nguồn <a href="../specifications/ADRs.md">ADRs</a> · <a href="../specifications/Agent_Design.md#managed-model-api">Agent Design / Model</a> · <a href="../specifications/Contract_Data_Design.md">Contract Data Design</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="agent-graph" data-part="4" data-title="Vòng lặp LangGraph">
+  <header class="slide-head">
+    <p class="eyebrow">04 / AI AGENT</p>
+    <h2>Một Agent, bốn node, một tool mỗi vòng</h2>
+    <p class="deck">Agent chọn bước tiếp theo trong ngân sách của lượt.</p>
+  </header>
+  <div class="content stack">
+    <div class="tech-graph" aria-label="Prepare đến Agent, Agent gọi Execute tools và nhận lại kết quả, khi sẵn sàng đến Finalize">
+      <article class="panel"><strong>Prepare</strong><p>Nạp context đã xác thực và checkpoint.</p></article>
+      <div class="tech-wire"><b aria-hidden="true">→</b></div>
+      <article class="panel"><strong>Agent</strong><p>Chọn tool, hỏi lại hoặc chuẩn bị trả lời.</p></article>
+      <div class="tech-wire"><span>Sẵn sàng</span><b aria-hidden="true">→</b></div>
+      <article class="panel"><strong>Finalize</strong><p>Kiểm cấu trúc, trích dẫn và action.</p></article>
+      <div class="tech-wire tech-recheck"><span>Gọi tool ↓ · Kết quả ↑</span></div>
+      <article class="panel tech-tools">
+        <strong>Execute tools</strong>
+        <ul>
+          <li>Danh mục sản phẩm đang hoạt động</li>
+          <li><code>list_contracts</code><br><code>get_contract_overview</code></li>
+          <li>Public RAG<br>Private RAG</li>
+        </ul>
+      </article>
+    </div>
+    <div class="callout"><strong>Mỗi hội thoại có một thread LangGraph.</strong> Core xử lý FIFO theo hội thoại. Checkpoint lưu bền, có writer fence để chặn attempt hết hiệu lực ghi đè.</div>
+  </div>
+  <aside class="notes" hidden>
+    <p><strong>Tuấn · Phần 4 · Thời lượng chờ chốt.</strong> Prepare nạp trạng thái và lịch sử đến tin đang xử lý. Khi cần dữ liệu, Agent gọi một tool logic rồi đánh giá lại. Số lần gọi model theo nhánh và ngân sách. Finalize có thể trả về Agent để sửa đầu ra tối đa một lần khi còn điều kiện.</p>
+    <p>Các tool RAG chỉ trả bằng chứng. Agent tổng hợp bằng chứng trong context của lượt hiện tại. Luồng khôi phục giữ tiến trình và phần ngân sách đã dùng của lượt.</p>
+    <p class="sources">Nguồn <a href="../specifications/Agent_Design.md#initial-agent-graph">Agent Design / Khung graph</a> · <a href="../specifications/Agent_Design.md#checkpoint-write-ownership">Quyền ghi checkpoint</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="scoped-retrieval" data-part="4" data-title="Hybrid RAG theo quyền">
+  <header class="slide-head">
+    <p class="eyebrow">04 / RAG</p>
+    <h2>Giới hạn nguồn trước khi xếp hạng</h2>
+    <p class="deck">Core cấp đúng <code>documentId + version</code> cho mỗi lượt truy xuất.</p>
+  </header>
+  <div class="content stack">
+    <div class="tech-rag-flow" aria-label="Core cấp scope, hai nhánh tìm từ khóa và ngữ nghĩa cùng scope, RRF hợp nhất, trả bằng chứng">
+      <article class="panel"><strong>Phạm vi Core</strong><p>Public hoặc toàn bộ hồ sơ hợp đồng Private đã được cấp quyền, kể cả tài liệu kèm theo.</p></article>
+      <div class="tech-wire"><b aria-hidden="true">→</b></div>
+      <div class="tech-rag-branches">
+        <article class="panel"><strong>Từ khóa</strong><p>PostgreSQL FTS</p></article>
+        <article class="panel"><strong>Ngữ nghĩa</strong><p>pgvector và embedding</p></article>
+      </div>
+      <div class="tech-wire"><b aria-hidden="true">→</b></div>
+      <article class="panel"><strong>RRF</strong><p>Hợp nhất thứ hạng</p></article>
+      <div class="tech-wire"><b aria-hidden="true">→</b></div>
+      <article class="panel"><strong>Bằng chứng</strong><p>Đoạn, cấu trúc, parent–child, tham chiếu chéo và trang PDF.</p></article>
+    </div>
+    <ul class="tech-statuses" aria-label="Năm trạng thái truy xuất">
+      <li><code>OK</code>Có bằng chứng</li>
+      <li><code>NO_MATCH</code>Không có đoạn khớp</li>
+      <li><code>NO_SOURCE</code>Phạm vi hợp lệ rỗng</li>
+      <li><code>DENIED</code>Core từ chối quyền</li>
+      <li><code>ERROR</code>Truy xuất lỗi kỹ thuật</li>
+    </ul>
+    <div class="callout">Embedding lỗi → tìm theo từ khóa trong phạm vi hợp lệ và gắn <code>degraded=true</code>. Agent đánh giá riêng độ đủ của bằng chứng.</div>
+  </div>
+  <aside class="notes" hidden>
+    <p>Hai nhánh dùng cùng bộ lọc trước khi RRF hợp nhất thứ hạng. Whole-contract retrieval là tìm trong các tài liệu đã được cấp cho một hợp đồng, sau đó chọn đoạn liên quan. Mở rộng ngữ cảnh hoặc thử lại vẫn bị giới hạn theo phạm vi đó. RRF là Reciprocal Rank Fusion.</p>
+    <p>Ví dụ, tìm được quy định về thời gian chờ có thể cho kết quả <code>OK</code>, nhưng vẫn cần lấy điều khoản loại trừ nếu tài liệu dẫn chiếu tiếp. Timeout từ Core thuộc <code>ERROR</code>. Khi quyền chưa xác minh, Private RAG không chạy.</p>
+    <p class="sources">Nguồn <a href="../specifications/Agent_Design.md#hybrid-retrieval">Hybrid retrieval</a> · <a href="../specifications/Agent_Design.md#whole-contract-retrieval">Whole-contract retrieval</a> · <a href="../specifications/Agent_Design.md#rag-retrieval-statuses">Trạng thái retrieval</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="business-safeguards" data-part="4" data-title="Xác nhận Ticket và tiếp quản">
+  <header class="slide-head">
+    <p class="eyebrow">04 / KIỂM SOÁT NGHIỆP VỤ</p>
+    <h2>Customer xác nhận, Core mới ghi Ticket</h2>
+  </header>
+  <div class="content tech-gates">
+    <article class="panel">
+      <span class="label">Tạo Ticket</span>
+      <strong>Customer quyết định gửi</strong>
+      <p class="tech-route">Agent đề xuất → Customer xem, sửa, xác nhận → Core lưu.</p>
+      <p>Core ghi <code>SupportTicket + Outbox</code> trong một giao dịch và chống trùng theo idempotency key.</p>
+    </article>
+    <article class="panel">
+      <span class="label">Bằng chứng</span>
+      <strong>Finalize kiểm nguồn và trang PDF gốc</strong>
+      <p>Kiểm cấu trúc, định dạng action và cho sửa tối đa một lần. Thiếu căn cứ thì hỏi rõ hoặc đề xuất Staff.</p>
+    </article>
+    <article class="panel">
+      <span class="label">Tiếp quản</span>
+      <strong>Staff Takeover/Accept chặn kết quả đến muộn</strong>
+      <p>Core chuyển người điều khiển và đặt fence. Email/SĐT mặc định che. Bấm <em>Hiện</em> sẽ kiểm quyền lại và ghi audit.</p>
+    </article>
+    <article class="panel">
+      <span class="label">Staff Copilot</span>
+      <strong>Kết quả chỉ hiển thị nội bộ</strong>
+      <p>Copilot đọc lịch sử Customer-facing đến mốc cố định theo quyền hiện hành của Staff.</p>
+    </article>
+  </div>
+  <aside class="notes" hidden>
+    <p>Đề xuất Ticket gồm sáu nhóm kèm nguồn: yêu cầu, bối cảnh, lời Customer, phát hiện đã xác minh, bước đã thử và vấn đề còn chờ. Customer xem và sửa phần cho phép trước khi xác nhận nội dung hợp lệ. Outbox phát thông báo sau commit. AI không tự tạo Ticket hay cam kết chi trả.</p>
+    <p>Takeover chủ động hoặc Accept yêu cầu chuyển Staff đều do Core xác thực. Core chặn callback kết quả của lượt AI bị fence. Cơ chế này bảo vệ cập nhật hội thoại, khác với writer fence bảo vệ checkpoint Agent. Copilot đọc theo mốc chụp của lượt và không tự gửi kết quả sang kênh Customer.</p>
+    <p class="sources">Nguồn <a href="../specifications/Agent_Design.md">Agent Design</a> · <a href="../ui/staff/plans/tickets/06-agent-confirmation.md">Xác nhận Ticket</a> · <a href="../ui/staff/plans/inbox/00-inbox-spec.md">Staff Inbox</a></p>
+  </aside>
+</section>
+<section class="slide" id="cloud-dich" data-part="5" data-title="Kiến trúc Cloud đích">
+  <header class="slide-head">
+    <p class="eyebrow">05 / CLOUD &amp; TẢI</p>
+    <h2>Kiến trúc Cloud đích trên AWS</h2>
+    <p class="deck">Core kiểm quyền, điều phối Agent và phát sự kiện sau khi giao dịch được lưu.</p>
+  </header>
+  <div class="content stack">
+    <div class="flow" aria-label="Trình duyệt truy cập các dịch vụ qua Edge">
+      <div class="node"><b>Customer · Staff</b><p>Trình duyệt · DNS</p></div>
+      <div class="node"><b>Edge / Load Balancer</b><p>HTTPS và WSS<br>Phục vụ giao diện qua Web Hosting</p></div>
+      <div class="node"><b>Core API</b><p>REST / WSS · Outbox Dispatcher</p></div>
+      <div class="node"><b>AI Runtime</b><p>Business API · Gemini API</p></div>
+    </div>
+    <div class="cols-3">
+      <article class="panel">
+        <h3>Dữ liệu &amp; PDF</h3>
+        <p>PostgreSQL quản lý kèm pgvector. S3 giữ PDF theo phiên bản, Core cấp URL có thời hạn.</p>
+      </article>
+      <article class="panel">
+        <h3>Thông báo</h3>
+        <p>Outbox Dispatcher → broker có retry/DLQ → Worker → Core inbox và SMTP/SES.</p>
+      </article>
+      <article class="panel">
+        <h3>Kiểm soát vận hành</h3>
+        <p>Danh tính được quản lý, quyền workload, secrets, log đã lọc, metrics và traces.</p>
+      </article>
+    </div>
+    <p class="callout">Outbox giữ retry và recovery. Kiến trúc đích đã loại bộ lập lịch độc lập.</p>
+  </div>
+  <aside class="notes" hidden>
+    <p>Trung · Thời lượng phần 5 cần chốt. Các khối trên là năng lực logic. Edge chuyển lưu lượng giao diện tới Web Hosting và REST/WSS tới Core. Managed Identity là hướng tích hợp. Core truy cập dữ liệu business; Agent gọi Business API và chỉ đọc RAG trong phạm vi đã cấp. Trình duyệt tải PDF bằng URL Core cấp. Worker cập nhật inbox/trạng thái qua Core và gửi email qua SMTP.</p>
+    <p>Core phát Outbox sau commit. Broker hỗ trợ thử lại và DLQ cho message không xử lý được. Thiết kế bỏ Scheduled Task Execution độc lập và vẫn duy trì retry/recovery cho Outbox.</p>
+    <p class="sources">Nguồn <a href="../specifications/Cloud_Architecture.md">Cloud Architecture</a> · <a href="presentation-outline.md">Kịch bản phần 5</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="cloud-demo" data-part="5" data-title="Hạ tầng Demo 2.0">
+  <header class="slide-head">
+    <p class="eyebrow">05 / CLOUD &amp; TẢI</p>
+    <h2>Demo 2.0 tách App và Agent trên hai EC2</h2>
+    <p class="deck">Cấu hình đã tổng duyệt ngày 02/12/2026.</p>
+  </header>
+  <div class="content stack">
+    <div class="flow" aria-label="Trình duyệt tới EC2 App và EC2 Agent">
+      <div class="node"><b>Trình duyệt</b><p>Tên miền · HTTPS/WSS</p></div>
+      <div class="node"><b>EC2 App</b><p>Nginx + Let’s Encrypt<br>Web · Core · Redis · Worker · MailHog</p></div>
+      <div class="node"><b>EC2 Agent</b><p>IP riêng trong VPC<br>HTTP ký HMAC hai chiều</p></div>
+    </div>
+    <div class="cols-3">
+      <article class="panel">
+        <h3>RDS + S3</h3>
+        <p>PostgreSQL/pgvector qua TLS. S3 giữ PDF và bản sao lưu. Đã thử phục hồi RDS từ snapshot.</p>
+      </article>
+      <article class="panel">
+        <h3>Redis + MailHog</h3>
+        <p>Broker và pub/sub cho Outbox. Worker gửi thông báo in-app và email SMTP thử nghiệm.</p>
+      </article>
+      <article class="panel">
+        <h3>Triển khai &amp; giám sát</h3>
+        <p>GitHub Actions, secrets cấu hình, CloudWatch Alarm, SNS email và AWS Budgets.</p>
+      </article>
+    </div>
+  </div>
+  <aside class="notes" hidden>
+    <p>Mốc tổng duyệt Cloud dùng bản qua commit b44f206. EC2-App chạy Nginx gateway, Web, Core, Redis, Outbox Worker và MailHog. EC2-Agent chạy LangGraph + retrieval, nhận kết nối qua IP riêng trong VPC với chữ ký LI-HMAC-SHA256-v1 hai chiều. RDS lưu business, rag và agent_runtime. S3 bật Block Public Access; người dùng mở PDF theo Presigned URL.</p>
+    <p>Đã cấu hình HTTPS/WSS, CloudWatch Alarm qua SNS, sao lưu RDS và khôi phục snapshot thử. Quy trình CD bằng GitHub Actions đã chạy xanh theo tài liệu dự án; deploy EC2-Agent phụ thuộc cờ và secrets riêng. IAM Role là phương án cấp quyền S3 được hướng dẫn. Bản Slide dùng mốc tổng duyệt ngày 02/12, bản cấu hình Agent cập nhật ngày 03/12 cần xác nhận lại sau khi dựng Core và Agent.</p>
+    <p class="sources">Nguồn <a href="../operations/deploy-ec2-guide.md#11-triển-khai-tách-dịch-vụ-demo-20-2-ec2--aws-rds--aws-s3--https">Hướng dẫn EC2, mục 11</a> · <a href="../README.md#nhóm-app--infra">Tổng hợp hạ tầng Demo 2.0</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="quy-hoach-tai" data-part="5" data-title="Quy hoạch tải P1–P3">
+  <header class="slide-head">
+    <p class="eyebrow">05 / CLOUD &amp; TẢI</p>
+    <h2>Quy hoạch từ 3 đến 300 lượt AI đồng thời</h2>
+    <p class="deck">Kịch bản thiết kế mở theo cụm 1 Staff / 20 Customer.</p>
+  </header>
+  <div class="content stack">
+    <div class="cols-3">
+      <article class="panel"><p class="label">P1 · 100 Staff / 2.000 Customer</p><strong class="metric">3</strong><p>lượt đồng thời · 1.360 lượt/ngày</p></article>
+      <article class="panel"><p class="label">P2 · 1.000 Staff / 20.000 Customer</p><strong class="metric">30</strong><p>lượt đồng thời · 13.600 lượt/ngày</p></article>
+      <article class="panel"><p class="label">P3 · 10.000 Staff / 200.000 Customer</p><strong class="metric">300</strong><p>lượt đồng thời · 136.000 lượt/ngày</p></article>
+    </div>
+    <div class="flow" aria-label="Cách tính nhu cầu đồng thời ở P3">
+      <div class="node"><b>17 lượt/giây</b><p>Burst P3</p></div>
+      <div class="node"><b>204 lượt</b><p>17 × 12 giây xử lý</p></div>
+      <div class="node"><b>270 lượt</b><p>Thêm retry và dự phòng</p></div>
+      <div class="node"><b>300 lượt</b><p>Mốc quy hoạch</p></div>
+    </div>
+    <p class="callout">Giữ nguyên tốc độ đến, xử lý từ 12 lên 30 giây làm số lượt đồng thời tăng 2,5 lần.</p>
+  </div>
+  <aside class="notes" hidden>
+    <p>Giả định Staff hoạt động hằng ngày 60% và hỏi 12 lượt/ngày; Customer 8% và hỏi 4 lượt/ngày. Giờ đông nhất có 15% lượt trong ngày, burst gấp 3 lần trung bình giờ đó, retry 10% và dự phòng 20%. P3 có 269,28 lượt sau hệ số, làm tròn lên 270, chọn mốc 300. Nếu 30 giây/lượt ở cùng tốc độ đến, nhu cầu P3 sau hệ số là 674 lượt.</p>
+    <p>Mốc P1–P3 là nhu cầu thiết kế. Chọn thành phần mở rộng qua số đo queue, DB pool, quota model, độ trễ và error rate. Quota model và DB bão hòa cần biện pháp riêng. Giới hạn số lượt nhận, queue, deadline và retry có backoff. Chuẩn bị tách Worker và RAG DB khi có căn cứ.</p>
+    <p class="sources">Nguồn <a href="../specifications/Workload_Analysis.md#3-kết-quả-theo-ba-giai-đoạn">Workload Analysis, mục 2–6</a> · <a href="presentation-outline.md">Kịch bản phần 5</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="du-toan" data-part="5" data-title="Token và dự toán chi phí">
+  <header class="slide-head">
+    <p class="eyebrow">05 / CLOUD &amp; TẢI</p>
+    <h2>Chi phí phụ thuộc hạ tầng và lượng token</h2>
+    <p class="deck">Ước lượng token thiết kế theo tháng. Embedding và caching được tính riêng.</p>
+  </header>
+  <div class="content">
+    <div class="cols-2">
+      <article class="panel">
+        <h3>Triệu token/tháng</h3>
+        <table class="matrix" aria-label="Ước lượng triệu token mỗi tháng cho P1 đến P3">
+          <thead><tr><th scope="col">Giai đoạn</th><th scope="col">Input</th><th scope="col">Output</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">P1</th><td>291,72</td><td>44,88</td></tr>
+            <tr><th scope="row">P2</th><td>2.917,2</td><td>448,8</td></tr>
+            <tr><th scope="row">P3</th><td>29.172</td><td>4.488</td></tr>
+          </tbody>
+        </table>
+        <p>Giả định 30 ngày, retry 10%, 6.500 input và 1.000 output mỗi lượt.</p>
+      </article>
+      <article class="panel">
+        <h3>Hai kịch bản ngân sách</h3>
+        <p><strong>Workload W.</strong> Chi phí AWS + model/embedding theo tải. Tổng tháng chưa chốt.</p>
+        <p><strong>Academic Deployment D.</strong> Tham chiếu hạ tầng demo: 2 EC2 + EBS/IP ~20–45 USD, RDS ~15–20 USD, S3/CloudWatch &lt;1 USD mỗi tháng. Tổng có model/embedding chưa chốt.</p>
+      </article>
+    </div>
+    <p class="callout">Cấu hình repo 03/12 ghi 0,30 USD input và 2,50 USD output mỗi triệu token cho Gemini 3.5 Flash-Lite.</p>
+  </div>
+  <aside class="notes" hidden>
+    <p>Workload Analysis dùng 30 ngày và cộng retry 10% vào lượng dùng, không cộng phần capacity dự phòng 20%. Số token trên mỗi lượt là tổng của các model call. Tính riêng theo từng model và cộng embedding cùng hạ tầng. Giá 0,30/2,50 USD là snapshot cấu hình thử nghiệm 03/12, Standard Paid Tier, output gồm thinking tokens; đây là cơ sở tính minh họa, đơn giá áp dụng khi lập dự toán cần chốt theo tài khoản và thời điểm. Bản ghi Cloud ngày 02/12 chưa ghi model sinh và token input/output riêng.</p>
+    <p>Khoảng chi phí EC2, RDS và S3/CloudWatch là số dự toán trong hướng dẫn EC2 với loại máy, giờ chạy, dung lượng và giả định Free Tier của tài liệu. Tổng W và D còn cần giá AWS theo cấu hình/thời gian chạy, model thực tế, token input/output và lượng embedding.</p>
+    <p class="sources">Nguồn <a href="../specifications/Workload_Analysis.md#8-ước-tính-chi-phí-model">Workload Analysis, mục 8</a> · <a href="../operations/deploy-ec2-guide.md#114-sơ-đồ-aws-thực-tế-kết-quả-đo-tải--dự-toán-chi-phí-demo-20">Dự toán Demo 2.0</a> · <a href="../../apps/agent/evaluation/trial-config.json">Cấu hình thử nghiệm</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="nghiem-thu" data-part="6" data-title="Nghiệm thu nghiệp vụ và quyền">
+  <header class="slide-head">
+    <p class="eyebrow">06 / KẾT QUẢ CLOUD</p>
+    <h2>Kiểm chứng quyền, tiếp quản và Ticket</h2>
+    <p class="deck">Kết quả tổng duyệt Demo 2.0 ngày 02/12/2026.</p>
+  </header>
+  <div class="content stack">
+    <div class="cols-3">
+      <article class="panel"><p class="label">FR Must</p><strong class="metric">10/10</strong><p>Nhóm ghi nhận đạt toàn bộ Must</p></article>
+      <article class="panel"><p class="label">NFR</p><strong class="metric">8/8</strong><p>Nhóm yêu cầu được ghi nhận đạt</p></article>
+      <article class="panel"><p class="label">FR Should</p><strong class="metric">— / 2</strong><p>Chờ chốt số đạt</p></article>
+    </div>
+    <div class="cols-4">
+      <article class="panel"><h3>Truy cập PDF</h3><p>PDF Private đúng SHA-256. Khác quyền bị chặn 404.</p></article>
+      <article class="panel"><h3>Staff Takeover</h3><p>Staff tiếp quản khi AI đang chạy. AI đến muộn bị chặn ghi đè.</p></article>
+      <article class="panel"><h3>Ticket</h3><p>Cùng key và nội dung trả lại Ticket cũ. Đổi nội dung cùng key trả 409.</p></article>
+      <article class="panel"><h3>Khôi phục</h3><p>Đã thử khôi phục RDS từ snapshot thử nghiệm.</p></article>
+    </div>
+  </div>
+  <aside class="notes" hidden>
+    <p>Trung · Thời lượng phần 6 cần chốt. Báo cáo ghi nhận NFR-001/002 qua chặn đọc chéo quyền, NFR-003 qua RAG và trích dẫn, NFR-004 qua đo API, NFR-005 qua chống trùng, NFR-006 qua Redis Worker và WebSocket, NFR-007 qua S3/SHA-256, NFR-008 qua CloudWatch và snapshot RDS. Mốc độ trễ thông báo 5 giây cần được đo riêng.</p>
+    <p>Đã kiểm tra successful replay và xung đột idempotency trên Cloud; tài liệu vận hành ghi nhận thử FAILED_DLQ qua retry Outbox. Cần bổ sung kết quả riêng cho thu hồi phân công, tạo Ticket khi chưa xác nhận, lỗi lưu Ticket, chi tiết retry/DLQ, bảng tổng ca Unit/Integration/E2E của Core/Web/Agent/HMAC (tổng, đạt, lỗi), FR Should, hạng mục lùi lại, danh sách lỗi tồn đọng và biên bản tổng duyệt của bản trình bày.</p>
+    <p class="sources">Nguồn <a href="../agent/done/agent-quality-review.md#tổng-duyệt-demo-20-trên-cloud-02122026">Tổng duyệt Cloud ngày 02/12</a> · <a href="../README.md#hai-nhóm-cùng-nghiệm-thu-và-bàn-giao">Nghiệm thu và bàn giao</a> · <a href="../specifications/Requirement.md">SRS</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="ket-qua-ai" data-part="6" data-title="Đánh giá AI và RAG">
+  <header class="slide-head">
+    <p class="eyebrow">06 / KẾT QUẢ CLOUD</p>
+    <h2>34 lượt AI hoàn tất, p95 gộp 7,35 giây</h2>
+    <p class="deck">Số đo từ AWS RDS trong đợt tổng duyệt ngày 02/12/2026.</p>
+  </header>
+  <div class="content stack">
+    <table class="matrix" aria-label="Số liệu AI Demo 2.0 ngày 02/12">
+      <thead><tr><th scope="col">Luồng</th><th scope="col">Hoàn tất</th><th scope="col">Lỗi</th><th scope="col">TB / p95</th><th scope="col">Model calls</th><th scope="col">Tokens</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Customer Support</th><td>30</td><td>3</td><td>5,12 / 7,35 giây</td><td>56</td><td>251.515</td></tr>
+        <tr><th scope="row">Staff Copilot</th><td>4</td><td>1</td><td>4,19 / 5,25 giây</td><td>6</td><td>13.943</td></tr>
+      </tbody>
+    </table>
+    <div class="cols-2">
+      <article class="panel"><h3>Bằng chứng RAG</h3><p>13 tài liệu Public · 1.165 đoạn. Hợp đồng demo Private 65 trang · 267 đoạn. Đã kiểm trích dẫn mở đúng trang 44 của PDF Private.</p></article>
+      <article class="panel"><h3>Chỉ số cần bổ sung</h3><p>Model ID của lần đo, cỡ bộ câu hỏi, tỷ lệ câu trả lời đạt và tỷ lệ trích dẫn đúng trên toàn bộ bộ câu hỏi.</p></article>
+    </div>
+  </div>
+  <aside class="notes" hidden>
+    <p>Độ trễ, model calls và token trong bảng áp dụng cho lượt hoàn tất. Tổng hợp là 34 lượt hoàn tất, trung bình 5,01 giây, p95 7,35 giây, 62 model calls và 265.458 token (xấp xỉ 1,82 model calls và 7.808 token gộp mỗi lượt hoàn tất). Ba lượt Customer lỗi xuất hiện trước khi vá model.py. Một lỗi Copilot thoáng qua, thử lại thành công. Các lỗi từ thời điểm cấu hình khác nhau cần tách khi báo cáo tỷ lệ lỗi hoặc timeout của bản bàn giao.</p>
+    <p>Đánh giá theo nhóm Public RAG, Private RAG, Staff Copilot, câu nhiều ý và so sánh, câu thiếu căn cứ. Cần chốt kết quả hiển thị tiến độ, retry trong lượt, p50 và breakdown input/output khi nghiệm thu trên đúng bản trình bày. Cấu hình repo ngày 03/12 dùng gemini-3.5-flash-lite, gemini-embedding-2 1.536 chiều; source chưa ghi model sinh của lần đo 02/12.</p>
+    <p class="sources">Nguồn <a href="../agent/done/agent-quality-review.md#tổng-duyệt-demo-20-trên-cloud-02122026">Tổng duyệt Cloud</a> · <a href="../operations/deploy-ec2-guide.md#114-sơ-đồ-aws-thực-tế-kết-quả-đo-tải--dự-toán-chi-phí-demo-20">Số đo Demo 2.0</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="ket-qua-tai" data-part="6" data-title="Kết quả đo tải API">
+  <header class="slide-head">
+    <p class="eyebrow">06 / KẾT QUẢ CLOUD</p>
+    <h2>API nghiệp vụ đạt mục tiêu p95 ≤ 2 giây</h2>
+    <p class="deck">Ba kịch bản tải API nghiệp vụ đo trong đợt tổng duyệt Cloud ngày 02/12/2026.</p>
+  </header>
+  <div class="content stack">
+    <table class="matrix" aria-label="Kết quả load test API nghiệp vụ">
+      <thead><tr><th scope="col">Luồng đồng thời</th><th scope="col">Request thành công</th><th scope="col">Request/giây</th><th scope="col">p95 · thang 2 giây</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">10</th><td>50/50</td><td>14,7</td><td><meter min="0" max="2000" value="749.5" aria-label="749,5 mili giây trên 2 giây">749,5 ms</meter> <strong>749,5 ms</strong></td></tr>
+        <tr><th scope="row">25</th><td>100/100</td><td>28,4</td><td><meter min="0" max="2000" value="1191.7" aria-label="1.191,7 mili giây trên 2 giây">1.191,7 ms</meter> <strong>1.191,7 ms</strong></td></tr>
+        <tr><th scope="row">50</th><td>150/150</td><td>61,1</td><td><meter min="0" max="2000" value="908.5" aria-label="908,5 mili giây trên 2 giây">908,5 ms</meter> <strong>908,5 ms</strong></td></tr>
+      </tbody>
+    </table>
+    <div class="cols-2">
+      <article class="panel"><h3>HTTPS gateway</h3><p><code>/gateway-health</code> đạt 50/50 request, 10 luồng, 0 lỗi, trung bình 740,7 ms và p95 926,2 ms.</p></article>
+      <article class="panel"><h3>Độ trễ thông báo</h3><p>Đã kiểm luồng Outbox → Worker → WebSocket. Cần số đo dưới Workload W để đối chiếu mục tiêu ≤ 5 giây.</p></article>
+    </div>
+  </div>
+  <aside class="notes" hidden>
+    <p>API nghiệp vụ có 300 request thành công trong 300 request báo cáo ở ba kịch bản. Mốc thử nghiệm ban đầu ≤ 2 giây áp dụng cho API nghiệp vụ cơ bản, loại trừ thời gian gọi LLM và tải PDF. Mẫu API và bài kiểm tra riêng /gateway-health có scope khác nhau. Cần bổ sung điều kiện thời lượng chạy, tên API và độ trễ thông báo tới Staff/Customer khi hoàn thiện biên bản. Các lượt đo trên không xác nhận capacity P3.</p>
+    <p class="sources">Nguồn <a href="../agent/done/agent-quality-review.md#tổng-duyệt-demo-20-trên-cloud-02122026">Tổng duyệt Cloud</a> · <a href="../specifications/Requirement.md#3-yêu-cầu-phi-chức-năng-non-functional-requirements">NFR-004, NFR-006</a> · <a href="../specifications/tiến%20độ%20project.md">Kế hoạch theo tuần</a></p>
+  </aside>
+</section>
+
+
+<section class="slide" id="mvp-limits" data-part="7" data-title="Giới hạn MVP">
+  <header class="slide-head">
+    <p class="eyebrow">07 / GIỚI HẠN &amp; HƯỚNG PHÁT TRIỂN</p>
+    <h2>Ranh giới của bản MVP</h2>
+    <p class="deck">Tuấn · Dữ liệu, bảo vệ PII và vận hành production.</p>
+  </header>
+  <div class="content stack">
+    <div class="limits-grid">
+      <article class="panel">
+        <p class="label">Dữ liệu &amp; pháp lý</p>
+        <h3>Corpus dùng cho demo</h3>
+        <p>Dùng hồ sơ giả lập và bản demo khử định danh theo ngoại lệ. Corpus RAG chưa được duyệt thương mại và pháp lý chính thức.</p>
+      </article>
+      <article class="panel">
+        <p class="label">Bảo vệ thông tin</p>
+        <h3>Che liên hệ ở Staff</h3>
+        <p>Agent áp dụng 6 quy tắc trong prompt. Bộ lọc PII bằng mã trước khi gửi sang API model chưa có trong MVP.</p>
+      </article>
+      <article class="panel">
+        <p class="label">Vận hành</p>
+        <h3>Nghiệm thu ở quy mô demo</h3>
+        <p>Retention dài hạn cho log, audit và checkpoint, Multi-AZ HA/DR, RTO/RPO và benchmark ở P3 nằm ngoài nghiệm thu MVP.</p>
+      </article>
+    </div>
+    <p class="callout">Giới hạn phát hiện thêm sau nghiệm thu Cloud · Chờ tổng hợp.</p>
+  </div>
+  <aside class="notes" hidden>
+    <p>Tuấn. PII là thông tin nhận dạng cá nhân. Hiện tại, việc che liên hệ phía Staff dựa vào Core, còn bảo vệ dữ liệu khi gọi model cần bổ sung lớp kiểm soát bằng mã.</p>
+    <p>RTO là thời gian mục tiêu khôi phục. RPO là mức mất dữ liệu tối đa chấp nhận được theo mốc thời gian. Cloud đã thử khôi phục snapshot trong phạm vi demo. Chính sách HA/DR dài hạn vẫn cần đặc tả production.</p>
+    <p class="sources">Nguồn <a href="presentation-outline.md#phần-8-giới-hạn-hiện-tại-hướng-phát-triển--kết-luận">Kịch bản phần 8</a> · <a href="../specifications/Agent_Design.md#customer-data-redaction">Phạm vi bảo vệ dữ liệu</a> · <a href="../README.md#nhóm-app--infra">Nghiệm thu vận hành</a></p>
+  </aside>
+</section>
+
+<section class="slide" id="agent-roadmap" data-part="7" data-title="Lộ trình sau Demo 2.0">
+  <header class="slide-head">
+    <p class="eyebrow">07 / GIỚI HẠN &amp; HƯỚNG PHÁT TRIỂN</p>
+    <h2>Ba hướng sau Demo 2.0</h2>
+    <p class="deck">Nghiên cứu và mở rộng theo kết quả đo.</p>
+  </header>
+  <div class="content roadmap-grid">
+    <article class="panel">
+      <h3>Thử nghiệm GraphRAG</h3>
+      <p class="roadmap-route">Điều khoản ↔ quyền lợi ↔ loại trừ · dẫn chiếu</p>
+      <p>Biểu diễn quan hệ trong văn bản và so sánh với Hybrid Retrieval trên cùng bộ câu hỏi.</p>
+    </article>
+    <article class="panel">
+      <h3>Che PII bằng mã</h3>
+      <p class="roadmap-route">Dữ liệu đầu vào → nhận diện &amp; che → LLM / embedding</p>
+      <p>Thử cơ chế ẩn danh trước model và kiểm soát dữ liệu ghi vào log, checkpoint.</p>
+    </article>
+    <article class="panel">
+      <h3>Mở rộng hệ thống</h3>
+      <p class="roadmap-route">Managed Identity (IdP) · Copilot · quy trình corpus</p>
+      <p>Mở Copilot ngoài phạm vi một Customer, duyệt cập nhật tài liệu và tách RAG DB/Notification Worker khi có số đo tải.</p>
+    </article>
+  </div>
+  <aside class="notes" hidden>
+    <p>So sánh GraphRAG với Hybrid Retrieval về độ chính xác, nguồn trích dẫn, độ trễ và chi phí trước khi quyết định triển khai. Kiểm bộ lọc PII trên đầu vào, đầu ra và dữ liệu lưu bằng fixture giả lập. Các hạng mục này thuộc hướng phát triển sau Demo 2.0.</p>
+    <p class="sources">Nguồn <a href="presentation-outline.md#phần-8-giới-hạn-hiện-tại-hướng-phát-triển--kết-luận">Kịch bản phần 8</a> · <a href="../README.md#agent-30--nghiên-cứu-sau-demo-20">Nghiên cứu Agent 3.0</a> · <a href="../specifications/Workload_Analysis.md">Phân tích tải</a></p>
+  </aside>
+</section>
+
+<section class="slide dark" id="closing" data-part="7" data-title="Tổng kết &amp; Q&amp;A">
+  <header class="slide-head">
+    <p class="eyebrow">07 / TỔNG KẾT</p>
+    <h2>Câu hỏi &amp; thảo luận</h2>
+    <p class="deck">Ba năng lực đã được kiểm chứng trong Demo 2.0.</p>
+  </header>
+  <div class="content closing-content">
+    <ul class="closing-proof">
+      <li><strong>Tra cứu đúng quyền và đúng nguồn</strong>Trích dẫn mở được trang PDF gốc.</li>
+      <li><strong>Staff tiếp quản đúng lúc</strong>Core chặn kết quả AI đến muộn.</li>
+      <li><strong>Ticket có xác nhận</strong>Customer xác nhận, Core chống trùng, Staff nhận thông báo.</li>
+    </ul>
+    <div class="outro-image" aria-hidden="true"><span class="closing-sheet"></span><span class="closing-sheet"></span><span class="closing-shield"></span></div>
+  </div>
+  <aside class="notes" hidden>
+    <p>Tuấn. Kết luận dẫn từ bằng chứng Cloud ngày 02/12/2026 và kiểm chứng luồng xuyên suốt. Mở phần Q&amp;A. Thời lượng phần 7 và Q&amp;A chờ chốt.</p>
+    <p class="sources">Nguồn <a href="../agent/done/agent-quality-review.md#tổng-duyệt-demo-20-trên-cloud-02122026">Kết quả tổng duyệt Cloud</a> · <a href="../README.md#hai-nhóm-cùng-nghiệm-thu-và-bàn-giao">Tổng kết bàn giao</a></p>
+  </aside>
+</section>
+    </div>
+  </main>
+
+  <nav class="toolbar" id="toolbar" aria-label="Điều khiển trình chiếu" hidden>
+    <progress id="progress" aria-label="Tiến độ trình chiếu"></progress>
+    <div class="toolbar-group">
+      <button type="button" id="open-index" aria-keyshortcuts="M">☰ Mục lục</button>
+      <span id="part-name" aria-hidden="true"></span>
+    </div>
+    <div class="toolbar-group">
+      <button type="button" id="previous" aria-label="Slide trước" aria-keyshortcuts="ArrowLeft PageUp">‹</button>
+      <output id="counter" aria-live="polite"></output>
+      <button type="button" id="next" aria-label="Slide sau" aria-keyshortcuts="ArrowRight PageDown">›</button>
+    </div>
+    <div class="toolbar-group">
+      <button type="button" id="open-notes" aria-keyshortcuts="N">Ghi chú</button>
+      <button type="button" id="print-deck">In</button>
+      <button type="button" id="fullscreen" aria-label="Toàn màn hình" aria-keyshortcuts="F" title="Toàn màn hình (F)">⛶</button>
+    </div>
+  </nav>
+</div>
+
+<dialog id="index-dialog" aria-labelledby="index-title">
+  <header class="dialog-head"><h2 id="index-title">Mục lục</h2><form method="dialog"><button aria-label="Đóng mục lục">×</button></form></header>
+  <nav class="dialog-body" id="toc" aria-label="Danh sách slide"></nav>
+</dialog>
+<dialog id="notes-dialog" aria-labelledby="notes-title">
+  <header class="dialog-head"><h2 id="notes-title">Ghi chú thuyết trình</h2><form method="dialog"><button aria-label="Đóng ghi chú">×</button></form></header>
+  <div class="dialog-body" id="note-text"></div>
+</dialog>
+
+<script>
+  (() => {
+    const byId = (id) => document.getElementById(id);
+    const stage = byId('stage');
+    const viewport = byId('viewport');
+    const slides = Array.from(stage.querySelectorAll(':scope > .slide'));
+    const smallScreen = window.matchMedia('(max-width: 760px)');
+    const dialogs = [byId('index-dialog'), byId('notes-dialog')];
+    const [indexDialog, notesDialog] = dialogs;
+    const toc = byId('toc');
+    const formatNumber = (value) => String(value).padStart(2, '0');
+    const parts = [
+      ['Giới thiệu', '', ''],
+      ['Đặt vấn đề', 'Vũ', '1:20'],
+      ['Phạm vi MVP', 'Vũ', '1:05'],
+      ['Kiến trúc và ADR', 'Vũ', '2:05'],
+      ['Agent, RAG và an toàn', 'Tuấn', ''],
+      ['Cloud, tải và chi phí', 'Trung', ''],
+      ['Kiểm thử và đánh giá', 'Trung', ''],
+      ['Giới hạn và hướng phát triển', 'Tuấn', ''],
+    ];
+    let current = 0;
+
+    function resize() {
+      const room = getComputedStyle(viewport);
+      const width = viewport.clientWidth - parseFloat(room.paddingLeft) - parseFloat(room.paddingRight);
+      const height = viewport.clientHeight - parseFloat(room.paddingTop) - parseFloat(room.paddingBottom);
+      const scale = Math.max(.1, Math.min(width / 1280, height / 720));
+      stage.style.setProperty('--stage-scale', scale);
+      stage.style.setProperty('--stage-width', `${1280 * scale}px`);
+      stage.style.setProperty('--stage-height', `${720 * scale}px`);
+    }
+
+    function render(index) {
+      current = Math.min(Math.max(index, 0), slides.length - 1);
+      for (const [i, slide] of slides.entries()) slide.hidden = i !== current;
+      for (const [i, link] of toc.querySelectorAll('a').entries()) {
+        if (i === current) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      }
+      byId('part-name').textContent = parts[slides[current].dataset.part][0];
+      byId('counter').value = `${formatNumber(current + 1)} / ${formatNumber(slides.length)}`;
+      byId('progress').value = current + 1;
+      byId('previous').disabled = current === 0;
+      byId('next').disabled = current === slides.length - 1;
+      byId('open-notes').disabled = !slides[current].querySelector('.notes');
+      if (smallScreen.matches) viewport.scrollTop = 0;
+    }
+
+    function readLocation() {
+      const index = slides.findIndex((slide) => `#${slide.id}` === location.hash);
+      render(index < 0 ? 0 : index);
+    }
+
+    function goTo(index, focusSlide = false) {
+      const next = Math.min(Math.max(index, 0), slides.length - 1);
+      if (next === current) return;
+      history.pushState(null, '', `#${slides[next].id}`);
+      render(next);
+      if (focusSlide) slides[next].focus({ preventScroll: true });
+    }
+
+    function openNotes() {
+      const notes = slides[current].querySelector('.notes');
+      if (!notes) return;
+      byId('notes-title').textContent = `Ghi chú · ${slides[current].dataset.title}`;
+      byId('note-text').replaceChildren(...Array.from(notes.childNodes, (node) => node.cloneNode(true)));
+      notesDialog.showModal();
+    }
+
+    async function toggleFullscreen() {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch {
+        byId('fullscreen').title = 'Trình duyệt hiện không cấp chế độ toàn màn hình';
+      }
+    }
+
+    for (const [part, [label]] of parts.entries()) {
+      const group = document.createElement('section');
+      group.className = 'toc-group';
+      const heading = document.createElement('h3');
+      heading.textContent = part ? `${formatNumber(part)} · ${label}` : label;
+      group.append(heading);
+      for (const [i, slide] of slides.entries()) {
+        if (Number(slide.dataset.part) !== part) continue;
+        const [, speaker, timing] = parts[part];
+        const navigationLabel = [speaker, timing ? `${timing} cho phần ${part}` : ''].filter(Boolean).join(' · ');
+        const footer = document.createElement('footer');
+        footer.className = 'slide-meta';
+        footer.innerHTML = '<p></p><p></p>';
+        footer.firstElementChild.textContent = navigationLabel || 'Life Insurance AI Assistant';
+        footer.lastElementChild.textContent = `${formatNumber(i + 1)} / ${formatNumber(slides.length)}`;
+        slide.append(footer);
+        slide.tabIndex = -1;
+        const link = document.createElement('a');
+        link.className = 'toc-link';
+        link.href = `#${slide.id}`;
+        const number = document.createElement('span');
+        number.textContent = formatNumber(i + 1);
+        const title = document.createElement('span');
+        title.textContent = slide.dataset.title;
+        link.append(number, title);
+        link.addEventListener('click', (event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          indexDialog.close();
+          goTo(i, true);
+        });
+        group.append(link);
+      }
+      if (group.childElementCount > 1) toc.append(group);
+    }
+
+    byId('progress').max = slides.length;
+    byId('previous').addEventListener('click', () => goTo(current - 1));
+    byId('next').addEventListener('click', () => goTo(current + 1));
+    byId('open-index').addEventListener('click', () => indexDialog.showModal());
+    byId('open-notes').addEventListener('click', openNotes);
+    byId('fullscreen').hidden = !document.fullscreenEnabled;
+    byId('fullscreen').addEventListener('click', toggleFullscreen);
+    byId('print-deck').addEventListener('click', () => window.print());
+    window.addEventListener('popstate', readLocation);
+    window.addEventListener('hashchange', readLocation);
+    window.addEventListener('resize', resize);
+
+    document.addEventListener('keydown', (event) => {
+      if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+      if (dialogs.some((dialog) => dialog.open) || event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      const key = event.key.toLowerCase();
+      if (event.target.closest?.('button, a, summary') && key === ' ') return;
+      const commands = {
+        arrowleft: () => goTo(current - 1, true), pageup: () => goTo(current - 1, true),
+        arrowright: () => goTo(current + 1, true), pagedown: () => goTo(current + 1, true),
+        ' ': () => goTo(current + (event.shiftKey ? -1 : 1), true),
+        home: () => goTo(0, true), end: () => goTo(slides.length - 1, true),
+        m: () => indexDialog.showModal(), n: openNotes,
+        f: () => { if (document.fullscreenEnabled) toggleFullscreen(); },
+      };
+      if (!Object.hasOwn(commands, key)) return;
+      event.preventDefault();
+      commands[key]();
+    });
+
+    readLocation();
+    document.documentElement.classList.add('is-ready');
+    byId('toolbar').hidden = false;
+    resize();
+    new ResizeObserver(resize).observe(viewport);
+  })();
+</script>
+
+<script>
+  (() => {
+    const slide = document.getElementById('yeu-cau');
+    const scene = slide.querySelector('.uc-scene');
+    const ticket = scene.querySelector('.uc-ticket-token');
+    const caption = slide.querySelector('.uc-caption');
+    const playButton = slide.querySelector('.uc-play');
+    const phaseButtons = Array.from(slide.querySelectorAll('[data-uc-phase]'));
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const phases = [
+      { id: 'chat', start: 0, message: 'Sáu khách hàng trao đổi riêng với Agent. Staff theo dõi những cuộc chat được phép xem.' },
+      { id: 'ticket', start: 6200, message: 'Khách hàng xác nhận bản nháp. Core lưu Ticket cùng Outbox. Staff phụ trách nhận thông báo.' },
+      { id: 'handoff', start: 11700, message: 'Staff chọn Takeover. Core chuyển một cuộc chat sang Staff. Năm cuộc còn lại tiếp tục với AI.' },
+    ];
+    const cycleLength = 18000;
+    let playing = !reducedMotion.matches;
+    let elapsed = 0;
+    let previousFrame = 0;
+    let frameId = 0;
+
+    function draw() {
+      const phase = phases.findLast((item) => elapsed >= item.start);
+      if (scene.dataset.phase !== phase.id) {
+        scene.dataset.phase = phase.id;
+        caption.textContent = phase.message;
+        for (const button of phaseButtons) {
+          button.setAttribute('aria-pressed', String(button.dataset.ucPhase === phase.id));
+        }
+      }
+      if (phase.id === 'ticket') {
+        const progress = Math.min(1, Math.max(0, (elapsed - phase.start - 900) / 3300));
+        ticket.setAttribute('transform', `translate(${304 + 247 * progress} 166)`);
+      }
+    }
+
+    function tick(now) {
+      if (previousFrame) elapsed = (elapsed + now - previousFrame) % cycleLength;
+      previousFrame = now;
+      draw();
+      frameId = requestAnimationFrame(tick);
+    }
+
+    function syncPlayback() {
+      const active = playing && !slide.hidden && !document.hidden;
+      scene.dataset.playing = String(active);
+      playButton.textContent = playing ? 'Tạm dừng' : 'Phát';
+      if (active && !frameId) {
+        frameId = requestAnimationFrame(tick);
+      } else if (!active && frameId) {
+        cancelAnimationFrame(frameId);
+        frameId = 0;
+        previousFrame = 0;
+      }
+      draw();
+    }
+
+    for (const button of phaseButtons) {
+      button.addEventListener('click', () => {
+        const phase = phases.find((item) => item.id === button.dataset.ucPhase);
+        elapsed = phase.start + (phase.id === 'ticket' ? 2550 : 0);
+        playing = false;
+        syncPlayback();
+      });
+    }
+    playButton.addEventListener('click', () => {
+      playing = !playing;
+      syncPlayback();
+    });
+    reducedMotion.addEventListener('change', (event) => {
+      if (event.matches) playing = false;
+      syncPlayback();
+    });
+    document.addEventListener('visibilitychange', syncPlayback);
+    new MutationObserver(syncPlayback).observe(slide, { attributes: true, attributeFilter: ['hidden'] });
+    syncPlayback();
+  })();
+</script>
+</body>
+</html>
