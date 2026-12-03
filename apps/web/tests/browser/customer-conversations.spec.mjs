@@ -300,3 +300,15 @@ test('live refreshes on active customer chat never duplicate the transcript regi
   await expect(regions).toHaveCount(1);
   await expect(page.getByRole('form', { name: 'Message composer' })).toHaveCount(1);
 });
+
+test('AI chat shows Vietnamese usage notice above composer and hides it after the first message', async ({ page }) => {
+  await setup(page, { agentFixture: true });
+  const notice = page.getByRole('note');
+  await expect(notice).toHaveCount(1);
+  await expect(notice).toContainText('AI có thể mắc sai sót');
+  await expect(notice).toContainText('hỏi tư vấn viên');
+  const input = page.getByRole('textbox', { name: 'Message', exact: true });
+  await input.fill('Synthetic first AI question');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(notice).toHaveCount(0);
+});

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { ConversationError, conversationMessages, conversationReadState, mergeMessages, type AgentTurn, type AiReplyStatus, type ChatCitation, type ChatMessage, type ChatTicketDraft, type MessagePage } from '@/lib/conversation-api';
 import { AiReplyIndicator } from './ai-reply-indicator';
 import { AiReplyText } from './ai-reply-text';
+import { AiUsageNotice } from './ai-usage-notice';
 
 export const inboxButton = 'tw:rounded-lg tw:border tw:border-slate-300 tw:bg-white tw:px-3 tw:py-2 tw:text-sm tw:font-medium tw:text-slate-700 tw:hover:bg-slate-100 tw:disabled:opacity-50 tw:focus-visible:outline-2 tw:focus-visible:outline-offset-2 tw:focus-visible:outline-blue-600';
 export type TranscriptSnapshot = { messages: ChatMessage[]; page: MessagePage['pageInfo'] | null; top: number; readThroughSequence?: string };
@@ -69,7 +70,7 @@ function openTicketDraft(conversationId: string, draftId: string) {
   window.history.pushState(null, '', next.pathname + next.search);
 }
 
-export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', incoming, aiReplyStatus, refreshToken = 0, csrfToken }: { id: string; role?: 'STAFF' | 'CUSTOMER'; incoming?: ChatMessage | null; aiReplyStatus?: AiReplyStatus | null; refreshToken?: number; csrfToken?: string; memory: Map<string, TranscriptSnapshot>; onDenied: (error: ConversationError) => void }) {
+export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', incoming, aiReplyStatus, aiNotice = false, refreshToken = 0, csrfToken }: { id: string; role?: 'STAFF' | 'CUSTOMER'; incoming?: ChatMessage | null; aiReplyStatus?: AiReplyStatus | null; aiNotice?: boolean; refreshToken?: number; csrfToken?: string; memory: Map<string, TranscriptSnapshot>; onDenied: (error: ConversationError) => void }) {
   const [messages, setMessages] = useState<ChatMessage[]>(() => memory.get(id)?.messages ?? []);
   const [readThroughSequence, setReadThroughSequence] = useState(() => memory.get(id)?.readThroughSequence ?? '0');
   const [page, setPage] = useState<MessagePage['pageInfo'] | null>(() => memory.get(id)?.page ?? null);
@@ -395,5 +396,6 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
         <p role="status" className="tw:mt-4 tw:text-sm tw:text-slate-600">{aiFailureText}</p>}
     </div>
     {jump && <button className={inboxButton} onClick={() => { viewport.current?.scrollTo({ top: viewport.current.scrollHeight, behavior: 'smooth' }); setJump(false); }}>Jump to latest</button>}
+    {aiNotice && page && !page.hasMoreBefore && !page.hasMoreAfter && messages.length === 0 && <AiUsageNotice audience="customer" />}
   </div>;
 }

@@ -693,3 +693,15 @@ test('accepting a request and receiving live refreshes never duplicates the tran
   await expect(regions).toHaveCount(1);
   await expect(page.getByRole('form', { name: 'Message composer' })).toHaveCount(1);
 });
+
+test('Copilot shows Vietnamese usage notice above input and hides it after the first question', async ({ page }) => {
+  await setup(page, '/staff/inbox/one', { active: true, copilot: { sends: [] } });
+  await page.getByRole('button', { name: 'AI Copilot', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'AI Copilot', exact: true });
+  const notice = panel.getByRole('note');
+  await expect(notice).toHaveCount(1);
+  await expect(notice).toContainText('Copilot có thể mắc sai sót');
+  await panel.getByRole('textbox', { name: 'Ask Copilot' }).fill('Synthetic first Copilot question');
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(notice).toHaveCount(0);
+});
