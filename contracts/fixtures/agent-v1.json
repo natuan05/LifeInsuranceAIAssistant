@@ -361,6 +361,120 @@
       }
     },
     {
+      "name": "overview_with_financial_summary",
+      "type": "ContractOverview",
+      "valid": true,
+      "value": {
+        "policy_number": "SYN-POL-2024-0001",
+        "main_product": {
+          "code": "SYN-HTHP-GTBV",
+          "name": "Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ (fixture)"
+        },
+        "riders": [],
+        "riders_complete": true,
+        "status": "ACTIVE",
+        "currency": "VND",
+        "sum_assured": "500000000.00",
+        "premium_amount": "6000000.00",
+        "annual_premium": "12000000.00",
+        "payment_frequency": "SEMI_ANNUAL",
+        "effective_date": "2026-07-01",
+        "expiry_date": "2086-07-01",
+        "next_due_date": "2027-01-01",
+        "premium_term_years": 20,
+        "insurance_term_years": 60,
+        "snapshot_as_of": "2026-11-01"
+      },
+      "note": "Structured financial and date fields already owned by Core."
+    },
+    {
+      "name": "overview_with_nullable_financials",
+      "type": "ContractOverview",
+      "valid": true,
+      "value": {
+        "policy_number": "SYN-POL-2024-0001",
+        "main_product": {
+          "code": "SYN-HTHP-GTBV",
+          "name": "Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ (fixture)"
+        },
+        "riders": [],
+        "riders_complete": false,
+        "status": "PENDING",
+        "currency": null,
+        "sum_assured": null,
+        "premium_amount": null,
+        "annual_premium": null,
+        "payment_frequency": null,
+        "effective_date": null,
+        "expiry_date": null,
+        "next_due_date": null,
+        "premium_term_years": null,
+        "insurance_term_years": null,
+        "snapshot_as_of": null
+      },
+      "note": "Unknown/unprovided financial and date values stay null, never 0."
+    },
+    {
+      "name": "overview_invalid_amount_format_rejected",
+      "type": "ContractOverview",
+      "valid": false,
+      "value": {
+        "policy_number": "SYN-POL-2024-0001",
+        "main_product": {
+          "code": "SYN-HTHP-GTBV",
+          "name": "Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ (fixture)"
+        },
+        "riders": [],
+        "riders_complete": true,
+        "annual_premium": "12,000,000"
+      }
+    },
+    {
+      "name": "overview_invalid_currency_rejected",
+      "type": "ContractOverview",
+      "valid": false,
+      "value": {
+        "policy_number": "SYN-POL-2024-0001",
+        "main_product": {
+          "code": "SYN-HTHP-GTBV",
+          "name": "Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ (fixture)"
+        },
+        "riders": [],
+        "riders_complete": true,
+        "currency": "vnd"
+      }
+    },
+    {
+      "name": "overview_invalid_date_rejected",
+      "type": "ContractOverview",
+      "valid": false,
+      "value": {
+        "policy_number": "SYN-POL-2024-0001",
+        "main_product": {
+          "code": "SYN-HTHP-GTBV",
+          "name": "Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ (fixture)"
+        },
+        "riders": [],
+        "riders_complete": true,
+        "effective_date": "01/07/2026"
+      }
+    },
+    {
+      "name": "overview_unknown_field_rejected",
+      "type": "ContractOverview",
+      "valid": false,
+      "value": {
+        "policy_number": "SYN-POL-2024-0001",
+        "main_product": {
+          "code": "SYN-HTHP-GTBV",
+          "name": "Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ (fixture)"
+        },
+        "riders": [],
+        "riders_complete": true,
+        "beneficiaries": []
+      }
+    },
+    {
       "name": "contract_list_result_empty_ok",
       "type": "ContractListResult",
       "valid": true,

@@ -129,7 +129,7 @@ Core trả `DENIED / ATTEMPT_INVALID` khi lượt hết hiệu lực hoặc mấ
 | Timeout / Core tạm lỗi | `ERROR` | `TIMEOUT` / `UNAVAILABLE` | Tối đa 1 lần, trong budget/deadline |
 | Tham số sai | `ERROR` | `INVALID_INPUT` | Không |
 
-`ContractOverview.riders_complete` là bắt buộc. Core chuẩn hóa JSON cũ/thiếu cờ thành `false`; bổ trợ chưa ánh xạ danh mục không được làm danh sách thành đầy đủ.
+`ContractOverview.riders_complete` là bắt buộc. Core chuẩn hóa JSON cũ/thiếu cờ thành `false`; bổ trợ chưa ánh xạ danh mục không được làm danh sách thành đầy đủ. Quyết định bổ sung ngày 03/12/2026 mở rộng `ContractOverview` thêm 12 trường tùy chọn/nullable từ cột nghiệp vụ Core và whitelist `benefitsSnapshot` (`status`, `currency`, `sum_assured`, `premium_amount`, `annual_premium`, `payment_frequency`, `effective_date`, `expiry_date`, `next_due_date`, `premium_term_years`, `insurance_term_years`, `snapshot_as_of`); dữ liệu thiếu hoặc snapshot không hợp lệ trả `null`, không thay bằng `0`, không đưa danh sách người thụ hưởng/bảng quyền lợi thô hay trường ngoài whitelist vào payload.
 
 ## 6. Kết quả, trích dẫn và action
 

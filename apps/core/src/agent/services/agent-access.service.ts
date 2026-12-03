@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { Prisma } from '../../generated/prisma/client';
 import { ConversationAccessService } from '../../conversations/services/conversation-access.service';
 import { DatabaseService } from '../../database/database.service';
+import { benefitsSnapshot, object as snapshotObject } from '../../policies/services/policy-snapshot';
 import { PolicyService } from '../../policies/services/policy.service';
 import { activeProductPage } from '../../products/services/product.service';
 import { MAX_BODY_BYTES, validateContract } from '../hmac';
@@ -15,6 +16,24 @@ const CURSOR_RE = /^p(0|[1-9][0-9]{0,18})$/;
 const LINKED_CURSOR_RE = /^m1_(0|[1-9][0-9]{0,18})$/;
 export const linkedMessageCursor = (sequence: bigint) => `m1_${sequence}`;
 const POLICY_NO_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/;
+const MONEY_AMOUNT_RE = /^(?:0|[1-9][0-9]{0,12})\.[0-9]{2}$/;
+const policyDay = (value: Date | null | undefined): string | null =>
+  value instanceof Date && Number.isFinite(value.getTime()) ? value.toISOString().slice(0, 10) : null;
+function policyMoney(value: { toFixed(digits: number): string } | string | number | null | undefined): string | null {
+  if (value === null || value === undefined) return null;
+  let formatted: string | null = null;
+  if (typeof value === 'string') {
+    if (/^\d{1,13}(?:\.\d{1,2})?$/.test(value)) {
+      const [whole, fraction = ''] = value.split('.');
+      formatted = `${whole.replace(/^0+(?=\d)/, '')}.${fraction.padEnd(2, '0')}`;
+    }
+  } else if (typeof value === 'number') {
+    formatted = Number.isFinite(value) && value >= 0 ? value.toFixed(2) : null;
+  } else if (typeof value.toFixed === 'function') {
+    formatted = value.toFixed(2);
+  }
+  return formatted && MONEY_AMOUNT_RE.test(formatted) ? formatted : null;
+}
 const PUBLIC_UUID_NAMESPACE = Buffer.from('5d9a3f3e6c1b4f0e9a517f1d2c3b4a60', 'hex');
 const HISTORY_PAGE_ITEMS = 100;
 const HISTORY_PAGE_ENVELOPE_BYTES = Buffer.byteLength(JSON.stringify({
@@ -553,7 +572,8 @@ export class AgentAccessService {
         throw new AgentApiError(404, 'NOT_FOUND');
       }
 
-      const snapshot = (policy.benefitsSnapshot ?? {}) as Record<string, unknown>;
+      const snapshot = snapshotObject(policy.benefitsSnapshot) ?? {};
+      const parsedSnapshot = benefitsSnapshot(policy.benefitsSnapshot ?? null).benefitsSnapshot;
       const catalogProducts = await tx.insuranceProduct.findMany({
         where: { isActive: true },
         select: { productCode: true, name: true },
@@ -588,6 +608,18 @@ export class AgentAccessService {
         },
         riders,
         riders_complete: Boolean(allMapped),
+        status: policy.status ?? null,
+        currency: parsedSnapshot?.currency ?? null,
+        sum_assured: policyMoney(policy.sumAssured),
+        premium_amount: policyMoney(policy.premiumAmount),
+        annual_premium: parsedSnapshot?.annualPremium ?? null,
+        payment_frequency: policy.paymentFrequency ?? null,
+        effective_date: policyDay(policy.effectiveDate),
+        expiry_date: policyDay(policy.expiryDate),
+        next_due_date: policyDay(policy.nextDueDate),
+        premium_term_years: parsedSnapshot?.premiumTermYears ?? null,
+        insurance_term_years: parsedSnapshot?.insuranceTermYears ?? null,
+        snapshot_as_of: parsedSnapshot?.snapshotAsOf ?? null,
       });
     });
   }

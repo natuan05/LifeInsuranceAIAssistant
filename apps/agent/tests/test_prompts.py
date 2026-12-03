@@ -66,3 +66,13 @@ def test_prompt_guides_multipart_followup_caution_and_complete_citations():
         assert "truy vấn bổ sung nhắm riêng phần còn thiếu trước khi trả lời" in prompt
         assert "Không khẳng định tài liệu không có quy định khi mới tra một phần hồ sơ" in prompt
         assert "tên điều khoản hoặc trang nguồn thay vì chỉ ghi mã nội bộ" in prompt
+
+
+def test_contract_overview_tool_and_prompt_cover_core_financial_fields():
+    desc = TOOL_DEFINITIONS["get_contract_overview"]["description"]
+    for token in ("trạng thái", "số tiền bảo hiểm", "phí năm", "định kỳ đóng phí", "ngày hiệu lực", "người thụ hưởng"):
+        assert token in desc
+    for channel in ("CUSTOMER_SUPPORT", "STAFF_COPILOT"):
+        prompt = build_system_prompt(channel)
+        assert "kết quả Core" in prompt
+        assert "không đưa source_ref của Core vào citations" in prompt

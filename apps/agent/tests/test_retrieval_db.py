@@ -258,3 +258,29 @@ def test_embedding_outage_uses_keyword_only_on_real_sql(documents):
     finally:
         reader.close()
     assert result["status"] == "OK" and result["degraded"] is True and eng.last_trace["vector"] == []
+
+
+def test_fts_normalization_executes_and_reduces_long_chunk_bias(documents):
+    from life_agent.corpus import Block
+    from life_agent.retrieval import ScopePair
+
+    base = make_version(documents, child_target_chars=1800, child_max_chars=2400, child_min_chars=20, parent_max_chars=4000)
+    blocks = [
+        Block("heading", "Điều 1. Bảng tóm tắt", [1], "syn-short", level=3),
+        Block("paragraph", "Người thụ hưởng và phí định kỳ.", [1], "syn-short"),
+        Block("heading", "Điều 2. Diễn giải chung dài", [2], "syn-long", level=3),
+        Block("paragraph", ("Quy định phí định kỳ. " + "Nội dung bổ sung không liên quan. " * 18) * 2 + " Phí.",
+              [2], "syn-long"),
+    ]
+    version = dataclasses.replace(base, blocks=blocks, source_issues=[])
+    index_version(version, writer())
+    reader = PgIndexReader(RETRIEVER)
+    pairs = [ScopePair(version.document_id, version.document_version, None)]
+    try:
+        ranked_raw = reader.keyword("phí định kỳ người thụ hưởng", pairs, "PUBLIC", search_config(fts_normalization=0))
+        ranked_norm = reader.keyword("phí định kỳ người thụ hưởng", pairs, "PUBLIC", search_config(fts_normalization=1))
+        fetched = reader.rows(list(dict.fromkeys(ranked_raw + ranked_norm)), pairs, "PUBLIC")
+    finally:
+        reader.close()
+    assert [fetched[i].metadata["section_key"] for i in ranked_raw[:2]] == ["dieu-2", "dieu-1"]
+    assert [fetched[i].metadata["section_key"] for i in ranked_norm[:2]] == ["dieu-1", "dieu-2"]

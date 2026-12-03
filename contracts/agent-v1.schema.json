@@ -14,6 +14,40 @@
       "format": "date-time",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$"
     },
+    "CalendarDate": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "CurrencyCode": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "MoneyAmount": {
+      "description": "Non-negative decimal string with two fractional digits (Decimal(15, 2) safe).",
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]{0,12})\\.[0-9]{2}$"
+    },
+    "PolicyStatus": {
+      "description": "Mirrors business.PolicyStatus.",
+      "type": "string",
+      "enum": [
+        "ACTIVE",
+        "LAPSED",
+        "MATURED",
+        "PENDING"
+      ]
+    },
+    "PaymentFrequency": {
+      "description": "Mirrors business.PaymentFrequency.",
+      "type": "string",
+      "enum": [
+        "ANNUAL",
+        "SEMI_ANNUAL",
+        "QUARTERLY",
+        "MONTHLY"
+      ]
+    },
     "Cursor": {
       "description": "Opaque Core-issued cursor (same shape as existing Core cursors). Clients and Agent never parse it.",
       "type": "string",
@@ -1892,7 +1926,7 @@
       "additionalProperties": false
     },
     "ContractOverview": {
-      "description": "riders_complete is required: legacy/missing flags are normalised to false by Core, never true.",
+      "description": "riders_complete is required: legacy/missing flags are normalised to false by Core, never true. Structured financial and date fields are optional/nullable and come only from Core business columns and whitelisted snapshot fields.",
       "type": "object",
       "properties": {
         "policy_number": {
@@ -1910,6 +1944,130 @@
         },
         "riders_complete": {
           "type": "boolean"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PolicyStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CurrencyCode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sum_assured": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MoneyAmount"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "premium_amount": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MoneyAmount"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "annual_premium": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MoneyAmount"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payment_frequency": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PaymentFrequency"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effective_date": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CalendarDate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expiry_date": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CalendarDate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "next_due_date": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CalendarDate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "premium_term_years": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "insurance_term_years": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "snapshot_as_of": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CalendarDate"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [

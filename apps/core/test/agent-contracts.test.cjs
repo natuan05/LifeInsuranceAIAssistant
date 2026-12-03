@@ -115,6 +115,12 @@ test('contract_overview_missing_completeness_flag_is_not_true', () => {
   expect(ctx, 'overview_unmapped_riders_incomplete');
   expect(ctx, 'overview_missing_riders_complete_rejected');
   expect(ctx, 'overview_string_riders_complete_rejected');
+  expect(ctx, 'overview_with_financial_summary');
+  expect(ctx, 'overview_with_nullable_financials');
+  expect(ctx, 'overview_invalid_amount_format_rejected');
+  expect(ctx, 'overview_invalid_currency_rejected');
+  expect(ctx, 'overview_invalid_date_rejected');
+  expect(ctx, 'overview_unknown_field_rejected');
   expect(ctx, 'contract_summary_minimal');
 });
 

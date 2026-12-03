@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from dataclasses import dataclass, fields
+from dataclasses import MISSING, dataclass, fields
 from itertools import zip_longest
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
@@ -46,6 +46,7 @@ class SearchConfig:
     max_evidence_chars: int
     statement_timeout_ms: int
     scope_timeout_s: float
+    fts_normalization: int = 0
 
     def __post_init__(self) -> None:
         for f in fields(self):
@@ -55,6 +56,9 @@ class SearchConfig:
             raise ValueError("unknown fts_query_mode")
         if not re.fullmatch(r"[a-z_]+", self.fts_config):
             raise ValueError("fts_config must be a text search configuration name")
+        if (isinstance(self.fts_normalization, bool) or not isinstance(self.fts_normalization, int)
+                or not 0 <= self.fts_normalization <= 63):
+            raise ValueError("fts_normalization must be an integer bitmask in 0..63")
         if self.ref_expansion_depth not in (0, 1):
             raise ValueError("only one reference hop is supported")
         if not 1 <= self.max_evidence <= 20:
@@ -62,11 +66,11 @@ class SearchConfig:
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any]) -> "SearchConfig":
-        names = [f.name for f in fields(cls)]
-        missing = [n for n in names if n not in data]
+        required = [f.name for f in fields(cls) if f.default is MISSING and f.default_factory is MISSING]
+        missing = [n for n in required if n not in data]
         if missing:
             raise ValueError("search config missing: " + ", ".join(missing))
-        return cls(**{n: data[n] for n in names})
+        return cls(**{f.name: data[f.name] for f in fields(cls) if f.name in data})
 
 
 @dataclass(frozen=True)
@@ -497,9 +501,10 @@ class PgIndexReader:
                f"{fn}(%(cfg)s::regconfig, %(q)s) AS q(query) "
                f"WHERE c.access_scope = %(access)s AND c.metadata->>'kind' = 'child' "
                f"AND to_tsvector(%(cfg)s::regconfig, {_TEXT}) @@ q.query "
-               f"ORDER BY ts_rank_cd(to_tsvector(%(cfg)s::regconfig, {_TEXT}), q.query) DESC, c.id LIMIT %(n)s")
+               f"ORDER BY ts_rank_cd(to_tsvector(%(cfg)s::regconfig, {_TEXT}), q.query, %(norm)s) DESC, c.id LIMIT %(n)s")
         rows = self._query(sql, self._params(pairs, access_scope, cfg=config.fts_config, q=tsquery,
-                                             n=config.keyword_candidates), config.statement_timeout_ms)
+                                             norm=config.fts_normalization, n=config.keyword_candidates),
+                           config.statement_timeout_ms)
         return [r[0] for r in rows]
 
     def vector(self, values, embedding_identity, pairs, access_scope, config):

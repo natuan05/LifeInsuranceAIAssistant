@@ -446,3 +446,36 @@ def test_invalid_attempt_propagates_and_scope_kind_must_match():
         svc.retrieve_public(EXECUTION, "x")
     svc, _ = service(lambda v: scope_of(v))
     assert svc.retrieve_private(EXECUTION, "x", "POL-1")["status"] == "ERROR"  # a Public scope never serves Private
+
+
+def test_search_config_validates_fts_normalization_and_defaults_legacy_mapping():
+    base = dict(config_id="test-search-v1", fts_config="simple", fts_query_mode="or", keyword_candidates=20,
+                vector_candidates=20, fused_candidates=10, max_evidence=6, rrf_k=60, parent_expansion=True,
+                parent_max_chars=4000, ref_expansion_depth=1, ref_max_targets=2, max_evidence_chars=12000,
+                statement_timeout_ms=2000, scope_timeout_s=2.0)
+    assert SearchConfig.from_mapping(base).fts_normalization == 0
+    assert SearchConfig.from_mapping({**base, "fts_normalization": 1}).fts_normalization == 1
+    for bad in (-1, 64, True, "1"):
+        with pytest.raises(ValueError, match="fts_normalization"):
+            SearchConfig.from_mapping({**base, "fts_normalization": bad})
+
+
+def test_pg_index_reader_keyword_passes_fts_normalization_parameter():
+    from life_agent.retrieval import PgIndexReader
+
+    seen = []
+
+    class CaptureReader(PgIndexReader):
+        def __init__(self):
+            pass
+
+        def _query(self, sql, params, timeout_ms=None):
+            seen.append((sql, params, timeout_ms))
+            return [("chunk-1",)]
+
+    reader = CaptureReader()
+    pairs = [ScopePair("11111111-1111-4111-8111-111111111111", "v1", None)]
+    assert reader.keyword("phí định kỳ", pairs, "PUBLIC", search_config(fts_normalization=1)) == ["chunk-1"]
+    sql, params, _ = seen[0]
+    assert "ts_rank_cd(" in sql and "%(norm)s" in sql
+    assert params["norm"] == 1

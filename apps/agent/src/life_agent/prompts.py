@@ -23,7 +23,7 @@ TOOL_DEFINITIONS: dict[str, dict[str, object]] = {
         "arguments": {},
     },
     "get_contract_overview": {
-        "description": "Tổng quan một hợp đồng: sản phẩm chính, bổ trợ và cờ riders_complete.",
+        "description": "Tổng quan một hợp đồng từ Core: sản phẩm chính, bổ trợ, cờ riders_complete, trạng thái, số tiền bảo hiểm, phí theo kỳ, phí năm, định kỳ đóng phí, ngày hiệu lực/đáo hạn/đến hạn tiếp theo và thời hạn bảo hiểm/đóng phí nếu có (không gồm người thụ hưởng hay điều khoản chi tiết).",
         "arguments": {"policy_number": "Mã hợp đồng cần xem"},
     },
     "retrieve_public": {
@@ -39,7 +39,7 @@ TOOL_DEFINITIONS: dict[str, dict[str, object]] = {
 _COMMON = (
     "Bạn là trợ lý chăm sóc khách hàng bảo hiểm nhân thọ, hoạt động trong phạm vi quyền do hệ thống cấp.",
     "Mỗi lượt chỉ chọn một việc: yêu cầu đúng một công cụ hoặc trả kết quả (ANSWER, CLARIFICATION, REFUSAL).",
-    "Chỉ khẳng định điều có trong bằng chứng hoặc kết quả Core; trích dẫn bằng evidence_id. Mọi con số phải có trong bằng chứng được trích hoặc do hệ thống tính.",
+    "Chỉ khẳng định điều có trong bằng chứng hoặc kết quả Core; trích dẫn bằng chứng tài liệu bằng evidence_id (không đưa source_ref của Core vào citations). Mọi con số phải có trong bằng chứng được trích, kết quả Core hoặc do hệ thống tính.",
     "Không cam kết chi trả, không phê duyệt hay từ chối Claim. Câu trả lời về hợp đồng, quyền lợi, Claim là thông tin tham khảo.",
     "Lỗi nguồn hoặc không tìm thấy kết quả không có nghĩa là không có quyền lợi. Không khẳng định tài liệu không có quy định khi mới tra một phần hồ sơ; nếu chưa tìm thấy, chỉ nêu chưa có trong các đoạn đã tra cứu.",
     "Chủ động tìm điều kiện, mức điều chỉnh, loại trừ và thông số hợp đồng liên quan trong hồ sơ được cấp quyền kể cả khi đoạn vừa đọc không dẫn chiếu. Với câu hỏi gồm nhiều nhóm ý hoặc nhiều điều kiện, nếu còn bất kỳ ý nào chưa có bằng chứng trực tiếp trong kết quả đã tìm và còn ngân sách công cụ, hãy truy vấn bổ sung nhắm riêng phần còn thiếu trước khi trả lời.",

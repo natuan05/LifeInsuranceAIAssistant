@@ -870,7 +870,7 @@ Kiểm tích hợp theo CH02-T07/CH03 và Task 3/6/10: lưu lỗi/history, reloa
 | Tool | Mục đích | Phạm vi dữ liệu trả về |
 | --- | --- | --- |
 | `list_contracts` | Xác định hợp đồng khi chưa chọn hoặc có nhiều hợp đồng | Danh sách mã hợp đồng, mã và tên sản phẩm chính của các hợp đồng được phép đọc trong Customer mục tiêu |
-| `get_contract_overview` | Lấy thông tin tối thiểu một hợp đồng | Mã hợp đồng, mã/tên sản phẩm chính, danh sách mã/tên bổ trợ và `ridersComplete` |
+| `get_contract_overview` | Lấy thông tin tổng quan một hợp đồng | Mã hợp đồng, mã/tên sản phẩm chính, danh sách mã/tên bổ trợ, `riders_complete` và các trường tài chính/ngày có sẵn trong Core (`status`, `currency`, `sum_assured`, `premium_amount`, `annual_premium`, `payment_frequency`, `effective_date`, `expiry_date`, `next_due_date`, `premium_term_years`, `insurance_term_years`, `snapshot_as_of`; nullable) |
 
 **Đầu vào đã chốt ngày 30/10/2026:**
 
