@@ -1,6 +1,8 @@
 # Mô hình Dữ liệu & Từ điển Dữ liệu (Data Model & Data Dictionary)
 
-> **Đối chiếu source 16/11/2026:** Prisma có 21 model ứng dụng và 18 migrations; mới nhất 202611160004_reconcile_closed_notification_cycles. Ticket có requestFingerprint và snapshot xác nhận; Notification có chu kỳ/watermark bền vững trong conversation_notification_states. Verify/reset bao phủ schema hiện hành theo Phase 5. Sáu nhóm/source registry Agent thuộc phạm vi triển khai riêng.
+Hệ thống có **35 bảng ứng dụng**, gồm 24 bảng `business`, 1 bảng `rag` và 10 bảng `agent_runtime`. Đối chiếu theo [Prisma schema](../../apps/core/prisma/schema.prisma), [migration Core](../../apps/core/prisma/migrations) và [migration Agent](../../apps/agent/migrations).
+
+> **Mốc lịch sử 16/11/2026.** Prisma có 21 model ứng dụng và 18 migrations tại mốc này. Migration mới nhất khi đó là `202611160004_reconcile_closed_notification_cycles`. Ticket có requestFingerprint và snapshot xác nhận. Notification có chu kỳ/watermark bền vững trong conversation_notification_states. Verify/reset bao phủ schema tại mốc Phase 5. Sáu nhóm/source registry Agent thuộc phạm vi triển khai riêng.
 
 > **Cập nhật local 03/11/2026 — đã migration enum:** ConversationStatus chỉ còn AI_ACTIVE/PENDING_HANDOFF/STAFF_ACTIVE; TicketStatus.CLOSED giữ nguyên. Migration 202611030001_remove_conversation_closed chuyển Customer Support CLOSED cũ về AI_ACTIVE/controller NULL, bảo toàn lịch sử/liên kết/thời gian và audit trạng thái/controller cũ; không tạo consent/Accept/grant. Copilot CLOSED chưa review sẽ chặn migration và rollback. Assignment/assignedStaffId đơn lẻ không đủ quyền xem lịch sử AI: pending chỉ metadata, sau Accept mới toàn bộ transcript Customer-facing trong cuộc đó. Inbox không counts/conversationCode; handoff khác SupportTicket. [Spec](../ui/staff/plans/inbox/00-inbox-spec.md#2-data-model-hiện-có-và-đích-thay-đổi), [quyết định nguồn](../project/source-review.md#quyết-định-inbox-và-quyền-chat--03112026).
 
@@ -714,13 +716,24 @@ Source `business.ticket_drafts`, Prisma `TicketDraft`, migration `202611130001_c
 
 Index (customer_id,state), (conversation_id,state), (source_message_id); unique (source_event_id,source_action_index). CHECK: ba cột nguồn Agent cùng null hoặc cùng có, và draft Agent phải có handoff_payload. SupportTicket.source_draft_id unique nullable tham chiếu draft, FK RESTRICT. Snapshot Ticket từ draft Agent giữ `handoff` + `handoffHash`. Nguồn handoff đang theo bản tạm của [contract 6.1](../../contracts/agent-v1.md#ticket-source-metadata-callback). Source đã có draft/API/snapshot cơ bản, validation xác nhận, replay/concurrency và tích hợp Agent theo checklist I07/T01/T02.
 
-## III. Mở rộng Agent/RAG dự kiến — chưa là schema đã triển khai
+<a id="iii-mở-rộng-agentrag-dự-kiến--chưa-là-schema-đã-triển-khai"></a>
+## III. Thiết kế lưu trữ Agent/RAG
+
+Schema `agent_runtime` có 10 bảng ứng dụng được tạo trong [migration lưu bền Agent](../../apps/agent/migrations/001_durable_runtime.sql).
+
+| Mục đích | Bảng |
+| --- | --- |
+| Nhận lượt chạy và kiểm quyền ghi theo thread | `run_receipts`, `thread_owners` |
+| Lưu trạng thái graph | `checkpoints`, `checkpoint_blobs`, `checkpoint_writes` |
+| Theo dõi và đặt trước ngân sách | `ledgers`, `reservations` |
+| Lưu thứ tự và sự kiện chờ gửi về Core | `attempt_sequences`, `outbound_events` |
+| Chống phát lại request có chữ ký | `request_nonces` |
 
 **Logout/hết phiên — B chốt 14/11/2026.** Run đã được Core nhận tiếp tục theo actor/target/grant tin cậy đã lưu và quyền hiện hành, trạng thái auth_sessions vẫn dùng cho Web/API/WS. Re-login không đổi owner của run hoặc sao chép task sang actor mới. Tích hợp transaction accept/logout, discovery và quyền service/run còn P theo CH02/Auth. [Chính sách chuẩn](Agent_Design.md#agent-logout-session-policy).
 
 **Dữ liệu khôi phục Agent trong MVP — A đã chốt 14/11/2026.** Giữ checkpoint, biên nhận xử lý và kết quả/sự kiện do Agent lưu để khôi phục, chống trùng và đối soát, gồm dữ liệu đã giao/ACK. MVP chưa đặt TTL hoặc lịch tự xóa các bản ghi này theo thời gian. Quyền đọc/ghi, trạng thái run/attempt, writer fence và điều kiện giao lại tiếp tục theo protocol. Cơ chế lưu bền hiện có tại schema agent_runtime. Lịch ACK/retry và quyền/fence theo contract, Notification/nonce/log có chính sách riêng. [Chính sách chuẩn](../data/configuration-and-data.md#mvp-agent-recovery-retention).
 
-Đồng bộ 06/11/2026 theo [Agent Design](Agent_Design.md), [plan Tasks 2–4, 6–8](../agent/plans/2026-10-31-agent-rag-implementation.md) và [contract Task 1 đề xuất G1](../../contracts/agent-v1.md). Phần này không tăng số bảng baseline hoặc tự cấp quyền migration. Tên bảng/cột, DDL/constraints và ownership cuối cùng chờ review G2; metadata index chờ Task 7/G4/G5.
+Bảng dưới ghi lại yêu cầu thiết kế tại mốc 06/11/2026 theo [Agent Design](Agent_Design.md), [plan Tasks 2–4, 6–8](../agent/plans/2026-10-31-agent-rag-implementation.md) và [contract Task 1 đề xuất G1](../../contracts/agent-v1.md). DDL, số bảng và quyền thực tế theo mã nguồn migration và bootstrap.
 
 | Nhóm lưu trữ | Owner / yêu cầu dữ liệu | Phần phải đặc tả trước code |
 | --- | --- | --- |

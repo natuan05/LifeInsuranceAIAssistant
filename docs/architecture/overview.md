@@ -101,7 +101,11 @@ Cập nhật 25/10/2026. Các ADR local 0002–0007 đã được hợp nhất v
 <a id="local-data-model"></a>
 ### Data model và bất biến
 
-ORM Prisma 7.10.1 + adapter-pg, schema source ở apps/core/prisma/schema.prisma, SQL migrations trong apps/core/prisma/migrations. Client sinh vào src/generated/prisma, bị ignore; không sửa generated code hoặc migration đã apply. Source ngày 14/11 có 20 model/bảng ứng dụng (16 nguồn + AuthSession + ConversationHandoff + ConversationCommandReceipt + TicketDraft), 14 migrations. Migration mới nhất 202611140001_ticket_request_fingerprint bổ sung fingerprint nullable/CHECK, không backfill. TicketDraft/source_draft_id/confirmed_content đã có từ migration trước. Phase 2 đã hoàn thiện validation/replay/CAS và snapshot cơ bản; tích hợp Agent, sáu nhóm/nguồn tiếp tục theo I07/T01/T02. AdminRequest đã bị loại bằng migration thứ ba, không xóa/sửa hai migration cũ; chống trùng quản trị dùng advisory lock + audit SUCCESS và unique constraints.
+ORM Prisma 7.10.1 + adapter-pg, schema source ở apps/core/prisma/schema.prisma, SQL migrations trong apps/core/prisma/migrations. Client sinh vào src/generated/prisma, bị ignore; không sửa generated code hoặc migration đã apply.
+
+Sau khi áp dụng đầy đủ migration Core và Agent, hệ thống có **35 bảng ứng dụng**. Bảng dưới liệt kê 25 bảng Prisma quản lý, gồm 24 bảng trong `business` và 1 bảng trong `rag`. Schema `agent_runtime` có 10 bảng lưu trạng thái chạy Agent và được quản lý bằng [migration riêng](../../apps/agent/migrations). [Mô hình dữ liệu](../specifications/Data_Model.md) mô tả các nhóm lưu trữ.
+
+**Mốc lịch sử 14/11/2026.** Prisma có 20 model ứng dụng (16 nguồn + AuthSession + ConversationHandoff + ConversationCommandReceipt + TicketDraft) và 14 migrations. Migration mới nhất tại mốc này là `202611140001_ticket_request_fingerprint`, bổ sung fingerprint nullable/CHECK, không backfill. TicketDraft/source_draft_id/confirmed_content đã có từ migration trước. Phase 2 đã hoàn thiện validation/replay/CAS và snapshot cơ bản; tích hợp Agent, sáu nhóm/nguồn tiếp tục theo I07/T01/T02. AdminRequest đã bị loại bằng migration thứ ba, không xóa/sửa hai migration cũ; chống trùng quản trị dùng advisory lock + audit SUCCESS và unique constraints.
 
 | Schema/bảng | Prisma model | Mục đích |
 | --- | --- | --- |
@@ -121,11 +125,15 @@ ORM Prisma 7.10.1 + adapter-pg, schema source ở apps/core/prisma/schema.prisma
 | business.conversation_handoffs | ConversationHandoff | Consent toàn bộ Customer-facing, assignment recipient và acceptance/revocation bất biến |
 | business.conversation_command_receipts | ConversationCommandReceipt | Idempotency actor/operation/key, hash và resource reference; không Private response cache |
 | business.support_tickets | SupportTicket | Ticket đã xác nhận, idempotency key |
+| business.ticket_drafts | TicketDraft | Bản nháp Ticket chờ xác nhận |
 | business.outbox_events | OutboxEvent | Sự kiện bền vững chờ xử lý |
 | business.notifications | Notification | Thông báo in-app, trạng thái đọc/phát |
+| business.conversation_notification_states | ConversationNotificationState | Chu kỳ thông báo và mốc đã đọc của hội thoại |
+| business.agent_runs | AgentRun | Trạng thái lượt xử lý Agent do Core theo dõi |
+| business.agent_attempts | AgentAttempt | Các lần thực hiện của lượt xử lý Agent |
+| business.agent_run_events | AgentRunEvent | Sự kiện xử lý từ Agent do Core tiếp nhận |
+| business.agent_request_nonces | AgentRequestNonce | Nonce dùng để chống phát lại request từ Agent |
 | rag.rag_knowledge_chunks | RagKnowledgeChunk | Chunks và vector không cố định số chiều |
-
-Metadata business._prisma_migrations không tính trong 20 bảng ứng dụng theo schema source; viewer có thể thấy tên qua catalog nhưng không đọc/sửa nội dung.
 
 Các khác biệt/ràng buộc quan trọng so với nguồn:
 
@@ -147,7 +155,7 @@ Các khác biệt/ràng buộc quan trọng so với nguồn:
 | app_migrator | Chủ schema business/rag, chạy migration; không phải superuser/CREATEROLE |
 | core_runtime | DML business, đọc trạng thái migration; không DDL, không ghi migration history, không truy cập rag |
 | admin_runtime | DML business cho tool local, SELECT metadata migration để kiểm compatibility; không DDL/superuser/rag hoặc ghi migration history |
-| db_viewer | SELECT bảng business/rag theo grants/default privileges, 20 bảng ứng dụng ở schema source hiện tại, không sửa/xóa dữ liệu |
+| db_viewer | SELECT 25 bảng ứng dụng trong `business` và `rag`. Không có quyền đọc metadata migration hoặc truy cập `agent_runtime` |
 | rag_indexer | Indexer RAG offline: SELECT/INSERT/DELETE `rag`, không quyền business; không cấp cho Agent runtime |
 | rag_retriever | Retrieval Agent: chỉ SELECT `rag`, không quyền business/ghi index |
 | agent_migrator | Chủ schema `agent_runtime`, chạy migration Agent; không quyền business/rag |
