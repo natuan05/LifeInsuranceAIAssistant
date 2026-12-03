@@ -76,22 +76,26 @@ function DraftDialog({ conversationId, draftId, csrfToken, onClose, onSuccess, p
   }
   const field = 'tw:w-full tw:rounded-xl tw:border tw:border-slate-300 tw:p-2 tw:text-sm';
   return <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="ticket-confirm-title" className="tw:fixed tw:inset-0 tw:z-50 tw:flex tw:items-center tw:justify-center tw:bg-slate-900/50 tw:p-4">
-    <div className="tw:w-full tw:max-w-lg tw:max-h-[90dvh] tw:overflow-y-auto tw:space-y-4 tw:rounded-2xl tw:bg-white tw:p-6 tw:shadow-xl">
-      <h2 id="ticket-confirm-title" className="tw:text-lg tw:font-bold">Review support ticket</h2>
-      {error && <p role="alert" className="tw:text-sm tw:text-red-700">{error}</p>}
-      {!result ? <p role="status">{error ? 'Reload the draft to continue.' : 'Loading draft...'}</p> : editing ? <div className="tw:space-y-3">
-        <label className="tw:block">Ticket title<input className={field} value={title} maxLength={255} disabled={busy} onChange={event => setTitle(event.target.value)} /></label>
-        <label className="tw:block">Description<textarea className={field} value={description} maxLength={4000} disabled={busy} onChange={event => setDescription(event.target.value)} /></label>
-        <CustomerTicketPolicySelect value={policyId} onChange={setPolicyId} disabled={busy} />
-        {result.draft.handoff && <p className="tw:text-xs tw:text-slate-500">The AI summary below is kept as proposed; your edits change the title, description and policy only.</p>}
-        <TicketHandoffSummary handoff={result.draft.handoff} />
-      </div> : <section className="tw:space-y-2 tw:text-sm">
-        <h3 className="tw:font-semibold">{result.draft.title}</h3><p className="tw:whitespace-pre-wrap tw:break-words">{result.draft.description}</p>
-        <p>{result.draft.policyNumber || 'No related policy'} &middot; Revision {result.draft.version}</p>
-        <TicketHandoffSummary handoff={result.draft.handoff} />
-        <p>{result.confirmation.text}</p><p className="tw:text-xs tw:text-slate-500">{result.confirmation.textVersion}</p>
-      </section>}
-      <div className="tw:flex tw:flex-wrap tw:gap-3 tw:text-sm">
+    <div className="tw:w-full tw:max-w-lg tw:max-h-[90dvh] tw:flex tw:flex-col tw:overflow-hidden tw:rounded-2xl tw:bg-white tw:shadow-xl">
+      <div className="tw:shrink-0 tw:border-b tw:border-slate-100 tw:px-6 tw:pt-6 tw:pb-3">
+        <h2 id="ticket-confirm-title" className="tw:text-lg tw:font-bold">Review support ticket</h2>
+      </div>
+      <div className="tw:min-h-0 tw:flex-1 tw:overflow-y-auto tw:space-y-4 tw:px-6 tw:py-4">
+        {error && <p role="alert" className="tw:text-sm tw:text-red-700">{error}</p>}
+        {!result ? <p role="status">{error ? 'Reload the draft to continue.' : 'Loading draft...'}</p> : editing ? <div className="tw:space-y-3">
+          <label className="tw:block">Ticket title<input className={field} value={title} maxLength={255} disabled={busy} onChange={event => setTitle(event.target.value)} /></label>
+          <label className="tw:block">Description<textarea className={field} value={description} maxLength={4000} disabled={busy} onChange={event => setDescription(event.target.value)} /></label>
+          <CustomerTicketPolicySelect value={policyId} onChange={setPolicyId} disabled={busy} />
+          {result.draft.handoff && <p className="tw:text-xs tw:text-slate-500">The AI summary below is kept as proposed; your edits change the title, description and policy only.</p>}
+          <TicketHandoffSummary handoff={result.draft.handoff} />
+        </div> : <section className="tw:space-y-2 tw:text-sm">
+          <h3 className="tw:font-semibold">{result.draft.title}</h3><p className="tw:whitespace-pre-wrap tw:break-words">{result.draft.description}</p>
+          <p>{result.draft.policyNumber || 'No related policy'} &middot; Revision {result.draft.version}</p>
+          <TicketHandoffSummary handoff={result.draft.handoff} />
+          <p>{result.confirmation.text}</p><p className="tw:text-xs tw:text-slate-500">{result.confirmation.textVersion}</p>
+        </section>}
+      </div>
+      <div className="tw:shrink-0 tw:flex tw:flex-wrap tw:gap-3 tw:border-t tw:border-slate-100 tw:px-6 tw:pt-3 tw:pb-6 tw:text-sm">
         <button type="button" onClick={close}>Close</button>
         {!unresolved && <button type="button" disabled={busy} onClick={() => { setResult(null); setEditing(false); setRevision(v => v + 1); }}>Reload draft</button>}
         {result && !unresolved && !editing && <button type="button" disabled={busy || result.draft.state !== 'DRAFT'} onClick={() => setEditing(true)}>Edit draft</button>}
