@@ -6,6 +6,7 @@ import { ConversationError } from '@/lib/conversation-api';
 import { copilotEvent, realtimeEvent } from '@/lib/realtime';
 import { AiReplyIndicator } from './ai-reply-indicator';
 import { AiReplyText } from './ai-reply-text';
+import { AiUsageNotice } from './ai-usage-notice';
 import { readCopilot, sendCopilot, viewCopilotCitation, type CopilotCitation, type CopilotIntent,
   type CopilotPage, type CopilotTurn } from '@/lib/copilot-api';
 
@@ -304,6 +305,7 @@ export function StaffCopilotPanel({ id, csrfToken, open, memory, onSessionExpire
         )}
       </article>)}
     </div>
+    {page && !olderCursor && turns.length === 0 && !pending && <AiUsageNotice audience="staff" />}
     <form className="tw:shrink-0 tw:space-y-2 tw:border-t tw:border-slate-200 tw:bg-white tw:p-3"
       onSubmit={event => { event.preventDefault(); sendDraft(); }}>
       {documentError && <p role="alert" className="tw:text-xs tw:text-red-700">{documentError}</p>}

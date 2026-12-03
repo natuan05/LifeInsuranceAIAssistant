@@ -464,6 +464,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
                 memory={transcriptMemory}
                 incoming={incoming}
                 aiReplyStatus={visible.status === 'AI_ACTIVE' ? visible.aiReplyStatus : null}
+                aiNotice={visible.status === 'AI_ACTIVE'}
                 refreshToken={liveRevision}
                 onDenied={onDenied}
               />
