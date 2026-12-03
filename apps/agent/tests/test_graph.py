@@ -1,13 +1,16 @@
 """Graph orchestration with a scripted fake model. These tests prove control flow, limits and provenance only;
 whether a real model chooses well (finds conditions, asks good questions) is measured in Task 9."""
+import json
+import logging
 from dataclasses import replace
 
 import pytest
 
 from life_agent.core_client import CoreError
+from life_agent.model import ProviderError
 
 from fakes import (CONV, POLICY, answer_citing, POLICY_2, PUBLIC_DOC, FakeCore, FakeRetrieval, Harness, ManualClock, ProcessCrash, ScriptedModel, config,
-                   contract, draft, evidence, outcome_item, overview, reply, result_item, retrieval_ok,
+                   contract, draft, evidence, evidence_ids, outcome_item, overview, reply, result_item, retrieval_ok,
                    retrieval_status, run_request, tool, uid, user_item)
 
 PUBLIC_EVIDENCE = evidence("E1", "Điều 12 › Thời gian cân nhắc: 21 ngày kể từ ngày nhận Hợp Đồng.", doc=PUBLIC_DOC,
@@ -31,6 +34,45 @@ def test_public_question_goes_through_prepare_agent_tool_finalize():
                         "title": "Tài liệu synthetic", "document_type": "TERMS", "location": {"pages": [10], "clause": "Điều 12"}}
     assert h.state()["trace"] == ["prepare", "agent", "execute_tools", "agent", "finalize"]
     assert h.core.count("list_contracts") == 0 and h.core.count("get_contract_overview") == 0  # Public needs no contract
+
+
+def test_evidence_trace_matches_each_model_dispatch_including_retry_without_private_text(caplog):
+    question, first_query, second_query = "private-question", "private-query-1", "private-query-2"
+    passage = "private-evidence-content"
+    source = {**evidence("E1", passage, pages=[44], clause="private-clause"), "title": "private-title"}
+    result = retrieval_ok(source)
+    model = ScriptedModel([
+        reply(tool("retrieve_private", query=first_query, policy_number=POLICY)),
+        reply(tool("retrieve_private", query=second_query, policy_number=POLICY)),
+        ProviderError("UNAVAILABLE", 503),
+        answer_citing("Đã tìm được bằng chứng."),
+    ])
+    harness = Harness(model, retrieval=FakeRetrieval({first_query: result, second_query: result}))
+    request = run_request("evidence-trace", question)
+    with caplog.at_level(logging.INFO, logger="life_agent.graph"):
+        event = harness.run(request)
+
+    assert event["kind"] == "RESULT"
+    raw = [record.getMessage().removeprefix("model_evidence_context ") for record in caplog.records
+           if record.getMessage().startswith("model_evidence_context ")]
+    traces = [json.loads(entry) for entry in raw]
+    assert [trace["model_operation_id"] for trace in traces] == ["model-1", "model-2", "model-3", "model-retry"]
+    assert all(trace[key] == request[key] for trace in traces for key in ("message_id", "run_id", "attempt_id"))
+    assert [trace["sent_evidence_ids"] for trace in traces] == [evidence_ids(ctx) for ctx in model.contexts]
+    assert traces[0]["retrievals"] == []
+    first, second = harness.state()["work"]["source_outputs"]
+    expected_retrievals = [
+        {"operation_id": output["operation_id"], "tool": "retrieve_private", "status": "OK",
+         "received_evidence": [{"evidence_id": output["result"]["evidence"][0]["evidence_id"],
+                                "document_id": source["document_id"], "document_version": source["document_version"],
+                                "document_type": "CONTRACT", "pages": [44]}]}
+        for output in (first, second)
+    ]
+    for trace in traces[-2:]:
+        assert trace["retrievals"] == expected_retrievals
+        assert trace["omitted_evidence"] == {second["result"]["evidence"][0]["evidence_id"]: "duplicate"}
+    private_values = (question, first_query, second_query, passage, POLICY, source["title"], "private-clause", "syn-benefits")
+    assert all(value not in entry for value in private_values for entry in raw)
 
 
 def test_progress_is_visible_to_store_before_history_tool_and_composition_calls():
@@ -591,3 +633,48 @@ def test_repair_rejects_new_tool_call_without_executing_it():
     assert payload(event)["failure"]["code"] == "OUTPUT_INVALID"
     assert h.retrieval.calls == []
     assert model.contexts[1].tools == {}
+
+
+@pytest.mark.parametrize("error,expected_sleeps", [
+    (ProviderError("UNAVAILABLE", 503), [2.0]),
+    (ProviderError("RATE_LIMITED", 429), [2.0]),
+    (ProviderError("TIMEOUT"), []),
+])
+def test_model_retry_applies_backoff_only_to_outage_and_rate_limit(error, expected_sleeps):
+    clock = ManualClock()
+    model = ScriptedModel([error, reply(draft("Đã phục hồi."))])
+    h = Harness(model, clock=clock)
+    event = h.run(run_request("retry-backoff", "Câu hỏi"))
+    assert event["kind"] == "RESULT"
+    assert clock.sleeps == expected_sleeps
+    assert h.store.usage(uid("message:retry-backoff"))["model_calls"] == 2
+
+
+def test_model_retry_skips_backoff_and_reservation_when_deadline_too_close():
+    from datetime import timedelta
+
+    clock = ManualClock()
+    model = ScriptedModel([ProviderError("UNAVAILABLE", 503), reply(draft("Không được gọi."))])
+    h = Harness(model, clock=clock)
+    tight_deadline = (clock.now() + timedelta(seconds=1.5)).isoformat().replace("+00:00", "Z")
+    event = h.run(run_request("retry-tight-deadline", "Câu hỏi", limits_override={"deadline_at": tight_deadline}))
+    assert event["kind"] == "ERROR"
+    assert payload(event)["failure"] == {"code": "MODEL_ERROR", "retryable": True}
+    assert clock.sleeps == []
+    assert h.store.usage(uid("message:retry-tight-deadline"))["model_calls"] == 1
+
+
+def test_second_unavailable_after_single_retry_does_not_sleep_again():
+    clock = ManualClock()
+    model = ScriptedModel([
+        ProviderError("UNAVAILABLE", 503),
+        reply(tool("retrieve_public", query="a")),
+        ProviderError("UNAVAILABLE", 503),
+        reply(draft("Không được gọi.")),
+    ])
+    h = Harness(model, retrieval=FakeRetrieval({"a": retrieval_ok(PUBLIC_EVIDENCE)}), clock=clock)
+    event = h.run(run_request("retry-once-only", "Câu hỏi"))
+    assert event["kind"] == "ERROR"
+    assert payload(event)["failure"] == {"code": "MODEL_ERROR", "retryable": True}
+    assert clock.sleeps == [2.0]
+    assert h.store.usage(uid("message:retry-once-only"))["model_calls"] == 3

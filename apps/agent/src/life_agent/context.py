@@ -44,6 +44,7 @@ class ModelContext:
     public_rate_quotes: bool = False
     public_topics: list[dict[str, str]] = field(default_factory=list)
     request_timeout_s: float | None = None
+    evidence_omissions: dict[str, str] = field(default_factory=dict, repr=False)  # diagnostic only
 
 
 def normalized_words(text: str) -> str:
@@ -122,12 +123,16 @@ def _size(payload: Any) -> int:
     return len(json.dumps(payload, ensure_ascii=False))
 
 
-def _dedupe_outputs(work: Mapping[str, Any]) -> tuple[list[dict], list[dict]]:
+def _dedupe_outputs(work: Mapping[str, Any]) -> tuple[list[dict], list[dict], dict[str, str]]:
     core, retrieval, seen = [], [], set()
+    omissions: dict[str, str] = {}
     for output in work["source_outputs"]:
+        is_core = output["tool"] in ("list_contracts", "get_contract_overview")
         if output["replaced"]:
+            if not is_core:
+                omissions.update((item["evidence_id"], "replaced") for item in output["result"]["evidence"])
             continue
-        if output["tool"] in ("list_contracts", "get_contract_overview"):
+        if is_core:
             core.append({"source_ref": f"core:{output['operation_id']}", "tool": output["tool"],
                          "arguments": output["arguments"], "result": output["result"]})
             continue
@@ -136,13 +141,14 @@ def _dedupe_outputs(work: Mapping[str, Any]) -> tuple[list[dict], list[dict]]:
         for item in result["evidence"]:
             key = (item["document_id"], item["document_version"], json.dumps(item["location"], sort_keys=True), item["content"])
             if key in seen:
+                omissions[item["evidence_id"]] = "duplicate"
                 continue
             seen.add(key)
             evidence.append(item)
         retrieval.append({"operation_id": output["operation_id"], "tool": output["tool"], "arguments": output["arguments"],
                           "status": result["status"], "degraded": result["degraded"], "error": result["error"],
                           "missing": result["missing"], "conflicts": result["conflicts"], "evidence": evidence})
-    return core, retrieval
+    return core, retrieval, omissions
 
 
 def assemble_context(state: Mapping[str, Any], execution: Mapping[str, Any], config: AgentConfig, *,
@@ -166,7 +172,7 @@ def assemble_context(state: Mapping[str, Any], execution: Mapping[str, Any], con
         "recent_turns": recent,
         "omitted_older_turns": 0,
     }
-    core, retrieval = _dedupe_outputs(work)
+    core, retrieval, omissions = _dedupe_outputs(work)
     products = named_public_products(work["original_question"]) if channel == "CUSTOMER_SUPPORT" else []
     if core or any(output["tool"] == "retrieve_private" for output in retrieval):
         products = []
@@ -179,6 +185,8 @@ def assemble_context(state: Mapping[str, Any], execution: Mapping[str, Any], con
         for output in retrieval:
             terms = [item for item in output["evidence"] if item["document_type"] == "TERMS"]
             if rate_quotes or terms:
+                omissions.update((item["evidence_id"], "document_type_filter") for item in output["evidence"]
+                                 if item["document_type"] != "TERMS")
                 output["evidence"] = terms
     linked = None
     if channel == "STAFF_COPILOT":
@@ -247,6 +255,7 @@ def assemble_context(state: Mapping[str, Any], execution: Mapping[str, Any], con
                 if item["evidence_id"] in keep:
                     continue
                 output["evidence"].remove(item)
+                omissions[item["evidence_id"]] = "context_budget"
                 dropped += 1
             if _size(payload()) <= limit:
                 break
@@ -260,4 +269,4 @@ def assemble_context(state: Mapping[str, Any], execution: Mapping[str, Any], con
                         core_results=core, retrieval_results=retrieval, unverified_conditions=conditions,
                         finishing=finishing, finalize_issue=state.get("finalize_issue"), overflow=size > limit,
                         dropped_evidence=dropped, size_chars=size, budget_notes=notes, public_products=products,
-                        public_rate_quotes=rate_quotes, public_topics=topics)
+                        public_rate_quotes=rate_quotes, public_topics=topics, evidence_omissions=omissions)

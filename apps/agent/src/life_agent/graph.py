@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import math
 import re
 import unicodedata
@@ -32,8 +33,10 @@ from .store import PROGRESS_STAGES, AttemptInvalid, BudgetExhausted, RuntimeStor
 
 BUSINESS_TOOLS = ("list_contracts", "get_contract_overview")
 RETRIEVAL_TOOLS = ("retrieve_public", "retrieve_private")
+log = logging.getLogger(__name__)
 MAX_HISTORY_PAGES = 100
 MAX_CITATIONS = 20  # AgentResult.citations maxItems
+MODEL_RETRY_WAIT_S = 2.0  # short backoff before retrying transient 503/429 provider errors
 FULL_CHAT_SUMMARY = re.compile(
     r"(?:(?:(?:hay|vui\s+long)\s+)?(?:tom\s+tat|tong\s+hop)(?:\s+(?:giup(?:\s+toi)?|cho\s+toi))?\s+"
     r"(?:toan(?:\s+bo)?\s+(?:cuoc\s+(?:chat|tro\s+chuyen|hoi\s+thoai)(?:\s+nay)?|lich\s+su(?:\s+chat)?)|"
@@ -274,7 +277,8 @@ def _error_result(code: str) -> dict:
 
 
 def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools, model: ModelAdapter,
-                config: AgentConfig, *, clock: Clock | None = None, checkpointer: Any = None):
+                config: AgentConfig, *, clock: Clock | None = None, checkpointer: Any = None,
+                model_retry_wait_s: float = MODEL_RETRY_WAIT_S):
     clock = clock or SystemClock()
     reads = BusinessReads(core, store, clock, retry_wait_s=config.core_retry_wait_s)
 
@@ -600,11 +604,30 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
         conversation["history_summary"] = {"text": reply.output, "covers_through": covers}
         return [i for i in recent if int(i["position"]) > int(covers)]
 
-    def request_decision(context: ModelContext, work: dict, message_id: str, limits: RunLimits,
+    def request_decision(context: ModelContext, work: dict, execution: Mapping[str, Any], limits: RunLimits,
                          operation: str) -> ModelReply:
+        message_id = execution["message_id"]
         remaining = seconds_left(clock, limits)
         if remaining <= 0:
             raise _Stop("DEADLINE_EXCEEDED")
+        if log.isEnabledFor(logging.INFO):
+            # Project allowlisted metadata only. No prompt, queries, or raw tool results in service logs.
+            log.info("model_evidence_context %s", json.dumps({
+                "run_id": execution["run_id"], "attempt_id": execution["attempt_id"], "message_id": message_id,
+                "model_operation_id": operation, "prompt_version": context.prompt_version,
+                "context_chars": context.size_chars, "context_overflow": context.overflow,
+                "retrievals": [
+                    {"operation_id": output["operation_id"], "tool": output["tool"], "status": output["result"]["status"],
+                     "received_evidence": [
+                         {"evidence_id": item["evidence_id"], "document_id": item["document_id"],
+                          "document_version": item["document_version"], "document_type": item["document_type"],
+                          "pages": item["location"].get("pages", [])}
+                         for item in output["result"]["evidence"]]}
+                    for output in work["source_outputs"] if output["tool"] in RETRIEVAL_TOOLS],
+                "sent_evidence_ids": [item["evidence_id"] for source in context.retrieval_results
+                                      for item in source["evidence"]],
+                "omitted_evidence": context.evidence_omissions,
+            }, separators=(",", ":")))
         try:
             reply = model.decide(replace(context, request_timeout_s=remaining))
         except ProviderError as error:
@@ -700,7 +723,7 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                             "work": work, "conversation": conversation, "trace": trace}
                 raise _Stop("BUDGET_EXHAUSTED")
             try:
-                reply = request_decision(context, work, message_id, limits, operation)
+                reply = request_decision(context, work, execution, limits, operation)
             except ProviderError as error:
                 if not error.retry_generation:
                     raise _Stop("MODEL_ERROR") from None
@@ -714,6 +737,9 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                 if calls_left <= 0 or tokens_left < estimate:
                     raise _Stop("MODEL_ERROR", retryable=True) from None
                 check_model_limits(message_id, limits)
+                wait_s = model_retry_wait_s if error.code in ("UNAVAILABLE", "RATE_LIMITED") and model_retry_wait_s > 0 else 0.0
+                if wait_s > 0 and seconds_left(clock, limits) <= wait_s:
+                    raise _Stop("MODEL_ERROR", retryable=True) from None
                 # The per-message ledger keeps this retry spent across graph replays and worker restarts.
                 operation = "model-retry"
                 try:
@@ -723,10 +749,12 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                     store.reserve(message_id, "model_tokens", operation, estimate)
                 except BudgetExhausted:
                     raise _Stop("MODEL_ERROR", retryable=True) from None
+                if wait_s > 0:
+                    clock.sleep(wait_s)
                 if finishing:
                     record_progress(work, execution, "COMPOSING")
                 try:
-                    reply = request_decision(context, work, message_id, limits, operation)
+                    reply = request_decision(context, work, execution, limits, operation)
                 except ProviderError as retry_error:
                     raise _Stop("MODEL_ERROR", retryable=retry_error.retry_generation) from None
             output = reply.output

@@ -44,10 +44,10 @@
   "scope_timeout_s": 2.0
  },
  "generation": {
-  "config_id": "gemini-3.5-flash-lite.low.v1",
+  "config_id": "gemini-3.5-flash-lite.medium.v1",
   "provider": "gemini",
   "model_id": "gemini-3.5-flash-lite",
-  "thinking_level": "low",
+  "thinking_level": "medium",
   "max_output_tokens": 4096,
   "temperature": null,
   "timeout_s": 15
@@ -63,7 +63,7 @@
   "chars_per_token": 3.0
  },
  "limits": {
-  "retrieval_calls_max": 3,
+  "retrieval_calls_max": 5,
   "core_read_requests_max": 4,
   "core_request_timeout_ms": 3000,
   "core_retry_per_call": 1,
@@ -74,14 +74,14 @@
   "deadline_s": 120
  },
  "pricing_usd_per_million": {
-  "gemini-3.8-flash": {
-   "input": 0.75,
-   "output": 3.75,
-   "source": "ai.google.dev/gemini-api/docs/pricing, giá đến 31/12/2026, đọc ngày 05/11/2026"
+  "gemini-3.5-flash-lite": {
+   "input": 0.30,
+   "output": 2.50,
+   "source": "ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite (Standard Paid Tier, gồm thinking tokens trong output), đọc ngày 03/12/2026"
   }
  },
  "notes": [
-  "Các trần 3 retrieval/4 request Core/3 giây/1 retry là quyết định đã chốt; model_calls_max, graph_steps_max, turn_token_budget, finish_reserve_tokens, deadline_s là giá trị thử G4.",
+  "Ngày 03/12/2026 cập nhật thinking_level=medium và retrieval_calls_max=5 theo kết quả thử nghiệm nhiều vòng (giữ max_output_tokens=4096, model_calls_max=6, search=8/16000); các trần 4 request Core/3 giây/1 retry cùng model_calls_max, graph_steps_max, turn_token_budget, finish_reserve_tokens, deadline_s tiếp tục theo phạm vi G4.",
   "Số chiều 1536 là lựa chọn embedding MVP theo cấu hình hiện có; chưa có kết quả so chất lượng với cấu hình khác, không tự phê duyệt HNSW.",
   "Lựa chọn MVP theo cấu hình hiện có không chứng minh embedding tốt nhất; tiếp tục phép so có kiểm soát (Task 9 Step 4a), không suy chất lượng từ cùng provider.",
   "private_fixture chỉ nhận dữ liệu synthetic=true có checksum khớp manifest; rider DEMO-TITAN giữ chưa ánh xạ (riders_complete=false)."

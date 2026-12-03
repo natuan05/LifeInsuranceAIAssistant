@@ -5,6 +5,7 @@ import pytest
 
 from life_agent.context import assemble_context, public_multipart_topics
 from life_agent.graph import execution_context
+from life_agent.model import render_context
 from life_agent.state import new_conversation, new_work
 
 from fakes import POLICY, config, contract, evidence, result_item, retrieval_ok, run_request, uid, user_item, draft
@@ -63,6 +64,9 @@ def test_replaced_outputs_and_duplicate_evidence_are_dropped():
     ops = [r["operation_id"] for r in context.retrieval_results]
     assert ops == ["op-1", "op-3"]
     assert context.retrieval_results[1]["evidence"] == []
+    assert context.evidence_omissions == {"op-2-E1": "replaced", "op-3-E1": "duplicate"}
+    prompt = render_context(context)
+    assert "evidence_omissions" not in prompt and "op-2-E1" not in prompt and "op-3-E1" not in prompt
 
 
 def test_only_accepted_clarification_is_shown():
@@ -161,6 +165,7 @@ def test_public_multipart_keeps_best_original_evidence_for_each_topic_under_budg
     assert [[item["evidence_id"] for item in source["evidence"]] for source in context.retrieval_results] == [
         ["op-1-E2"], ["op-2-E1"],
     ]
+    assert context.evidence_omissions == {"op-1-E1": "document_type_filter", "op-1-E3": "context_budget"}
 
 
 def test_trusted_execution_context_never_reaches_the_model():

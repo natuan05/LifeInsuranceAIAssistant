@@ -39,7 +39,7 @@
   - *Staff:* Quản lý/tra cứu Customer theo phân công đang hiệu lực, xem hợp đồng/PDF, theo dõi và tiếp quản chat, dùng Staff Copilot nội bộ, theo dõi/tiếp nhận Ticket và nhận thông báo.
 - **Phạm vi sản phẩm & dữ liệu MVP:**
   - **7 sản phẩm Manulife:** 4 chính (*Xanh Phú Quý*, *Xanh Tương Lai*, *Xanh Ước Mơ* [2 lựa chọn UL049/ULP50], *Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ*) và 3 bổ trợ (*Dự Phòng Xanh*, *Hộ Vệ Xanh*, *Lá Chắn Xanh*); corpus Public gồm 13 PDF / 243 trang.
-  - **Nguyên tắc dữ liệu:** Dữ liệu khách hàng/hợp đồng sinh hoàn toàn giả lập; không dùng hồ sơ thật. Các bản hợp đồng demo đã khử định danh trong repo (`synthetic=false`) chỉ phục vụ thử nghiệm theo ngoại lệ, chưa duyệt RAG thương mại.
+  - **Hợp đồng giả lập:** Hợp đồng private sử dụng khung hợp đồng bảo hiểm thực tế, sau khi đã mô phỏng số liệu và tên khách hàng, dài 65 trang.
 - **Ngoài phạm vi (Out of Scope):** Phê duyệt/từ chối Claim tự động, cam kết chi trả pháp lý, xử lý Claim end-to-end, sửa hợp đồng/thanh toán, thẩm định/Fraud Detection, Voice AI, upload/ingestion tài liệu trong app, tự đăng ký tài khoản, Staff chat chung không gắn Customer, chăm sóc vào ngày sinh nhật.
 - **Yêu cầu chức năng & phi chức năng trọng tâm:**
   - **12 FR (10 Must, 2 Should — FR-001 đến FR-013, không có FR-004)** xoay quanh 4 Use Case tiêu biểu: *UC-004* (Hỏi đáp AI), *UC-005* (Đề xuất & xác nhận Ticket), *UC-006* (Staff Copilot), *UC-007* (Tra cứu hợp đồng/quyền lợi gốc).
