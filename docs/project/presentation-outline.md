@@ -136,17 +136,18 @@
     - Staff Takeover khi AI đang chạy & chặn callback đến muộn: `___`
     - Tạo Ticket khi chưa xác nhận / thao tác lặp (idempotency) / lỗi lưu & cơ chế retry/DLQ cho thông báo: `___`
     - Phục hồi từ sao lưu (Backup/Restore): `___`
-- **Đánh giá chất lượng AI/RAG (sau nghiệm thu Cloud):**
-  - Model sinh & embedding chạy nghiệm thu thực tế: `___`
-  - Bộ câu hỏi đánh giá (Public RAG / Private RAG / Staff Copilot / Câu hỏi nhiều ý & so sánh / Thiếu căn cứ): `___` ca · Tỷ lệ trả lời đạt yêu cầu: `___`% · Tỷ lệ trích dẫn đúng tài liệu & trang PDF gốc: `___`%
-  - Kiểm chứng hiển thị trạng thái tiến độ lượt AI, xử lý lỗi model & retry trong lượt: `___`
-  - Số lần gọi model trung bình/lượt: `___` · Lượng token trung bình/lượt (input/output): `___`
-  - Độ trễ trung bình / p95 mỗi lượt AI: `___` giây · Tỷ lệ lỗi/timeout: `___`%
+- **Đánh giá chất lượng AI/RAG (đo local trên cấu hình chốt `b6a039a`):**
+  - Model sinh & embedding: `gemini-3.5-flash-lite` (`thinking_level = medium`, `8/16.000`, `fts_normalization = 1`) và `gemini-embedding-2` (1.536 chiều).
+  - Tầng truy xuất Retrieval (36 ca Public trong `cases.json`): `recall@8 = 0,8194` · `ndcg@8 = 0,6508` · `MRR = 0,5945`.
+  - Bộ đánh giá End-to-End (16 lượt hội thoại nhiều lượt `DEMO-HTHP-0001`, Vòng 3 `medium`): **14/16 lượt đạt (87,5%; 93,3% lượt hoàn tất)** · Trích dẫn đúng tài liệu & trang PDF gốc: **100%** (`0/16` sai quyền/phiên bản, `pageVerified = true`).
+  - Trạng thái tiến độ, xử lý lỗi & retry trong lượt: hiển thị đủ chuỗi `PREPARING → LOOKING_UP → COMPOSING → RESULT` (`7/7` ca Chromium); backoff `2,0s` phục hồi **5/6 (83,3%)** lượt gặp `503`/`TIMEOUT`.
+  - Số lần gọi model trung bình/lượt: **2,93** · Lượng token trung bình/lượt (`n = 10` lượt đủ telemetry): **14.528 input / 651 output** (+ **1.536 thinking**, tổng **16.715**).
+  - Độ trễ trung bình / `p95` mỗi lượt AI: **18,76s / 35,44s** (Core) · Tỷ lệ lỗi/timeout: **6,25%** (`1/16` lượt do Gemini `503` hai lần liên tiếp).
 - **Số đo hiệu năng & NFR (trên Cloud):**
   - Kịch bản đo tải áp dụng (số VU / RPS / thời lượng): `___`
   - Độ trễ p95 API nghiệp vụ (mục tiêu thử nghiệm ≤ 2s): `___` ms · Tỷ lệ lỗi HTTP: `___`%
   - Độ trễ thông báo tới Staff/Customer (mục tiêu thử nghiệm ≤ 5s): `___` giây
-- **Tham chiếu:** [SRS](../specifications/Requirement.md), [Kế hoạch theo tuần](../specifications/tiến%20độ%20project.md), Biên bản nghiệm thu Cloud: `___`.
+- **Tham chiếu:** [SRS](../specifications/Requirement.md), [Kế hoạch theo tuần](../specifications/tiến%20độ%20project.md), [Theo dõi chất lượng Agent & Tổng duyệt Cloud 02/12](../agent/done/agent-quality-review.md), [Tham số & kết quả thực nghiệm](../agent/experiment-parameters.md), Biên bản nghiệm thu Cloud: `___`.
 - **Thời lượng dự kiến:** `___` phút · **Người trình bày:** `Trung`
 
 ---
@@ -175,25 +176,11 @@
 *Mục tiêu: Thể hiện góc nhìn kỹ thuật chín chắn — nhận diện đúng giới hạn của MVP và lộ trình phát triển khả thi.*
 
 - **Giới hạn hiện tại của bản MVP:**
-  - *Dữ liệu & pháp lý:* Chỉ dùng dữ liệu khách hàng/hợp đồng giả lập (và bản demo khử định danh theo ngoại lệ); corpus RAG chưa qua quy trình duyệt thương mại/pháp lý chính thức.
   - *An toàn & bảo vệ PII:* Đã che liên hệ phía Staff và áp dụng 6 quy tắc prompt cho Agent, nhưng chưa có bộ lọc PII tự động bằng mã trước khi gửi dữ liệu sang API model bên ngoài; prompt không thay thế tuyệt đối guardrail cấp mã.
   - *Vận hành production:* Chính sách retention log/audit/checkpoint dài hạn, đa vùng sẵn sàng cao (Multi-AZ HA/DR), RTO/RPO và benchmark ở quy mô P3 chưa nằm trong phạm vi nghiệm thu MVP.
-  - *Điểm hạn chế phát hiện thêm sau nghiệm thu Cloud:* `___`
 - **Hướng phát triển tiếp theo (Sau Demo 2.0 / Agent 3.0):**
-  - *GraphRAG:* Khảo sát biểu diễn quan hệ giữa điều khoản, quyền lợi, loại trừ và dẫn chiếu chéo; so sánh định lượng với Hybrid Retrieval hiện tại trước khi quyết định triển khai.
+  - *GraphRAG:* Khảo sát biểu diễn quan hệ giữa điều khoản, quyền lợi, loại trừ và dẫn chiếu chéo; phát triển khi có yêu cầu đặc biệt, so sánh định lượng với Hybrid Retrieval hiện tại trước khi quyết định triển khai.
   - *Che PII bằng mã cho Agent:* Xây dựng lớp nhận diện/ẩn danh PII trước khi gọi LLM/embedding và kiểm soát log/checkpoint.
-  - *Mở rộng nghiệp vụ & hạ tầng:* Tích hợp Managed Identity (IdP), tách riêng RAG DB / Notification Worker khi có số đo tải, mở rộng Staff Copilot ngoài phạm vi một Customer và bổ sung quy trình cập nhật tài liệu có kiểm duyệt.
-- **Tổng kết & Q&A:** Chốt lại giá trị cốt lõi dự án đã chứng minh (`___`) và mở phần hỏi đáp.
 - **Thời lượng dự kiến:** `___` phút · **Người trình bày:** `Tuấn`
 
 ---
-
-## Checklist dữ liệu `___` cần bổ sung trước khi hoàn thiện kịch bản & slide
-
-- [ ] Thông tin nhóm, bối cảnh/ngày trình bày và phân bổ thời lượng chi tiết từng phần.
-- [ ] URL, tài khoản và dữ liệu demo đã chốt trên đúng môi trường Cloud của Demo 2.0.
-- [ ] Danh sách dịch vụ AWS thực tế, sơ đồ triển khai Demo 2.0, CI/CD, bảo mật/IAM, monitoring và kết quả thử backup/restore.
-- [ ] Kết quả nghiệm thu Demo 2.0: độ phủ FR Must/Should, NFR, số ca test pass/fail, kiểm thử bảo mật/Takeover/Ticket/DLQ và danh sách lỗi tồn đọng.
-- [ ] Kết quả chạy đánh giá AI/RAG với model thật trên Demo 2.0 (model ID thực tế, tỷ lệ đạt & trích dẫn đúng, độ trễ p50/p95, số model call và lượng token trung bình/lượt).
-- [ ] Kết quả đo tải (load test): p95 API nghiệp vụ, độ trễ thông báo, tỷ lệ lỗi và bảng dự toán chi phí **Workload W** & **Academic Deployment D**.
-- [ ] Link video dự phòng và phương án chuyển đổi khi demo gặp sự cố.

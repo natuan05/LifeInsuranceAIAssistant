@@ -473,7 +473,14 @@
   }
 
 
-  #mvp-limits .limits-grid,
+  .limits-grid { align-content: start; }
+  .limits-grid .panel { padding: 20px 22px; }
+  .limits-grid .panel > p { font-size: 18px; color: var(--muted); }
+  .limit-details { display: grid; gap: 10px; margin: 12px 0 0; }
+  .limit-details > div { padding: 11px 13px; border-radius: 8px; background: var(--tint); }
+  .limit-details > .limit-gap { background: #f7edd9; color: #60431d; }
+  .limit-details dt { font-size: 17px; font-weight: 750; }
+  .limit-details dd { margin: 3px 0 0; font-size: 17px; line-height: 1.32; }
   #agent-roadmap .roadmap-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -574,7 +581,6 @@
     content: '';
   }
   @media screen and (max-width: 760px) {
-    #mvp-limits .limits-grid,
     #agent-roadmap .roadmap-grid,
     #closing .closing-content { grid-template-columns: 1fr; }
   }
@@ -1323,32 +1329,29 @@
 <section class="slide" id="mvp-limits" data-part="7" data-title="Giới hạn MVP">
   <header class="slide-head">
     <p class="eyebrow">07 / GIỚI HẠN &amp; HƯỚNG PHÁT TRIỂN</p>
-    <h2>Ranh giới của bản MVP</h2>
-    <p class="deck">Tuấn · Dữ liệu, bảo vệ PII và vận hành production.</p>
+    <h2>Giới hạn hiện tại của MVP</h2>
   </header>
-  <div class="content stack">
-    <div class="limits-grid">
-      <article class="panel">
-        <p class="label">Dữ liệu &amp; pháp lý</p>
-        <h3>Corpus dùng cho demo</h3>
-        <p>Dùng hồ sơ giả lập và bản demo khử định danh theo ngoại lệ. Corpus RAG chưa được duyệt thương mại và pháp lý chính thức.</p>
-      </article>
-      <article class="panel">
-        <p class="label">Bảo vệ thông tin</p>
-        <h3>Che liên hệ ở Staff</h3>
-        <p>Agent áp dụng 6 quy tắc trong prompt. Bộ lọc PII bằng mã trước khi gửi sang API model chưa có trong MVP.</p>
-      </article>
-      <article class="panel">
-        <p class="label">Vận hành</p>
-        <h3>Nghiệm thu ở quy mô demo</h3>
-        <p>Retention dài hạn cho log, audit và checkpoint, Multi-AZ HA/DR, RTO/RPO và benchmark ở P3 nằm ngoài nghiệm thu MVP.</p>
-      </article>
-    </div>
-    <p class="callout">Giới hạn phát hiện thêm sau nghiệm thu Cloud · Chờ tổng hợp.</p>
+  <div class="content cols-2 limits-grid">
+    <article class="panel">
+      <h3>An toàn và bảo vệ PII</h3>
+      <dl class="limit-details">
+        <div><dt>Đã có</dt><dd>Che thông tin liên hệ phía Staff. Agent áp dụng 6 quy tắc trong prompt.</dd></div>
+        <div class="limit-gap"><dt>Còn thiếu</dt><dd>Bộ lọc PII tự động bằng mã trước khi gửi dữ liệu sang API model bên ngoài.</dd></div>
+      </dl>
+    </article>
+    <article class="panel">
+      <h3>Vận hành production</h3>
+      <p>Ngoài phạm vi nghiệm thu MVP</p>
+      <dl class="limit-details">
+        <div><dt>Retention dài hạn</dt><dd>Chính sách lưu giữ log, audit và checkpoint.</dd></div>
+        <div><dt>Sẵn sàng và phục hồi</dt><dd>Multi-AZ HA/DR và các mục tiêu RTO/RPO.</dd></div>
+        <div><dt>Kiểm thử tải</dt><dd>Benchmark ở quy mô P3.</dd></div>
+      </dl>
+    </article>
   </div>
   <aside class="notes" hidden>
-    <p>Tuấn. PII là thông tin nhận dạng cá nhân. Hiện tại, việc che liên hệ phía Staff dựa vào Core, còn bảo vệ dữ liệu khi gọi model cần bổ sung lớp kiểm soát bằng mã.</p>
-    <p>RTO là thời gian mục tiêu khôi phục. RPO là mức mất dữ liệu tối đa chấp nhận được theo mốc thời gian. Cloud đã thử khôi phục snapshot trong phạm vi demo. Chính sách HA/DR dài hạn vẫn cần đặc tả production.</p>
+    <p>PII là thông tin nhận dạng cá nhân. Core che thông tin liên hệ phía Staff. Sáu quy tắc prompt hướng dẫn hành vi của Agent, còn lớp lọc PII tự động trước API model cần được bổ sung bằng mã.</p>
+    <p>RTO là thời gian mục tiêu khôi phục. RPO là khoảng mất dữ liệu tối đa chấp nhận được tính theo thời gian. Các mục tiêu này, Multi-AZ HA/DR, retention dài hạn và benchmark P3 nằm ngoài phạm vi nghiệm thu MVP.</p>
     <p class="sources">Nguồn <a href="presentation-outline.md#phần-8-giới-hạn-hiện-tại-hướng-phát-triển--kết-luận">Kịch bản phần 8</a> · <a href="../specifications/Agent_Design.md#customer-data-redaction">Phạm vi bảo vệ dữ liệu</a> · <a href="../README.md#nhóm-app--infra">Nghiệm thu vận hành</a></p>
   </aside>
 </section>
