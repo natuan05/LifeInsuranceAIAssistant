@@ -373,10 +373,11 @@ EC2-App (Nginx Gateway TLS + Next.js Web + NestJS Core + Mailhog)
   └── Metrics / Alarms ───────────────────────────────▶ AWS CloudWatch + Budgets
 ```
 
+- **Cấu hình AI hiện tại trong repo.** Compose trên EC2-Agent đọc [`trial-config.json`](../../apps/agent/evaluation/trial-config.json). Model sinh MVP là `gemini-3.5-flash-lite` theo quyết định ngày 03/12/2026. Gemini API và embedding `gemini-embedding-2` 1.536 chiều theo quyết định ngày 13/11/2026. Bản ghi số đo AI bên dưới chưa ghi model sinh của lần chạy.
 - **Đo tải HTTP qua HTTPS gateway** (50 request, 10 luồng đồng thời tới `/gateway-health`): `50/50` thành công (`0` lỗi), trung bình `740,7 ms`, `p95 = 926,2 ms`.
 - **Đo luồng AI từ AWS RDS**: `34 COMPLETED` (`avg = 5,01 s`, `p95 = 7,35 s`, `62` model calls, `265.458` tokens); kiểm chứng mở PDF Private `DEMO-HTHP-0001` từ S3 (`1.133.829` bytes, khớp SHA-256) và từ chối `404` khi Customer khác truy cập.
 - **Dự toán chi phí vận hành mức Demo/MVP (tháng):**
   - **2 EC2 (`t3.small`/`t3.medium`) + EBS + Elastic IP:** ~\$20–\$45/tháng (tùy loại instance và giờ bật).
   - **AWS RDS (`db.t3.micro`/`db.t4g.micro` Single-AZ) + Storage:** ~\$15–\$20/tháng (hoặc trong Free Tier năm đầu).
   - **AWS S3 + CloudWatch:** <\$1/tháng (dưới ngưỡng 5 GB logs / 10 alarms Free Tier).
-  - **Gemini API (`gemini-3.8-flash` + `gemini-embedding-2`):** tính theo token thực tế (mức thử nghiệm ~265k tokens tiêu tốn dưới \$0,50; đặt AWS Budgets ngưỡng \$20/tháng để kiểm soát chi phí AWS).
+  - **Gemini API.** Dự toán riêng cho model sinh và embedding theo lượng sử dụng thực tế cùng đơn giá áp dụng cho từng model tại thời điểm tính. Ghi model sinh, token input/output và lượng embedding của lần đo trước khi dùng kết quả để dự toán.

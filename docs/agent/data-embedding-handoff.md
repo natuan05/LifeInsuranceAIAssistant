@@ -33,7 +33,7 @@ docker compose ps
 
 Gateway mặc định ở `http://localhost:8080`. Lần dựng mới chạy migration, `seed-dev` và job `rag-index` Public qua Compose. DB và PDF nằm trong Docker volumes. Các lệnh trên báo trạng thái service tại terminal. `seed-dev` dùng bộ fixture chung và có thể tạo lại hợp đồng mẫu đã bị bỏ ở môi trường test riêng.
 
-[`trial-config.json`](../../apps/agent/evaluation/trial-config.json) là cấu hình dùng trong lần kiểm local. Embedding dùng `gemini-embedding-2`, 1.536 chiều, input format `gemini-embedding-2-prefix` và chuẩn hóa vector. Cấu hình kiểm local sinh câu trả lời bằng `gemini-3.5-flash-lite`. [Quyết định MVP](../specifications/Agent_Design.md#managed-model-api) ghi `gemini-3.8-flash` cho phần sinh. Ghi model **thực tế** khi chạy nghiệm thu.
+[`trial-config.json`](../../apps/agent/evaluation/trial-config.json) là cấu hình dùng trong lần kiểm local. Phần sinh dùng `gemini-3.5-flash-lite`, khớp quyết định MVP ngày 03/12/2026. Gemini API và embedding `gemini-embedding-2` 1.536 chiều được chọn ngày 13/11/2026. Cấu hình embedding hiện dùng input format `gemini-embedding-2-prefix` và chuẩn hóa vector. Khi nghiệm thu, ghi model và cấu hình thực tế của từng lần chạy. Xem [quyết định MVP](../specifications/Agent_Design.md#managed-model-api).
 
 ## 3. Chuẩn bị và nạp Public
 

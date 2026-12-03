@@ -5,14 +5,14 @@
 > - Phần kết quả, kiểm thử và đánh giá **chỉ đưa số liệu sau khi nghiệm thu trên Cloud (Demo 2.0)**, không sử dụng trạng thái kiểm thử local/trung gian trong repo hiện tại.
 > - Các vị trí đánh dấu `___` là dữ liệu mới cần bổ sung sau khi nghiệm thu Cloud và tổng duyệt Demo 2.0.
 > - Mọi số liệu thiết kế (kịch bản tải P1–P3, kiến trúc Cloud đích) được tách bạch với kết quả đo đạc thực tế trên Cloud.
-> - **Yêu cầu thành viên:** Pull bản mới nhất từ `main` về và hoàn thiện nội dung chi tiết, thời lượng cùng các mục `___` thuộc phần đã phân công của mình.
+> - **Yêu cầu thành viên:** Hoàn thiện nội dung chi tiết, thời lượng cùng các mục `___` thuộc phần được phân công theo khung chung.
 
 ## Thông tin chung buổi trình bày
 
 - **Tên dự án:** Enterprise Customer Service AI Agent cho Bảo hiểm Nhân thọ (Life Insurance AI Assistant)
 - **Nhóm thực hiện:** `___` (Phân công trình bày: Vũ — Phần 1–3 · Tuấn — Phần 4, 8 · Trung — Phần 5–6 · Thịnh — Phần 7)
 - **Bối cảnh / Môn học:** `___` · **Ngày trình bày:** `___` · **Tổng thời lượng:** `___` phút
-- **Bản trình bày:** Demo 2.0 · **Commit:** `___` · **URL truy cập:** `___`
+- **Bản trình bày:** Demo 2.0 · **URL truy cập:** `___`
 
 ---
 
@@ -26,7 +26,7 @@
   - *Phía Staff:* Tốn thời gian tổng hợp ngữ cảnh cuộc chat, tra cứu hợp đồng/điều khoản và tiếp nhận yêu cầu thiếu thông tin có cấu trúc.
   - *Rủi ro khi dùng AI tự do:* Dễ ảo giác điều khoản, lẫn quyền lợi giữa các sản phẩm/phiên bản, lộ dữ liệu nhạy cảm hoặc tự thực hiện hành động nghiệp vụ vượt thẩm quyền.
 - **Mục tiêu dự án:** Xây dựng hệ thống hỗ trợ Customer và Staff tra cứu đúng nguồn/đúng quyền, tóm tắt ngữ cảnh, đề xuất Ticket có xác nhận và hỗ trợ Staff tiếp quản an toàn.
-- **Thời lượng dự kiến:** `___` phút · **Người trình bày:** `Vũ`
+- **Thời lượng dự kiến:** 1 phút 20 giây · **Người trình bày:** `Vũ`
 
 ---
 
@@ -45,7 +45,7 @@
   - **12 FR (10 Must, 2 Should — FR-001 đến FR-013, không có FR-004)** xoay quanh 4 Use Case tiêu biểu: *UC-004* (Hỏi đáp AI), *UC-005* (Đề xuất & xác nhận Ticket), *UC-006* (Staff Copilot), *UC-007* (Tra cứu hợp đồng/quyền lợi gốc).
   - **8 NFR (NFR-001 đến NFR-008):** Phân quyền tại backend (NFR-001), riêng tư dữ liệu (NFR-002), an toàn AI ưu tiên bằng chứng (NFR-003), hiệu năng tách lớp đo (NFR-004), độ tin cậy giao dịch Ticket + Outbox (NFR-005), thông báo gần thời gian thực (NFR-006), truy cập PDF đúng phiên bản qua Presigned URL (NFR-007), giám sát/audit không lộ dữ liệu nhạy cảm (NFR-008).
 - **Tham chiếu:** [SRS](../specifications/Requirement.md), [Agent Design](../specifications/Agent_Design.md#mvp-products).
-- **Thời lượng dự kiến:** `___` phút · **Người trình bày:** `Vũ`
+- **Thời lượng dự kiến:** 1 phút 5 giây · **Người trình bày:** `Vũ`
 
 ---
 
@@ -58,16 +58,19 @@
   - *Core (NestJS Modular Monolith):* Sở hữu danh tính, phân quyền (ownership & active assignment), nghiệp vụ, lịch sử hội thoại, tiếp quản, Ticket, Outbox/WebSocket và cấp phạm vi tài liệu.
   - *AI Service (Python + custom LangGraph, Starlette/uvicorn):* Điều phối luồng Agent, truy xuất RAG trong scope Core cấp và gọi Business API của Core; không truy cập trực tiếp business DB.
 - **Kiến trúc dữ liệu & tích hợp:**
-  - **PostgreSQL 16+ / pgvector** chia 3 schema và role tách quyền: `business` (21 bảng nghiệp vụ, `core_runtime`), `rag` (chỉ mục vector/FTS, `rag_indexer` ghi offline / `rag_retriever` chỉ đọc), `agent_runtime` (checkpoint/receipt/ledger, `agent_runtime`).
+  - **PostgreSQL 16+ với pgvector** có **35 bảng ứng dụng** trong ba schema tách quyền.
+    - **`business` (24 bảng)** lưu hồ sơ, hợp đồng, hội thoại, Ticket và dữ liệu điều phối của Core.
+    - **`rag` (1 bảng)** lưu các đoạn tài liệu và vector để tìm kiếm.
+    - **`agent_runtime` (10 bảng)** lưu checkpoint và trạng thái để phục hồi lượt AI.
   - **Object Storage (MinIO local / S3 hướng Cloud):** Lưu PDF gốc bất biến theo phiên bản & checksum; Core kiểm quyền trước khi cấp Presigned URL có TTL.
   - **Giao tiếp đa cơ chế:** REST (nghiệp vụ/auth), WebSocket (realtime chat & thông báo), HTTP + callback JSON ký `LI-HMAC-SHA256-v1` (Core ↔ Agent), Outbox + Worker/SMTP (thông báo bền vững in-app và email).
 - **Các quyết định kiến trúc tiêu biểu (ADR) & đánh đổi:**
   - *Core Modular Monolith + tách AI Service (ADR-APP-001):* Giữ nghiệp vụ gọn và tận dụng hệ sinh thái Python cho AI; đổi lại cần quản lý hợp đồng API/xác thực liên dịch vụ.
   - *Custom LangGraph thay vì Harness đóng gói (ADR-AI-03):* Chủ động graph, giới hạn vòng lặp, checkpoint và fallback; đổi lại nhóm tự vận hành state/khôi phục.
-  - *Managed Model API — Gemini API (ADR-AI-01):* `gemini-3.8-flash` + `gemini-embedding-2` (1.536 chiều) giảm tải vận hành GPU; đổi lại phụ thuộc quota, độ trễ và đơn giá nhà cung cấp.
+  - *Gemini API (ADR-AI-01):* Dùng Gemini 3.5 Flash-Lite để sinh câu trả lời và Gemini Embedding 2 (1.536 chiều) cho tìm kiếm ngữ nghĩa. Nhóm giảm công vận hành GPU và phụ thuộc vào quota, độ trễ, đơn giá của nhà cung cấp.
   - *Dữ liệu hợp đồng tối thiểu trong Core + chi tiết qua Private RAG:* Giữ sản phẩm chính + danh sách bổ trợ tối thiểu trong `benefitsSnapshot` JSONB thay vì phình schema nghiệp vụ phức tạp.
 - **Tham chiếu:** [Application Architecture](../specifications/Application_Architecture.md), [Data Model](../specifications/Data_Model.md), [ADRs](../specifications/ADRs.md), [Kiến trúc nền](../architecture/overview.md).
-- **Thời lượng dự kiến:** `___` phút · **Người trình bày:** `Vũ`
+- **Thời lượng dự kiến:** 2 phút 5 giây · **Người trình bày:** `Vũ`
 
 ---
 
@@ -153,7 +156,7 @@
 *Mục tiêu: Trình diễn trực tiếp các luồng nghiệp vụ cốt lõi trên đúng bản Demo 2.0, chứng minh AI + Phân quyền + Realtime + Ticket hoạt động liền mạch.*
 
 - **Chuẩn bị môi trường & dữ liệu demo:**
-  - URL Demo 2.0: `___` · Commit: `___`
+  - URL Demo 2.0: `___`
   - Bộ tài khoản synthetic dùng demo (Customer / Staff): `___`
   - Bộ dữ liệu sản phẩm & hợp đồng demo sử dụng: `___`
 - **Kịch bản trình diễn chính (dự kiến `___` phút):**
@@ -188,7 +191,7 @@
 ## Checklist dữ liệu `___` cần bổ sung trước khi hoàn thiện kịch bản & slide
 
 - [ ] Thông tin nhóm, bối cảnh/ngày trình bày và phân bổ thời lượng chi tiết từng phần.
-- [ ] Commit hash, URL truy cập Demo 2.0 và tài khoản/dữ liệu demo đã chốt trên môi trường Cloud.
+- [ ] URL, tài khoản và dữ liệu demo đã chốt trên đúng môi trường Cloud của Demo 2.0.
 - [ ] Danh sách dịch vụ AWS thực tế, sơ đồ triển khai Demo 2.0, CI/CD, bảo mật/IAM, monitoring và kết quả thử backup/restore.
 - [ ] Kết quả nghiệm thu Demo 2.0: độ phủ FR Must/Should, NFR, số ca test pass/fail, kiểm thử bảo mật/Takeover/Ticket/DLQ và danh sách lỗi tồn đọng.
 - [ ] Kết quả chạy đánh giá AI/RAG với model thật trên Demo 2.0 (model ID thực tế, tỷ lệ đạt & trích dẫn đúng, độ trễ p50/p95, số model call và lượng token trung bình/lượt).

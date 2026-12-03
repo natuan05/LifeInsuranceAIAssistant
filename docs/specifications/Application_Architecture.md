@@ -117,7 +117,7 @@ flowchart TB
 | Thành phần (Component) | Trách nhiệm (Responsibilities) |
 | :--- | :--- |
 | **External Identity Provider** | Cung cấp dịch vụ xác thực danh tính người dùng (đăng nhập, xác minh token). Quyền truy cập tài nguyên nghiệp vụ vẫn do Core kiểm soát hoàn toàn. |
-| **External Model API** | Gemini API là provider model sinh và embedding của MVP theo quyết định 13/11/2026. Model MVP đã chốt gemini-3.8-flash và gemini-embedding-2, 1536 chiều ngày 13/11/2026. Limits và nghiệm thu tiếp tục theo G4. |
+| **External Model API** | Gemini API và embedding `gemini-embedding-2` (1536 chiều) đã chọn ngày 13/11/2026. Model sinh `gemini-3.5-flash-lite` được xác nhận ngày 03/12/2026. Limits và nghiệm thu tiếp tục theo G4. |
 | **External Email Service (SMTP Relay)** | Tiếp nhận và gửi email thông báo giao dịch (Transactional Email) qua giao thức SMTP (TLS 587/465). Phục vụ gửi email thông báo trạng thái Ticket cho khách hàng; kiểm thử local dùng MailHog làm mock SMTP server. |
 
 ---

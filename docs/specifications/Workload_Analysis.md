@@ -101,7 +101,7 @@ Hệ số `1,32 = 1,10 × 1,20` gồm retry và capacity dự phòng. Phần Cor
 | Checkpoint logic/giây | 1,35 | 13,46 | 134,64 |
 | Core logic/giây | 1,08 | 10,82 | 108,24 |
 
-Một thao tác logic không nhất thiết bằng một HTTP request hoặc SQL statement. Một checkpoint có thể tạo nhiều lần ghi; không giữ transaction DB trong lúc chờ model. Token thô chưa chắc bằng quota bị trừ: provider MVP đã chốt Gemini API ngày 13/11/2026. Model MVP đã chốt gemini-3.8-flash và gemini-embedding-2, 1536 chiều. Cần kiểm cách tính token, output, `max_tokens`, endpoint và quota thực cấp theo account/region; dùng nhiều model thì phân bổ nhu cầu riêng từng model.
+Một thao tác logic có thể dùng nhiều HTTP request hoặc SQL statement. Một checkpoint có thể tạo nhiều lần ghi. Thời gian chờ model nằm ngoài transaction DB. MVP chọn Gemini API và embedding `gemini-embedding-2` (1536 chiều) ngày 13/11/2026, xác nhận model sinh `gemini-3.5-flash-lite` ngày 03/12/2026. Cần kiểm cách tính token, output, `max_tokens`, endpoint và quota thực cấp theo tài khoản/vùng. Nếu dùng nhiều model, phân bổ nhu cầu theo từng model.
 
 ### 4.3. Kết nối chat và môi trường còn giữ compute
 
@@ -230,7 +230,7 @@ Với đơn giá `P_in`/`P_out` USD trên một triệu input/output token:
 Chi phí model P3/tháng = 29.172 × P_in + 4.488 × P_out
 ```
 
-Dùng nhiều model thì tính riêng rồi cộng. Tổng chi phí còn có embedding, reranking nếu dùng, Runtime, DB, broker, network, observability, backup/DR và vận hành. Model MVP đã chốt gemini-3.8-flash và gemini-embedding-2, 1536 chiều. Đơn giá/quota và ngân sách USD cần được xác minh theo tài khoản, thời điểm triển khai và số liệu sử dụng thực tế.
+Dùng nhiều model thì tính riêng rồi cộng. Tổng chi phí còn có embedding, reranking nếu dùng, Runtime, DB, broker, network, observability, backup/DR và vận hành. Đơn giá/quota và ngân sách USD cần được xác minh cho từng model theo tài khoản, thời điểm triển khai và số liệu sử dụng thực tế.
 
 ## 9. Những điểm Cần xác nhận trước Đợt mở tiếp theo
 

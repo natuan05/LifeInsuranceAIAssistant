@@ -85,7 +85,7 @@ Các khối là capability logic, không mặc định là deployment riêng. Co
 | **Message Broker: Retry and DLQ** | Tiếp nhận/phân phối message bất đồng bộ; hỗ trợ thử lại khi consumer thất bại và đưa message không xử lý được vào DLQ. |
 | **Managed Relational DB and Prepared Vector Index** | Lưu dữ liệu nghiệp vụ bền vững và dữ liệu/index phục vụ RAG; Core truy cập business, Agent dùng role retrieval giới hạn. |
 | **Object Storage: Existing PDFs** | Lưu PDF sản phẩm/hợp đồng hiện có theo phiên bản; cung cấp truy cập giới hạn hoặc download đúng quyền được cấp. |
-| **Managed AI Model Service** | Gemini API là provider MVP đã chốt ngày 13/11/2026 cho sinh câu trả lời, tóm tắt và embeddings. Model MVP đã chốt gemini-3.8-flash và gemini-embedding-2, 1536 chiều ngày 13/11/2026. Limits và nghiệm thu tiếp tục theo G4. |
+| **Managed AI Model Service** | Gemini API và embedding `gemini-embedding-2` (1536 chiều) đã chọn ngày 13/11/2026. MVP dùng `gemini-3.5-flash-lite` để sinh câu trả lời và tóm tắt, xác nhận ngày 03/12/2026. Limits và nghiệm thu tiếp tục theo G4. |
 | **Managed Email Service (SMTP)** | Dịch vụ gửi email thông báo giao dịch (Transactional Email) qua giao thức SMTP (như AWS SES qua SMTP endpoint). Kiểm thử local sử dụng mock server MailHog (SMTP port 1025, Web UI port 8025). |
 | **Workload Identity and Secrets Management** | Quản lý danh tính workload và secrets (gồm credentials SMTP, token, encryption keys); cung cấp xác thực cần thiết theo quyền tối thiểu. |
 | **Observability: Logs, Metrics and Traces** | Theo dõi vận hành/hiệu năng, phát hiện lỗi, hỗ trợ khắc phục; giảm/che dữ liệu nhạy cảm trong telemetry. |
