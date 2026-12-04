@@ -33,7 +33,7 @@ Agent tối ưu trên Docker Compose local trong lúc App + Infra hoàn thiện 
 ## Agent 3.0 — nghiên cứu sau Demo 2.0
 
 - [ ] **Graph cho RAG.** Khảo sát GraphRAG và cách dùng quan hệ giữa điều khoản, quyền lợi, ngoại lệ và dẫn chiếu để tìm bằng chứng. So với [hybrid retrieval hiện tại](specifications/Agent_Design.md#hybrid-retrieval) trên cùng bộ câu hỏi, đo độ chính xác, nguồn trích dẫn, độ trễ và chi phí. Dựa vào kết quả để quyết định có cần triển khai.
-- [ ] **Che PII cho Agent.** Ghi nhận phần đang áp dụng: Core che email/số điện thoại khi Staff xem hồ sơ, Agent có quy tắc trong prompt. Khảo sát bộ lọc nhận diện và che PII bằng mã trước khi gửi câu hỏi hoặc tài liệu sang Gemini để tạo embedding hoặc sinh câu trả lời. Kiểm tra cả đầu ra và dữ liệu lưu trong log/checkpoint. Thử với dữ liệu giả lập, rồi kiểm lại khi Private RAG hoàn chỉnh. [Phạm vi bảo vệ dữ liệu trong MVP](specifications/Agent_Design.md#customer-data-redaction)
+- [ ] **Che PII cho Agent.** Core che email/số điện thoại khi Staff xem hồ sơ; Agent có 6 quy tắc prompt. **Đã triển khai (04/12/2026):** bộ lọc PII xác định tiếng Việt bằng mã cho luồng online (hội thoại, lịch sử, trích đoạn Private, query embedding/FTS trước khi gửi Gemini; đầu ra `Finalize` của Agent; và lớp phòng thủ `TicketDraft` phía Core) cùng kiểm thử giả lập, giữ nguyên họ tên hợp đồng, mã hợp đồng, thông số nghiệp vụ, tài liệu Public và khái niệm bệnh lý chung. **Còn lại:** làm sạch tài liệu Private ở bước lập chỉ mục offline, kiểm soát tồn dư/retention trong checkpoint/log và kiểm lại với Gemini thật khi Private RAG hoàn chỉnh. [Chính sách bảo vệ dữ liệu Agent](specifications/Agent_Design.md#customer-data-redaction)
 
 ## Tra cứu tài liệu theo chức năng
 

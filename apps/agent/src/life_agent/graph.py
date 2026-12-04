@@ -28,6 +28,7 @@ from .config import AgentConfig, ConfigError, RunLimits
 from .context import ModelContext, assemble_context, compact_item, named_public_products, normalized_words, public_multipart_topics
 from .core_client import BusinessReads, Clock, CoreClient, CoreError, SystemClock, seconds_left
 from .model import ModelAdapter, ModelReply, ProviderError, TokenUsage
+from .pii import clip_safe, redact_agent_result, redact_text
 from .state import STATE_SCHEMA_VERSION, AgentState, TrustedContext, new_conversation, new_work
 from .store import PROGRESS_STAGES, AttemptInvalid, BudgetExhausted, RuntimeStore
 
@@ -550,7 +551,7 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
             if not reply.complete or not isinstance(reply.output, str) or not reply.output.strip() or len(reply.output) > max_output:
                 return None
             summaries.append({"from_position": part[0]["position"], "through_position": part[-1]["position"],
-                              "text": reply.output})
+                              "text": clip_safe(redact_text(reply.output), max_output)})
         return summaries
 
     def _reconcile_pending(conversation, recent) -> None:
@@ -601,7 +602,7 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
             add_error(work, "MODEL", "SUMMARY_FAILED", None)
             return recent
         covers = older[-1]["position"]
-        conversation["history_summary"] = {"text": reply.output, "covers_through": covers}
+        conversation["history_summary"] = {"text": clip_safe(redact_text(reply.output), max_output), "covers_through": covers}
         return [i for i in recent if int(i["position"]) > int(covers)]
 
     def request_decision(context: ModelContext, work: dict, execution: Mapping[str, Any], limits: RunLimits,
@@ -798,7 +799,9 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
         if not notes:
             return
         if contracts.is_valid("AgentAssessment", notes.get("assessment")):
-            work["agent_assessment"] = notes["assessment"]
+            assessment = dict(notes["assessment"])
+            assessment["notes"] = clip_safe(redact_text(assessment["notes"]), 1000)
+            work["agent_assessment"] = assessment
         if "unverified_conditions" in notes:
             evidence, core_ok = source_registry(work)
             message_ids = {work["message_id"]} | {i["messageId"] for i in state.get("recent_history", [])
@@ -807,13 +810,15 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
             for condition in notes["unverified_conditions"] or []:
                 if contracts.is_valid("UnverifiedCondition", condition) and all(
                         _ref_known(ref, evidence, core_ok, message_ids) for ref in condition["basis_refs"]):
-                    accepted.append(condition)
+                    sanitized = dict(condition)
+                    sanitized["text"] = clip_safe(redact_text(sanitized["text"]), 300)
+                    accepted.append(sanitized)
                 else:
                     add_error(work, "MODEL", "CONDITION_WITHOUT_BASIS", None)
             work["unverified_conditions"] = accepted[:20]
         topic = notes.get("topic")
         if isinstance(topic, str) and topic.strip():
-            conversation["topic"] = topic.strip()[:300]
+            conversation["topic"] = clip_safe(redact_text(topic.strip()), 300)
 
     # ------------------------------------------------------------------ Execute tools
     def execute_tools(state: AgentState, runtime: Runtime[TrustedContext]) -> dict:
@@ -919,9 +924,9 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                     return {"finalize_issue": {"issues": issues}, "draft": None, "work": work, "trace": trace}
                 failure = {"code": "OUTPUT_INVALID", "retryable": False}
             else:
-                result = {"response_type": draft["response_type"], "message": draft["message"],
-                          "citations": [_citation(evidence[i]) for i in _result_citation_ids(draft)],
-                          "actions": draft["actions"]}
+                result = redact_agent_result({"response_type": draft["response_type"], "message": draft["message"],
+                                              "citations": [_citation(evidence[i]) for i in _result_citation_ids(draft)],
+                                              "actions": draft["actions"]})
                 contracts.validate("AgentResult", result)
         if failure is not None:
             event = store.persist_final(execution, {"failure": failure})
@@ -947,7 +952,7 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
             options = [{"ordinal": i + 1, "label": f"{c['policy_number']} — {c['main_product']['name']}"[:300],
                         "policy_number": c["policy_number"]} for i, c in enumerate(listing["result"]["contracts"][:20])]
         conversation["pending_clarification"] = {
-            "status": "PROPOSED", "question": result["message"][:1000], "options": options,
+            "status": "PROPOSED", "question": clip_safe(result["message"], 1000), "options": options,
             "asked_in_run_id": execution["run_id"], "asked_in_message_id": execution["message_id"]}
 
     # ------------------------------------------------------------------ wiring

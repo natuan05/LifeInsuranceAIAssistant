@@ -81,7 +81,7 @@ UI chỉ tạo copy/mailto/tel từ response reveal hợp lệ. Raw chỉ nằm 
 <a id="staff-policy-number"></a>
 **Số hợp đồng cho Staff — A đã chốt 14/11/2026:** hiển thị đầy đủ policyNumber trong scope, khớp source hiện tại. PL01/PL03/PL05 và TK02/TK04 giữ hồi quy khi thay projection liên hệ.
 
-**Dữ liệu gửi model — B:** dùng sáu quy tắc system prompt và dữ liệu synthetic theo [chính sách Agent](../specifications/Agent_Design.md#mvp-model-data-policy). Không bổ sung bộ lọc định danh bằng code. Prompt không phải cơ chế che dữ liệu; quyền reveal Staff phục vụ liên hệ trên UI.
+**Dữ liệu gửi model:** nền MVP dùng sáu quy tắc system prompt và dữ liệu synthetic; **cập nhật 04/12/2026** đã bổ sung bộ lọc PII xác định tiếng Việt cho luồng online Agent (`pii.py` tại `model.py`, `retrieval.py`, `graph.py`) và lớp phòng thủ `TicketDraft` phía Core (`pii-redaction.ts`) theo [chính sách Agent](../specifications/Agent_Design.md#mvp-model-data-policy). Giữ nguyên họ tên hợp đồng, mã hợp đồng, thông số nghiệp vụ, tài liệu Public và khái niệm bệnh lý chung; lập chỉ mục Private offline và retention checkpoint/log giữ phần còn lại. Quyền reveal Staff tiếp tục phục vụ liên hệ trên UI.
 
 ### Luồng xử lý
 
@@ -97,8 +97,8 @@ UI chỉ tạo copy/mailto/tel từ response reveal hợp lệ. Raw chỉ nằm 
 | --- | --- | --- |
 | Core | `apps/core/src/customers/services/customer.service.ts`, `controllers/customer.controller.ts`, `dto/customer-query.dto.ts` | Projection Staff/self-read, search, reveal/audit; users/customer_profiles/staff_assignments |
 | Web | `apps/web/src/lib/customer-api.ts`, `components/staff-customer-directory.tsx`, `components/customer-account.tsx` | DTO, Hiện/Ẩn và cleanup theo [CU01](../ui/staff/plans/customers/01-assignment-read-api.md#customer-privacy-api)/[CU02](../ui/staff/plans/customers/02-directory-profile-ui.md#customer-privacy-ui) |
-| Caller | `apps/core/src/policies/services/policy-snapshot.ts`, `conversations/services/conversation-message.service.ts`, `tickets/services/ticket.service.ts`, `realtime/realtime.service.ts` | Cùng projection/gate, không phá binding/version/transcript grant |
-| Agent | `apps/agent/src/life_agent/prompts.py`, `context.py`, `graph.py`, `model.py` | System prompt/quyền/scope/Finalize theo phạm vi B |
+| Caller | `apps/core/src/policies/services/policy-snapshot.ts`, `conversations/services/conversation-message.service.ts`, `tickets/services/ticket.service.ts`, `tickets/pii-redaction.ts`, `tickets/agent-ticket-proposal.ts`, `realtime/realtime.service.ts` | Cùng projection/gate và chốt chặn PII cho `TicketDraft`, không phá binding/version/transcript grant |
+| Agent | `apps/agent/src/life_agent/prompts.py`, `pii.py`, `context.py`, `retrieval.py`, `graph.py`, `model.py` | System prompt, quyền/scope, bộ lọc PII xác định luồng online và Finalize |
 
 Thứ tự kỹ thuật: đặc tả nguồn xác minh → Core projection/search/reveal → Web và caller → hồi quy synthetic. Che response không tự cần DDL; nguồn xác minh nếu cần persistence phải review migration trong CU01. Không thêm cột masked song song, reset volume hoặc sửa dữ liệu gốc. Phase 1 đã triển khai projection/search/reveal và UI Customers; Policy/Inbox/Ticket hiện chỉ dùng tên/mã ở DTO Customer, không có contact card nhận raw hồ sơ.
 

@@ -22,6 +22,7 @@ from typing import Any, Callable, Mapping, Protocol, Sequence
 from . import contracts
 from .config import parse_timestamp
 from .core_client import Clock, CoreError, SystemClock
+from .pii import redact_text, strip_pii_for_keyword
 from .store import AttemptInvalid
 
 
@@ -180,9 +181,11 @@ class SearchEngine:
                     "reason": "Tài liệu trong phạm vi chưa được lập chỉ mục tìm kiếm."}
                    for p in pairs if p not in indexed]
 
+        safe_embed_query = redact_text(query)
+        safe_keyword_query = strip_pii_for_keyword(query)
         degraded = False
         try:
-            vector = self._embedder.embed_query(query, self._embedding)
+            vector = self._embedder.embed_query(safe_embed_query, self._embedding)
         except Exception as error:  # noqa: BLE001 - only provider outages fall back
             if getattr(error, "outage", False):
                 degraded = True
@@ -198,7 +201,7 @@ class SearchEngine:
                 available = [pair for pair in group if pair in indexed_pairs]
                 if not available:
                     continue
-                keyword = self._index.keyword(query, available, access, config)
+                keyword = self._index.keyword(safe_keyword_query, available, access, config)
                 semantic = (self._index.vector(vector["values"], self._embedding.identity(), available, access, config)
                             if vector is not None else [])
                 keyword_ids.extend(keyword)

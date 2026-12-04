@@ -30,6 +30,7 @@ Phần Task 5 của [kế hoạch Agent/RAG](../../docs/agent/plans/2026-10-31-a
 | `core_client.py` | Cổng Core nội bộ (lịch sử, lịch sử liên kết, scope, hai đọc hợp đồng) và adapter Business Tools: 4 request/tin gồm retry, timeout `min(3 s, deadline còn lại)`, tối đa 1 retry khi lỗi tạm thời |
 | `context.py` | Dựng context năm nhóm cho từng lần gọi model và thu gọn theo thứ tự đã chốt |
 | `prompts.py` | System prompt theo kênh, giữ nguyên văn sáu quy tắc dữ liệu nhạy cảm; `prompt_version` đổi khi chỉ dẫn/tool đổi |
+| `pii.py` | Bộ lọc PII xác định tiếng Việt cho luồng online (trước `decide`/`summarize`/`embed_query`, tách PII khỏi FTS, che đầu ra tại `Finalize` và bảng Private) |
 | `contracts.py` | Kiểm dữ liệu bằng chính `contracts/agent-v1.schema.json` |
 | `config.py`, `state.py`, `store.py`, `model.py` | Limits/config không có giá trị mặc định ẩn; ba nhóm state; giao diện ledger/kết quả cuối (bản bền vững ở Task 4); giao diện model/embedding (bản thật ở Task 9) |
 
@@ -56,7 +57,7 @@ python -m pytest -p no:cacheprovider
 
 `pip install --group` cần pip 25.1 trở lên. Thư viện được pin trong `pyproject.toml`: `langgraph` 1.2.20, `jsonschema` 4.26.0, `psycopg[binary]` 3.3.6, `pytest` 9.2.0. Ở mốc 2 chỉ dùng `InMemorySaver`; mốc 4 bên dưới bổ sung checkpointer PostgreSQL với `langgraph-checkpoint` 4.3.1. HTTP dùng Starlette/uvicorn theo [contracts 12.10](../../contracts/agent-v1.md#1210-endpoint-giao-lại-và-framework-g3); không tự đóng các phần G3 còn lại.
 
-Dữ liệu gửi model theo [phạm vi MVP](../../docs/specifications/Agent_Design.md#mvp-model-data-policy): sáu quy tắc prompt, dữ liệu khách hàng/hợp đồng synthetic và quyền/scope/validation hiện có; chưa có bộ lọc định danh bằng code. Không coi prompt là cơ chế che dữ liệu hoặc đã nghiệm thu ngữ nghĩa.
+Dữ liệu gửi model theo [chính sách bảo vệ dữ liệu](../../docs/specifications/Agent_Design.md#mvp-model-data-policy): sáu quy tắc prompt, dữ liệu khách hàng/hợp đồng synthetic, quyền/scope/validation hiện có và bộ lọc PII xác định tiếng Việt cho luồng online (`pii.py`, cập nhật 04/12/2026; kiểm thử tại `tests/test_pii.py`). Chưa bao phủ lập chỉ mục Private offline, retention checkpoint/log hay nhận diện tên/PHI tự do bằng ML/NER.
 
 ## Trạng thái: mốc 3 — Public RAG thử nghiệm
 

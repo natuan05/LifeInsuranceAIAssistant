@@ -183,11 +183,11 @@
 *Mục tiêu: Thể hiện góc nhìn kỹ thuật chín chắn — nhận diện đúng giới hạn của MVP và lộ trình phát triển khả thi.*
 
 - **Giới hạn hiện tại của bản MVP:**
-  - *An toàn & bảo vệ PII:* Đã che liên hệ phía Staff và áp dụng 6 quy tắc prompt cho Agent, nhưng chưa có bộ lọc PII tự động bằng mã trước khi gửi dữ liệu sang API model bên ngoài; prompt không thay thế tuyệt đối guardrail cấp mã.
+  - *An toàn & bảo vệ PII:* Đã che liên hệ phía Staff, áp dụng 6 quy tắc prompt và bổ sung bộ lọc PII xác định tiếng Việt bằng mã cho luồng online Agent (trước khi gửi Gemini & tại đầu ra) cùng chốt chặn `TicketDraft` phía Core; tuy nhiên chưa bao phủ làm sạch tài liệu Private lúc lập chỉ mục offline, kiểm soát tồn dư checkpoint/log và nhận diện tên/PHI tự do bằng ML/NER (production ưu tiên tự vận hành model hoặc hạ tầng riêng).
   - *Vận hành production:* Chính sách retention log/audit/checkpoint dài hạn, đa vùng sẵn sàng cao (Multi-AZ HA/DR), RTO/RPO và benchmark ở quy mô P3 chưa nằm trong phạm vi nghiệm thu MVP.
 - **Hướng phát triển tiếp theo (Sau Demo 2.0 / Agent 3.0):**
   - *GraphRAG:* Khảo sát biểu diễn quan hệ giữa điều khoản, quyền lợi, loại trừ và dẫn chiếu chéo; phát triển khi có yêu cầu đặc biệt, so sánh định lượng với Hybrid Retrieval hiện tại trước khi quyết định triển khai.
-  - *Che PII bằng mã cho Agent:* Xây dựng lớp nhận diện/ẩn danh PII trước khi gọi LLM/embedding và kiểm soát log/checkpoint.
+  - *Mở rộng Che PII & vận hành model nội bộ:* Hoàn thiện làm sạch Private ở bước lập chỉ mục offline, chính sách TTL cho checkpoint/log và đánh giá hướng tự vận hành model/giả danh đảo ngược cho dữ liệu thật.
 - **Thời lượng dự kiến:** `___` phút · **Người trình bày:** `Tuấn`
 
 ---

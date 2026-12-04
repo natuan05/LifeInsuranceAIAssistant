@@ -35,7 +35,7 @@ Chi tiết code/API và tiêu chí kiểm thử theo các contract chức năng 
 
 ## Bảo vệ thông tin Customer
 
-[Ma trận dữ liệu](../data/configuration-and-data.md#customer-sensitive-data) giữ các quyết định và tiêu chí CU01/CU02. Core/Web đã che mặc định email/phone, Hiện/Ẩn từng trường sau reauthorize, search chỉ tên/mã. Staff DTO dùng birthYear/provinceCity, hiện trả null vì chưa có nguồn xác minh. Họ tên/mã Customer và policyNumber đầy đủ trong scope đã khớp source. Agent dùng system prompt và dữ liệu synthetic theo B, không thêm bộ lọc định danh bằng code.
+[Ma trận dữ liệu](../data/configuration-and-data.md#customer-sensitive-data) giữ các quyết định và tiêu chí CU01/CU02. Core/Web đã che mặc định email/phone, Hiện/Ẩn từng trường sau reauthorize, search chỉ tên/mã. Staff DTO dùng birthYear/provinceCity, hiện trả null vì chưa có nguồn xác minh. Họ tên/mã Customer và policyNumber đầy đủ trong scope đã khớp source. Agent kết hợp sáu quy tắc system prompt, dữ liệu synthetic và bộ lọc PII xác định tiếng Việt cho luồng online cùng chốt chặn `TicketDraft` phía Core (04/12/2026); lập chỉ mục Private offline và retention checkpoint/log còn ở phạm vi kế tiếp.
 
 Copilot xác định hợp đồng từ câu hỏi/lịch sử được phép, mơ hồ thì hỏi lại. Policy Lookup/PDF chỉ đọc. Không bổ sung ô chọn hợp đồng hoặc API lưu lựa chọn. CP01/CP04 sở hữu tích hợp và kiểm thử theo [quyết định chuẩn](../specifications/Agent_Design.md#copilot-policy-selection).
 

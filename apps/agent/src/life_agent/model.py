@@ -18,6 +18,8 @@ import urllib.request
 from dataclasses import dataclass, field, fields
 from typing import Any, Callable, Mapping, Protocol, Sequence, TypedDict
 
+from .pii import clip_safe, redact_model_context_payload, redact_summary_items, redact_text
+
 
 @dataclass(frozen=True)
 class TokenUsage:
@@ -253,7 +255,7 @@ class GeminiEmbedding:
         return out
 
     def embed_query(self, query: str, config: EmbeddingConfig) -> EmbeddingVector:
-        return self._batch([query], config, query=True)[0]
+        return self._batch([redact_text(query)], config, query=True)[0]
 
 
 # ------------------------------------------------------------------------------------------------ generation
@@ -449,7 +451,7 @@ def render_context(context: Any) -> str:
             payload["public_rate_quotes"] = True
     if context.public_topics:
         payload["public_topics"] = context.public_topics
-    return json.dumps(payload, ensure_ascii=False)
+    return json.dumps(redact_model_context_payload(payload), ensure_ascii=False)
 
 
 class GeminiModel:
@@ -544,8 +546,10 @@ class GeminiModel:
         from .prompts import summary_instructions
 
         text, usage, reason = self._generate(
-            summary_instructions(max_chars), json.dumps(list(items), ensure_ascii=False), schema=None,
+            summary_instructions(max_chars), json.dumps(redact_summary_items(items), ensure_ascii=False), schema=None,
         )
-        summary = text.strip()
-        complete = reason == "STOP" and 0 < len(summary) <= max_chars
+        raw = text.strip()
+        within_limit = reason == "STOP" and 0 < len(raw) <= max_chars
+        summary = clip_safe(redact_text(raw), max_chars) if within_limit else ""
+        complete = within_limit and 0 < len(summary) <= max_chars
         return ModelReply(summary if complete else "", usage, complete=complete)

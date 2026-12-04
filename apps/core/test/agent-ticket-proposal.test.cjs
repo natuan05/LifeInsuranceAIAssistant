@@ -305,3 +305,46 @@ test('an Agent ticket proposal becomes a draft the Customer confirms and the ass
     ...stored.confirmedContent, handoff: { ...stored.confirmedContent.handoff, summary: { ...summary([]), request: 'Altered' } } } } });
   assert.equal((await api(staff, 'GET', `/api/v1/staff/tickets/${receipt.ticket.id}`)).ticket.confirmationSource, 'LEGACY_UNVERIFIED');
 });
+
+test('AgentRunService redacts PII in PROPOSE_TICKET before persisting TicketDraft and handoffPayload', async () => {
+  const customer = await actor('CUSTOMER');
+  const convId = (await api(customer, 'POST', owned, { kind: 'AI', clientRequestId: randomUUID() }, 201)).conversation.id;
+  await api(customer, 'POST', `${owned}/${convId}/messages`,
+    { content: 'Nhờ kiểm tra hồ sơ ung thư giai đoạn sớm.', expectedVersion: 0, clientMessageId: randomUUID() }, 201);
+  const run = await claimedRun(convId);
+  const leaky = {
+    request: 'Kiểm tra hồ sơ ung thư giai đoạn sớm hợp đồng DEMO-HTHP-0001, gọi 0901 234 567.',
+    context: 'Bên mua Lê Minh Anh, email anh.customer@dev.example.invalid, địa chỉ: Khu mô phỏng A, Thành phố Hồ Chí Minh.',
+    customer_statements: ['Khách nêu CCCD 079087001234, ngày sinh: 01/07/1987, STK Vietcombank 0011004567890.'],
+    verified_findings: [{ text: 'STBH 800.000.000 đồng; mã giấy tờ: DEMO-CUS-000001.', source_refs: ['core:op-1'] }],
+    attempted_steps: ['Tra hợp đồng DEMO-HTHP-0001; bỏ qua mật khẩu: DemoPass!99.'],
+    pending_issues: ['Chờ hồ sơ y tế; bỏ qua OTP 482910.'],
+  };
+  const agent = app.get(AgentRunService);
+  const ack = await agent.applyEvent(resultEvent(run, [], [{ type: 'PROPOSE_TICKET', summary: leaky }]));
+  assert.equal(ack.body.outcome, 'ACCEPTED');
+
+  const draft = await admin.ticketDraft.findFirstOrThrow({ where: { conversationId: convId } });
+  const storedJson = JSON.stringify({ title: draft.title, description: draft.description, handoffPayload: draft.handoffPayload });
+  for (const leaked of ['0901 234 567', 'anh.customer@dev.example.invalid', 'Khu mô phỏng A',
+    '079087001234', '01/07/1987', '0011004567890', 'DEMO-CUS-000001', 'DemoPass!99', '482910']) {
+    assert.ok(!storedJson.includes(leaked), `PII leaked into persisted TicketDraft: ${leaked}`);
+  }
+  assert.ok(draft.title.includes('[đã ẩn SĐT]') && draft.title.includes('DEMO-HTHP-0001') && draft.title.includes('ung thư giai đoạn sớm'));
+  assert.ok(draft.description.includes('Lê Minh Anh') && draft.description.includes('[đã ẩn email]') && draft.description.includes('[đã ẩn địa chỉ]'));
+
+  const review = await api(customer, 'GET', `/api/v1/customers/me/conversations/${convId}/ticket-drafts/${draft.id}`);
+  assert.equal(review.draft.handoff.summary.verified_findings[0].source_refs[0], 'core:op-1');
+  assert.ok(review.draft.handoff.summary.verified_findings[0].text.includes('800.000.000 đồng'));
+  assert.ok(review.draft.handoff.summary.verified_findings[0].text.includes('[đã ẩn giấy tờ]'));
+
+  // Confirming the sanitized draft succeeds with intact payloadHash verification.
+  const confirmed = await api(customer, 'POST', '/api/v1/customers/me/tickets', {
+    clientRequestId: randomUUID(), draftId: draft.id, expectedDraftVersion: 1,
+    confirmation: { confirmed: true, textVersion: 'ticket-v1' },
+  });
+  assert.equal(confirmed.ticket.status, 'OPEN');
+  const ownTicket = await api(customer, 'GET', `/api/v1/customers/me/tickets/${confirmed.ticket.id}`);
+  assert.equal(ownTicket.ticket.confirmationSource, 'CUSTOMER_CONFIRMED');
+  assert.ok(!JSON.stringify(ownTicket.ticket).includes('079087001234'));
+});

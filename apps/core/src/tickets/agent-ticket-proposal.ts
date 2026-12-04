@@ -7,6 +7,7 @@
 
 import { BadRequestException } from '@nestjs/common';
 import { ticketContent } from './dto/ticket-content';
+import { clipSafeText, redactPiiText } from './pii-redaction';
 
 export type TicketHandoffSummary = {
   request: string;
@@ -48,22 +49,44 @@ const DESCRIPTION_MAX = 4000;
 function clip(text: string, max: number): string {
   const chars = Array.from(text.replace(/\s+/g, ' ').trim());
   if (chars.length <= max) return chars.join('');
-  const cut = chars.slice(0, max - 1).join('');
-  const space = cut.lastIndexOf(' ');
-  return (space > max / 2 ? cut.slice(0, space) : cut).trimEnd() + '…';
+  let cut = chars.slice(0, max - 1).join('');
+  const openBracket = cut.lastIndexOf('[đã ẩn ');
+  if (openBracket >= 0 && !cut.slice(openBracket).includes(']')) {
+    cut = cut.slice(0, openBracket).trimEnd();
+  } else {
+    const space = cut.lastIndexOf(' ');
+    cut = (space > max / 2 ? cut.slice(0, space) : cut).trimEnd();
+  }
+  return (cut || chars.slice(0, max - 1).join('').trimEnd()) + '…';
+}
+
+/** Defense-in-depth PII redaction across all six Agent TicketHandoffSummary groups before creating a draft. */
+export function redactTicketHandoffSummary(summary: TicketHandoffSummary): TicketHandoffSummary {
+  return {
+    request: clipSafeText(redactPiiText(summary.request), 1000),
+    context: clipSafeText(redactPiiText(summary.context), 1000),
+    customer_statements: summary.customer_statements.map(item => clipSafeText(redactPiiText(item), 500)),
+    verified_findings: summary.verified_findings.map(finding => ({
+      text: clipSafeText(redactPiiText(finding.text), 500),
+      source_refs: [...finding.source_refs],
+    })),
+    attempted_steps: summary.attempted_steps.map(item => clipSafeText(redactPiiText(item), 500)),
+    pending_issues: summary.pending_issues.map(item => clipSafeText(redactPiiText(item), 500)),
+  };
 }
 
 /** Bounded draft content; a proposal without valid Ticket content has no projection. */
 export function projectProposal(summary: TicketHandoffSummary): { title: string; description: string } | null {
-  const request = summary.request.trim();
+  const safe = redactTicketHandoffSummary(summary);
+  const request = safe.request.trim();
   if (!request) return null;
   const title = clip(request, TITLE_MAX);
   const parts = [request];
-  if (summary.context.trim()) parts.push(`Bối cảnh: ${summary.context.trim()}`);
-  const issues = summary.pending_issues.map(item => item.trim()).filter(Boolean);
+  if (safe.context.trim()) parts.push(`Bối cảnh: ${safe.context.trim()}`);
+  const issues = safe.pending_issues.map(item => item.trim()).filter(Boolean);
   if (issues.length) parts.push(`Còn vướng:\n${issues.map(item => `- ${item}`).join('\n')}`);
   const joined = Array.from(parts.join('\n\n'));
-  const description = joined.length <= DESCRIPTION_MAX ? joined.join('') : joined.slice(0, DESCRIPTION_MAX - 1).join('').trimEnd() + '…';
+  const description = joined.length <= DESCRIPTION_MAX ? joined.join('') : clipSafeText(joined.join(''), DESCRIPTION_MAX);
   try {
     const content = ticketContent({ title, description });
     return { title: content.title, description: content.description };
@@ -103,17 +126,18 @@ export function resolveHandoffSources(summary: TicketHandoffSummary, evidence: R
 }
 
 export function buildHandoffPayload(runId: string, summary: TicketHandoffSummary, sources: HandoffSource[]): AgentHandoffPayload {
+  const safe = redactTicketHandoffSummary(summary);
   return {
     schemaVersion: 1,
     origin: 'AGENT',
     runId,
     summary: {
-      request: summary.request,
-      context: summary.context,
-      customer_statements: [...summary.customer_statements],
-      verified_findings: summary.verified_findings.map(f => ({ text: f.text, source_refs: [...f.source_refs] })),
-      attempted_steps: [...summary.attempted_steps],
-      pending_issues: [...summary.pending_issues],
+      request: safe.request,
+      context: safe.context,
+      customer_statements: [...safe.customer_statements],
+      verified_findings: safe.verified_findings.map(f => ({ text: f.text, source_refs: [...f.source_refs] })),
+      attempted_steps: [...safe.attempted_steps],
+      pending_issues: [...safe.pending_issues],
     },
     sources,
   };

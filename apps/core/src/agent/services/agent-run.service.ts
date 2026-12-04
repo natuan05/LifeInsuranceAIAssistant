@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import type { Prisma } from '../../generated/prisma/client';
 import { DatabaseService } from '../../database/database.service';
 import {
-  AGENT_DRAFT_TTL_MS, buildHandoffPayload, projectProposal, resolveHandoffSources, type ResolvedEvidence, type TicketHandoffSummary,
+  AGENT_DRAFT_TTL_MS, buildHandoffPayload, projectProposal, redactTicketHandoffSummary, resolveHandoffSources, type ResolvedEvidence, type TicketHandoffSummary,
 } from '../../tickets/agent-ticket-proposal';
 import { draftPayloadHash } from '../../tickets/dto/ticket-content';
 import { sha256Json, validateContract } from '../hmac';
@@ -629,14 +629,15 @@ export class AgentRunService {
   }) {
     for (const [index, action] of p.actions.entries()) {
       if (action.type !== 'PROPOSE_TICKET') continue;
-      const projection = projectProposal(action.summary);
-      const sources = resolveHandoffSources(action.summary, p.evidence);
+      const safeSummary = redactTicketHandoffSummary(action.summary);
+      const projection = projectProposal(safeSummary);
+      const sources = resolveHandoffSources(safeSummary, p.evidence);
       if (!projection || !sources) {
         this.logger.warn(JSON.stringify({ event: 'agent.ticket_draft.rejected', runId: p.runId, actionIndex: index,
           reason: projection ? 'UNVERIFIED_SOURCE_REF' : 'INVALID_PROPOSAL_CONTENT' }));
         continue;
       }
-      const handoff = buildHandoffPayload(p.runId, action.summary, sources);
+      const handoff = buildHandoffPayload(p.runId, safeSummary, sources);
       const content = { ...projection, policyId: p.policyId };
       const draft = await tx.ticketDraft.create({
         data: {
