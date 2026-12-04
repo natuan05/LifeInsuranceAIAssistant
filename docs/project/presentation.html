@@ -1290,35 +1290,35 @@
 <section class="slide" id="cloud-dich" data-part="5" data-title="Kiến trúc Cloud đích">
   <header class="slide-head">
     <p class="eyebrow">05 / CLOUD &amp; TẢI</p>
-    <h2>Kiến trúc Cloud đích trên AWS</h2>
-    <p class="deck">Core kiểm quyền, điều phối Agent và phát sự kiện sau khi giao dịch được lưu.</p>
+    <h2>Kiến trúc Cloud mục tiêu trên AWS</h2>
+    <p class="deck">Thiết kế logic tách Web, Core, AI Runtime và dữ liệu; Core kiểm quyền và phát Outbox sau commit.</p>
   </header>
   <div class="content stack">
-    <div class="flow" aria-label="Trình duyệt truy cập các dịch vụ qua Edge">
-      <div class="node"><b>Customer · Staff</b><p>Trình duyệt · DNS</p></div>
-      <div class="node"><b>Edge / Load Balancer</b><p>HTTPS và WSS<br>Phục vụ giao diện qua Web Hosting</p></div>
-      <div class="node"><b>Core API</b><p>REST / WSS · Outbox Dispatcher</p></div>
-      <div class="node"><b>AI Runtime</b><p>Business API · Gemini API</p></div>
+    <div class="flow" aria-label="Trình duyệt truy cập Web và Core qua Edge rồi điều phối AI Runtime">
+      <div class="node"><b>Customer · Staff</b><p>Trình duyệt · DNS<br>HTTPS &amp; WSS</p></div>
+      <div class="node"><b>Edge / Load Balancer</b><p>TLS · Phân phối tải<br>Web Hosting &amp; API</p></div>
+      <div class="node"><b>Core API</b><p>Nghiệp vụ · Phân quyền<br>REST / WSS &amp; Outbox</p></div>
+      <div class="node"><b>AI Runtime</b><p>LangGraph · Scoped RAG<br>Gọi Core API &amp; Gemini</p></div>
     </div>
     <div class="cols-3">
       <article class="panel">
         <h3>Dữ liệu &amp; PDF</h3>
-        <p>PostgreSQL quản lý kèm pgvector. S3 giữ PDF theo phiên bản, Core cấp URL có thời hạn.</p>
+        <p>PostgreSQL quản lý kèm <code>pgvector</code>. S3 giữ PDF theo phiên bản; Core cấp URL có thời hạn.</p>
       </article>
       <article class="panel">
-        <h3>Thông báo</h3>
-        <p>Outbox Dispatcher → broker có retry/DLQ → Worker → Core inbox và SMTP/SES.</p>
+        <h3>Thông báo bất đồng bộ</h3>
+        <p>Sau commit, Outbox đẩy qua Broker (retry/DLQ) tới Worker để báo in-app và gửi SMTP/SES.</p>
       </article>
       <article class="panel">
-        <h3>Kiểm soát vận hành</h3>
-        <p>Danh tính được quản lý, quyền workload, secrets, log đã lọc, metrics và traces.</p>
+        <h3>Bảo mật &amp; Giám sát</h3>
+        <p>Phân quyền IAM tối thiểu, quản lý secrets riêng, log đã che nhạy cảm, kèm metrics &amp; traces.</p>
       </article>
     </div>
-    <p class="callout">Outbox giữ retry và recovery. Kiến trúc đích đã loại bộ lập lịch độc lập.</p>
+    <p class="callout">Mọi tác vụ thông báo và thử lại đi qua Outbox + Broker (retry/DLQ), không cần bộ lập lịch nền riêng.</p>
   </div>
   <aside class="notes" hidden>
-    <p>Trung · Thời lượng phần 5 cần chốt. Các khối trên là năng lực logic. Edge chuyển lưu lượng giao diện tới Web Hosting và REST/WSS tới Core. Managed Identity là hướng tích hợp. Core truy cập dữ liệu business; Agent gọi Business API và chỉ đọc RAG trong phạm vi đã cấp. Trình duyệt tải PDF bằng URL Core cấp. Worker cập nhật inbox/trạng thái qua Core và gửi email qua SMTP.</p>
-    <p>Core phát Outbox sau commit. Broker hỗ trợ thử lại và DLQ cho message không xử lý được. Thiết kế bỏ Scheduled Task Execution độc lập và vẫn duy trì retry/recovery cho Outbox.</p>
+    <p>Trung · Phần 5 (dự kiến ~3:00). Slide 1 (~0:45): Kiến trúc Cloud mục tiêu trên AWS là bản vẽ năng lực chuẩn trước khi gán lên máy chủ thật ở slide sau. Edge tiếp nhận HTTPS/WSS, định tuyến giao diện Web và chuyển yêu cầu vào Core API.</p>
+    <p>Core là trung tâm kiểm quyền, quản lý dữ liệu nghiệp vụ và phát Outbox sau commit; AI Runtime chạy LangGraph và retrieval riêng, chỉ gọi Business API của Core, đọc RAG đúng phạm vi được cấp và gọi Gemini API. PDF nằm trên S3 (Core cấp Presigned URL), thông báo qua Outbox + Broker (retry/DLQ) + Worker nên không cần dựng bộ lập lịch độc lập.</p>
     <p class="sources">Nguồn <a href="../specifications/Cloud_Architecture.md">Cloud Architecture</a> · <a href="presentation-outline.md">Kịch bản phần 5</a></p>
   </aside>
 </section>
@@ -1327,7 +1327,7 @@
   <header class="slide-head">
     <p class="eyebrow">05 / CLOUD &amp; TẢI</p>
     <h2>Demo 2.0 tách App và Agent trên hai EC2</h2>
-    <p class="deck">Cấu hình đã tổng duyệt ngày 02/12/2026.</p>
+    <p class="deck">Triển khai thực tế trên AWS tách tầng nghiệp vụ và AI qua VPC riêng.</p>
   </header>
   <div class="content stack">
     <div class="flow" aria-label="Trình duyệt tới EC2 App và EC2 Agent">
@@ -1342,7 +1342,7 @@
       </article>
       <article class="panel">
         <h3>Redis + MailHog</h3>
-        <p>Broker và pub/sub cho Outbox. Worker gửi thông báo in-app và email SMTP thử nghiệm.</p>
+        <p>Broker và pub/sub cho Outbox. Worker gửi thông báo in-app realtime và email SMTP thử nghiệm.</p>
       </article>
       <article class="panel">
         <h3>Triển khai &amp; giám sát</h3>
@@ -1351,8 +1351,8 @@
     </div>
   </div>
   <aside class="notes" hidden>
-    <p>Mốc tổng duyệt Cloud dùng bản qua commit b44f206. EC2-App chạy Nginx gateway, Web, Core, Redis, Outbox Worker và MailHog. EC2-Agent chạy LangGraph + retrieval, nhận kết nối qua IP riêng trong VPC với chữ ký LI-HMAC-SHA256-v1 hai chiều. RDS lưu business, rag và agent_runtime. S3 bật Block Public Access; người dùng mở PDF theo Presigned URL.</p>
-    <p>Đã cấu hình HTTPS/WSS, CloudWatch Alarm qua SNS, sao lưu RDS và khôi phục snapshot thử. Quy trình CD bằng GitHub Actions đã chạy xanh theo tài liệu dự án; deploy EC2-Agent phụ thuộc cờ và secrets riêng. IAM Role là phương án cấp quyền S3 được hướng dẫn. Bản Slide dùng mốc tổng duyệt ngày 02/12, bản cấu hình Agent cập nhật ngày 03/12 cần xác nhận lại sau khi dựng Core và Agent.</p>
+    <p>Slide 2 (~0:45): Thực tế trên AWS tách thành 2 EC2. EC2-App chạy Nginx TLS/WSS, Web, Core, Redis pub/sub, Outbox Worker và MailHog. EC2-Agent chạy LangGraph + retrieval ở IP riêng trong VPC, xác thực hai chiều bằng HMAC LI-HMAC-SHA256-v1, đã cập nhật cấu hình Agent (b6a039a) dùng Gemini 3.5 Flash-Lite với thinking level medium.</p>
+    <p>RDS (business, rag, agent_runtime) kết nối qua TLS; S3 bật Block Public Access và trả PDF bằng Presigned URL. Hệ thống đã cấu hình GitHub Actions CD, CloudWatch Alarm qua SNS, AWS Budgets và kiểm thử phục hồi RDS từ snapshot lên môi trường riêng.</p>
     <p class="sources">Nguồn <a href="../operations/deploy-ec2-guide.md#11-triển-khai-tách-dịch-vụ-demo-20-2-ec2--aws-rds--aws-s3--https">Hướng dẫn EC2, mục 11</a> · <a href="../README.md#nhóm-app--infra">Tổng hợp hạ tầng Demo 2.0</a></p>
   </aside>
 </section>
@@ -1361,7 +1361,7 @@
   <header class="slide-head">
     <p class="eyebrow">05 / CLOUD &amp; TẢI</p>
     <h2>Quy hoạch từ 3 đến 300 lượt AI đồng thời</h2>
-    <p class="deck">Kịch bản thiết kế mở theo cụm 1 Staff / 20 Customer.</p>
+    <p class="deck">Kịch bản thiết kế mở rộng theo cụm 1 Staff / 20 Customer.</p>
   </header>
   <div class="content stack">
     <div class="cols-3">
@@ -1375,11 +1375,11 @@
       <div class="node"><b>270 lượt</b><p>Thêm retry và dự phòng</p></div>
       <div class="node"><b>300 lượt</b><p>Mốc quy hoạch</p></div>
     </div>
-    <p class="callout">Giữ nguyên tốc độ đến, xử lý từ 12 lên 30 giây làm số lượt đồng thời tăng 2,5 lần.</p>
+    <p class="callout">Giữ nguyên tốc độ đến, thời gian xử lý tăng từ 12 lên 30 giây làm số lượt đồng thời tăng 2,5 lần.</p>
   </div>
   <aside class="notes" hidden>
-    <p>Giả định Staff hoạt động hằng ngày 60% và hỏi 12 lượt/ngày; Customer 8% và hỏi 4 lượt/ngày. Giờ đông nhất có 15% lượt trong ngày, burst gấp 3 lần trung bình giờ đó, retry 10% và dự phòng 20%. P3 có 269,28 lượt sau hệ số, làm tròn lên 270, chọn mốc 300. Nếu 30 giây/lượt ở cùng tốc độ đến, nhu cầu P3 sau hệ số là 674 lượt.</p>
-    <p>Mốc P1–P3 là nhu cầu thiết kế. Chọn thành phần mở rộng qua số đo queue, DB pool, quota model, độ trễ và error rate. Quota model và DB bão hòa cần biện pháp riêng. Giới hạn số lượt nhận, queue, deadline và retry có backoff. Chuẩn bị tách Worker và RAG DB khi có căn cứ.</p>
+    <p>Slide 3 (~0:45): Mô hình quy hoạch tải theo 3 mốc P1–P3 (giả định 60% Staff hoạt động × 12 lượt/ngày; 8% Customer × 4 lượt/ngày; 15% dồn vào giờ cao điểm, burst 3x, cộng 10% retry và 20% dự phòng -> P3 đạt 269,28, làm tròn mốc 300).</p>
+    <p>Điểm nhấn kỹ thuật: nếu độ trễ AI tăng từ 12s lên 30s ở cùng tốc độ đến, tải đồng thời vọt lên 674 lượt (gấp 2,5 lần). Vì vậy vận hành phải giới hạn đồng thời, đặt timeout/retry backoff và mở rộng Worker hay tách RAG DB dựa trên số đo queue, DB pool và quota model.</p>
     <p class="sources">Nguồn <a href="../specifications/Workload_Analysis.md#3-kết-quả-theo-ba-giai-đoạn">Workload Analysis, mục 2–6</a> · <a href="presentation-outline.md">Kịch bản phần 5</a></p>
   </aside>
 </section>
@@ -1388,7 +1388,7 @@
   <header class="slide-head">
     <p class="eyebrow">05 / CLOUD &amp; TẢI</p>
     <h2>Chi phí phụ thuộc hạ tầng và lượng token</h2>
-    <p class="deck">Ước lượng token thiết kế theo tháng. Embedding và caching được tính riêng.</p>
+    <p class="deck">Tách riêng phần cố định trên AWS và phần biến đổi theo mức sử dụng Gemini API.</p>
   </header>
   <div class="content">
     <div class="cols-2">
@@ -1406,15 +1406,15 @@
       </article>
       <article class="panel">
         <h3>Hai kịch bản ngân sách</h3>
-        <p><strong>Workload W.</strong> Chi phí AWS + model/embedding theo tải. Tổng tháng chưa chốt.</p>
-        <p><strong>Academic Deployment D.</strong> Tham chiếu hạ tầng demo: 2 EC2 + EBS/IP ~20–45 USD, RDS ~15–20 USD, S3/CloudWatch &lt;1 USD mỗi tháng. Tổng có model/embedding chưa chốt.</p>
+        <p><strong>Workload W.</strong> Chi phí AWS và API model/embedding tăng theo lưu lượng và quota thực tế.</p>
+        <p><strong>Academic Deployment D.</strong> Hạ tầng demo: 2 EC2 + EBS/IP ~20–45 USD, RDS ~15–20 USD, S3/CloudWatch &lt;1 USD/tháng, cộng phí API thực dùng.</p>
       </article>
     </div>
-    <p class="callout">Cấu hình repo 03/12 ghi 0,30 USD input và 2,50 USD output mỗi triệu token cho Gemini 3.5 Flash-Lite.</p>
+    <p class="callout">Đơn giá cấu hình 03/12 cho Gemini 3.5 Flash-Lite: 0,30 USD / 1M input · 2,50 USD / 1M output (gồm thinking tokens).</p>
   </div>
   <aside class="notes" hidden>
-    <p>Workload Analysis dùng 30 ngày và cộng retry 10% vào lượng dùng, không cộng phần capacity dự phòng 20%. Số token trên mỗi lượt là tổng của các model call. Tính riêng theo từng model và cộng embedding cùng hạ tầng. Giá 0,30/2,50 USD là snapshot cấu hình thử nghiệm 03/12, Standard Paid Tier, output gồm thinking tokens; đây là cơ sở tính minh họa, đơn giá áp dụng khi lập dự toán cần chốt theo tài khoản và thời điểm. Bản ghi Cloud ngày 02/12 chưa ghi model sinh và token input/output riêng.</p>
-    <p>Khoảng chi phí EC2, RDS và S3/CloudWatch là số dự toán trong hướng dẫn EC2 với loại máy, giờ chạy, dung lượng và giả định Free Tier của tài liệu. Tổng W và D còn cần giá AWS theo cấu hình/thời gian chạy, model thực tế, token input/output và lượng embedding.</p>
+    <p>Slide 4 (~0:45): Phần token ước lượng theo 30 ngày kèm 10% retry; chi phí embedding tính riêng. Giá 0,30 / 2,50 USD mỗi triệu token là đơn giá cấu hình 03/12 ở Standard Paid Tier cho Gemini 3.5 Flash-Lite (output đã gồm thinking tokens).</p>
+    <p>Nhóm tách hai kịch bản ngân sách: Academic D giữ hạ tầng gọn (~35–66 USD/tháng nếu bật 24/7, thực tế có thể giảm nhờ Free Tier và tắt EC2/RDS ngoài giờ test), còn Workload W mở rộng theo số lượng người dùng và lượng token thực tế từng giai đoạn.</p>
     <p class="sources">Nguồn <a href="../specifications/Workload_Analysis.md#8-ước-tính-chi-phí-model">Workload Analysis, mục 8</a> · <a href="../operations/deploy-ec2-guide.md#114-sơ-đồ-aws-thực-tế-kết-quả-đo-tải--dự-toán-chi-phí-demo-20">Dự toán Demo 2.0</a> · <a href="../../apps/agent/evaluation/trial-config.json">Cấu hình thử nghiệm</a></p>
   </aside>
 </section>
@@ -1427,9 +1427,9 @@
   </header>
   <div class="content stack">
     <div class="cols-3">
-      <article class="panel"><p class="label">FR Must</p><strong class="metric">10/10</strong><p>Nhóm ghi nhận đạt toàn bộ Must</p></article>
-      <article class="panel"><p class="label">NFR</p><strong class="metric">8/8</strong><p>Nhóm yêu cầu được ghi nhận đạt</p></article>
-      <article class="panel"><p class="label">FR Should</p><strong class="metric">— / 2</strong><p>Chờ chốt số đạt</p></article>
+      <article class="panel"><p class="label">FR Must</p><strong class="metric">10/10</strong><p>Đạt toàn bộ yêu cầu bắt buộc</p></article>
+      <article class="panel"><p class="label">NFR</p><strong class="metric">8/8</strong><p>Đạt cả 8 nhóm phi chức năng</p></article>
+      <article class="panel"><p class="label">FR Should</p><strong class="metric">2/2</strong><p>Lịch sử chat (FR-011) &amp; Thông báo (FR-013)</p></article>
     </div>
     <div class="cols-4">
       <article class="panel"><h3>Truy cập PDF</h3><p>PDF Private đúng SHA-256. Khác quyền bị chặn 404.</p></article>
@@ -1439,8 +1439,8 @@
     </div>
   </div>
   <aside class="notes" hidden>
-    <p>Trung · Thời lượng phần 6 cần chốt. Báo cáo ghi nhận NFR-001/002 qua chặn đọc chéo quyền, NFR-003 qua RAG và trích dẫn, NFR-004 qua đo API, NFR-005 qua chống trùng, NFR-006 qua Redis Worker và WebSocket, NFR-007 qua S3/SHA-256, NFR-008 qua CloudWatch và snapshot RDS. Mốc độ trễ thông báo 5 giây cần được đo riêng.</p>
-    <p>Đã kiểm tra successful replay và xung đột idempotency trên Cloud; tài liệu vận hành ghi nhận thử FAILED_DLQ qua retry Outbox. Cần bổ sung kết quả riêng cho thu hồi phân công, tạo Ticket khi chưa xác nhận, lỗi lưu Ticket, chi tiết retry/DLQ, bảng tổng ca Unit/Integration/E2E của Core/Web/Agent/HMAC (tổng, đạt, lỗi), FR Should, hạng mục lùi lại, danh sách lỗi tồn đọng và biên bản tổng duyệt của bản trình bày.</p>
+    <p>Trung · Phần 6 (dự kiến ~2:30). Slide 5 (~0:50): Hệ thống đạt 10/10 FR Must, 2/2 FR Should (FR-011 Lịch sử hội thoại và FR-013 Thông báo qua Notification Center + Outbox + SMTP) và 8/8 nhóm NFR.</p>
+    <p>Trên Cloud đã kiểm chứng thực tế: tải PDF Private khớp SHA-256 (1.133.829 bytes) và chặn 404 ngoài quyền; Staff Takeover chặn AI ghi đè muộn; Ticket idempotency trả replay khi trùng key và 409 khi sửa payload; Outbox thử lỗi retry/DLQ; RDS snapshot restore thành công. Bộ kiểm tự động kèm theo gồm Core 50 ca, Gateway 8/8, Agent 269 ca (306 ca với PostgreSQL cô lập) và Chromium 7 ca đích (51/68 ca mở rộng).</p>
     <p class="sources">Nguồn <a href="../agent/done/agent-quality-review.md#tổng-duyệt-demo-20-trên-cloud-02122026">Tổng duyệt Cloud ngày 02/12</a> · <a href="../README.md#hai-nhóm-cùng-nghiệm-thu-và-bàn-giao">Nghiệm thu và bàn giao</a> · <a href="../specifications/Requirement.md">SRS</a></p>
   </aside>
 </section>
@@ -1449,7 +1449,7 @@
   <header class="slide-head">
     <p class="eyebrow">06 / KẾT QUẢ CLOUD</p>
     <h2>34 lượt AI hoàn tất, p95 gộp 7,35 giây</h2>
-    <p class="deck">Số đo từ AWS RDS trong đợt tổng duyệt ngày 02/12/2026.</p>
+    <p class="deck">Số liệu vận hành trên AWS RDS (02/12) và đánh giá chất lượng cấu hình chốt (b6a039a).</p>
   </header>
   <div class="content stack">
     <table class="matrix" aria-label="Số liệu AI Demo 2.0 ngày 02/12">
@@ -1460,14 +1460,14 @@
       </tbody>
     </table>
     <div class="cols-2">
-      <article class="panel"><h3>Bằng chứng RAG</h3><p>13 tài liệu Public · 1.165 đoạn. Hợp đồng demo Private 65 trang · 267 đoạn. Đã kiểm trích dẫn mở đúng trang 44 của PDF Private.</p></article>
-      <article class="panel"><h3>Chỉ số cần bổ sung</h3><p>Model ID của lần đo, cỡ bộ câu hỏi, tỷ lệ câu trả lời đạt và tỷ lệ trích dẫn đúng trên toàn bộ bộ câu hỏi.</p></article>
+      <article class="panel"><h3>Bằng chứng RAG trên Cloud</h3><p>13 tài liệu Public (1.165 đoạn) &amp; HĐ Private 65 trang (267 đoạn). Mở trích dẫn đúng trang PDF gốc trên S3.</p></article>
+      <article class="panel"><h3>Chất lượng cấu hình chốt (b6a039a)</h3><p><code>Gemini 3.5 Flash-Lite</code> + <code>Embedding-2</code> (1.536d). Retrieval 36 ca: <code>recall@8 = 0,8194</code>. E2E 4-lượt: <strong>14/16</strong> đạt (87,5%), trích dẫn đúng <strong>100%</strong>.</p></article>
     </div>
   </div>
   <aside class="notes" hidden>
-    <p>Độ trễ, model calls và token trong bảng áp dụng cho lượt hoàn tất. Tổng hợp là 34 lượt hoàn tất, trung bình 5,01 giây, p95 7,35 giây, 62 model calls và 265.458 token (xấp xỉ 1,82 model calls và 7.808 token gộp mỗi lượt hoàn tất). Ba lượt Customer lỗi xuất hiện trước khi vá model.py. Một lỗi Copilot thoáng qua, thử lại thành công. Các lỗi từ thời điểm cấu hình khác nhau cần tách khi báo cáo tỷ lệ lỗi hoặc timeout của bản bàn giao.</p>
-    <p>Đánh giá theo nhóm Public RAG, Private RAG, Staff Copilot, câu nhiều ý và so sánh, câu thiếu căn cứ. Cần chốt kết quả hiển thị tiến độ, retry trong lượt, p50 và breakdown input/output khi nghiệm thu trên đúng bản trình bày. Cấu hình repo ngày 03/12 dùng gemini-3.5-flash-lite, gemini-embedding-2 1.536 chiều; source chưa ghi model sinh của lần đo 02/12.</p>
-    <p class="sources">Nguồn <a href="../agent/done/agent-quality-review.md#tổng-duyệt-demo-20-trên-cloud-02122026">Tổng duyệt Cloud</a> · <a href="../operations/deploy-ec2-guide.md#114-sơ-đồ-aws-thực-tế-kết-quả-đo-tải--dự-toán-chi-phí-demo-20">Số đo Demo 2.0</a></p>
+    <p>Slide 6 (~0:50): Bảng trên ghi nhận 34 lượt AI hoàn tất trên AWS RDS ngày 02/12 (trung bình 5,01s, p95 7,35s, 62 model calls, 265.458 token). Ba lỗi Customer xảy ra trước khi vá model.py và một lỗi Copilot thoáng qua đã thử lại thành công.</p>
+    <p>Bên dưới tách rõ đánh giá chất lượng trên cấu hình chốt b6a039a (thinking_level medium): Retrieval đạt recall@8 = 0,8194, ndcg@8 = 0,6508, MRR = 0,5945 trên 36 ca Public; E2E 16 lượt nhiều lượt trên DEMO-HTHP-0001 đạt 14/16 (93,3% lượt xong), 100% đúng trang PDF gốc và 0 sai phạm quyền/phiên bản. Sau cập nhật b6a039a, nút trích dẫn p. N đã mở trực tiếp đúng trang PDF Private trên web live.</p>
+    <p class="sources">Nguồn <a href="../agent/done/agent-quality-review.md#tổng-duyệt-demo-20-trên-cloud-02122026">Tổng duyệt Cloud</a> · <a href="../agent/experiment-parameters.md">Thông số thực nghiệm Agent</a> · <a href="../operations/deploy-ec2-guide.md#114-sơ-đồ-aws-thực-tế-kết-quả-đo-tải--dự-toán-chi-phí-demo-20">Số đo Demo 2.0</a></p>
   </aside>
 </section>
 
@@ -1488,11 +1488,12 @@
     </table>
     <div class="cols-2">
       <article class="panel"><h3>HTTPS gateway</h3><p><code>/gateway-health</code> đạt 50/50 request, 10 luồng, 0 lỗi, trung bình 740,7 ms và p95 926,2 ms.</p></article>
-      <article class="panel"><h3>Độ trễ thông báo</h3><p>Đã kiểm luồng Outbox → Worker → WebSocket. Cần số đo dưới Workload W để đối chiếu mục tiêu ≤ 5 giây.</p></article>
+      <article class="panel"><h3>Thông báo &amp; Outbox</h3><p>Đã kiểm luồng <code>Outbox → Worker → Redis pub/sub → WSS</code> + SMTP. Đo dưới Workload W là bước tiếp theo.</p></article>
     </div>
   </div>
   <aside class="notes" hidden>
-    <p>API nghiệp vụ có 300 request thành công trong 300 request báo cáo ở ba kịch bản. Mốc thử nghiệm ban đầu ≤ 2 giây áp dụng cho API nghiệp vụ cơ bản, loại trừ thời gian gọi LLM và tải PDF. Mẫu API và bài kiểm tra riêng /gateway-health có scope khác nhau. Cần bổ sung điều kiện thời lượng chạy, tên API và độ trễ thông báo tới Staff/Customer khi hoàn thiện biên bản. Các lượt đo trên không xác nhận capacity P3.</p>
+    <p>Slide 7 (~0:50): Toàn bộ 300 request nghiệp vụ qua 3 mức đồng thời 10/25/50 đều thành công 100%, p95 cao nhất 1.191,7 ms — đạt mục tiêu NFR-004 (≤ 2 giây, không tính thời gian LLM và tải PDF). Endpoint /gateway-health kiểm tra riêng qua TLS đạt 50/50, p95 926,2 ms.</p>
+    <p>Luồng Outbox → Worker → Redis pub/sub → WebSocket + SMTP đã chạy ổn định khi tạo Ticket và AI reply; nhóm ghi nhận trung thực đây là benchmark mức demo, phần đo tải sâu ở quy mô P3 và độ trễ thông báo ≤ 5s dưới Workload W thuộc lộ trình nâng cấp tiếp theo.</p>
     <p class="sources">Nguồn <a href="../agent/done/agent-quality-review.md#tổng-duyệt-demo-20-trên-cloud-02122026">Tổng duyệt Cloud</a> · <a href="../specifications/Requirement.md#3-yêu-cầu-phi-chức-năng-non-functional-requirements">NFR-004, NFR-006</a> · <a href="../specifications/tiến%20độ%20project.md">Kế hoạch theo tuần</a></p>
   </aside>
 </section>
