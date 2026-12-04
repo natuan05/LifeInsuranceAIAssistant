@@ -518,24 +518,29 @@
 
 
   .limits-grid { align-content: start; }
-  .limits-grid .panel { padding: 20px 22px; }
+  .limits-grid .panel { padding: 16px 18px; }
   .limits-grid .panel > p { font-size: 18px; color: var(--muted); }
-  .limit-details { display: grid; gap: 10px; margin: 12px 0 0; }
-  .limit-details > div { padding: 11px 13px; border-radius: 8px; background: var(--tint); }
+  .limit-details { display: grid; gap: 7px; margin: 9px 0 0; }
+  .limit-details > div { padding: 8px 11px; border-radius: 8px; background: var(--tint); }
   .limit-details > .limit-gap { background: #f7edd9; color: #60431d; }
   .limit-details dt { font-size: 17px; font-weight: 750; }
-  .limit-details dd { margin: 3px 0 0; font-size: 17px; line-height: 1.32; }
-  #agent-roadmap .roadmap-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1rem;
-  }
+  .limit-details dd { margin: 3px 0 0; font-size: 16px; line-height: 1.32; }
+  .limits-legal { grid-column: 1 / -1; }
+  .limits-legal .legal-items { gap: 10px; padding: 0; list-style: none; }
+  .limits-legal .legal-items li { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--tint); font-size: 16px; line-height: 1.3; }
+  .legal-items strong { display: block; margin-bottom: 4px; }
+  .pii-example { padding: 14px 17px; }
+  .pii-example ul { font-size: 18px; }
+  #agent-roadmap .roadmap-grid { align-content: start; }
   #agent-roadmap .roadmap-grid .panel {
     display: flex;
     flex-direction: column;
     gap: .55rem;
   }
   #agent-roadmap .roadmap-grid :is(h3, p) { margin: 0; }
+  #agent-roadmap .roadmap-grid ul { display: grid; gap: 9px; margin: 0; }
+  #agent-roadmap .roadmap-grid li + li { margin: 0; }
+  #agent-roadmap .roadmap-grid li::marker { color: var(--accent); }
   #agent-roadmap .roadmap-route {
     padding: .55rem .65rem;
     border-radius: .5rem;
@@ -545,89 +550,13 @@
     font-weight: 700;
     line-height: 1.4;
   }
-  #closing .closing-content {
-    display: grid;
-    grid-template-columns: .95fr 1.05fr;
-    gap: 1.75rem;
-    align-items: stretch;
-  }
-  #closing .closing-proof {
-    display: grid;
-    gap: .7rem;
-    align-content: center;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  #closing .closing-proof li {
-    padding: .75rem .9rem;
-    background: rgba(255, 255, 255, .09);
-    border-radius: .65rem;
-  }
-  #closing .closing-proof strong { display: block; }
-  #closing .outro-image {
-    position: relative;
-    display: grid;
-    place-items: center;
-    min-height: 13rem;
-    overflow: hidden;
-    isolation: isolate;
-    border-radius: .85rem;
-    background:
-      radial-gradient(circle at center, rgba(42, 178, 146, .4), transparent 65%),
-      linear-gradient(155deg, #103730, #0a2928);
-  }
-  #closing .outro-image::before {
-    position: absolute;
-    z-index: -1;
-    width: 59%;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    border: 1px solid rgba(155, 238, 209, .38);
-    box-shadow: 0 0 0 1.35rem rgba(147, 238, 207, .12), 0 0 0 2.8rem rgba(147, 238, 207, .08);
-    content: '';
-  }
-  #closing .closing-sheet {
-    position: absolute;
-    left: 24%;
-    top: 22%;
-    width: 23%;
-    height: 58%;
-    border: 1px solid #a4e5d2;
-    border-radius: .55rem;
-    transform: rotate(-14deg);
-    background:
-      linear-gradient(#a9dfce 0 0) 25% 28% / 56% 3% no-repeat,
-      repeating-linear-gradient(#91c2b5 0 2px, transparent 2px 8px) 30% 61% / 58% 30% no-repeat,
-      #22564c;
-  }
-  #closing .closing-sheet + .closing-sheet {
-    left: 53%;
-    top: 23%;
-    transform: rotate(14deg);
-  }
-  #closing .closing-shield {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: clamp(4.5rem, 27%, 9rem);
-    aspect-ratio: .85;
-    background: linear-gradient(145deg, #f9dc9d, #eba557);
-    clip-path: polygon(50% 0, 100% 13%, 96% 60%, 80% 82%, 50% 100%, 20% 82%, 4% 60%, 0 13%);
-  }
-  #closing .closing-shield::after {
-    width: 30%;
-    height: 17%;
-    margin-top: -10%;
-    transform: rotate(-45deg);
-    border: solid #173e37;
-    border-width: 0 0 .22rem .22rem;
-    content: '';
-  }
+  .thank-you-copy { display: grid; place-items: center; text-align: center; }
+  .thank-you-copy h2 { font-size: 92px; line-height: 1.04; letter-spacing: -.058em; }
+  .thank-you-copy h2 span { display: block; color: var(--accent); }
   @media screen and (max-width: 760px) {
-    #agent-roadmap .roadmap-grid,
-    #closing .closing-content { grid-template-columns: 1fr; }
+    .thank-you-copy h2 { font-size: clamp(44px, 10vw, 74px); }
   }
+
 
 </style>
 </head>
@@ -659,7 +588,7 @@
   </div>
   <aside class="notes" hidden>
     <p>Tên đầy đủ trong kịch bản là Enterprise Customer Service AI Agent cho Bảo hiểm Nhân thọ. Ngày trình bày và tổng thời lượng chờ bổ sung.</p>
-    <p>Vũ trình bày phần 1–3, Tuấn phần 4 và 7, Trung phần 5–6. Phần 1–3 dự kiến lần lượt 1:20, 1:05 và 2:05. Thời lượng các phần sau chờ chốt trong tổng duyệt.</p>
+    <p>Vũ trình bày phần 1–3, Tuấn phần 4 và 7, Trung phần 5–6. Phần 1–3 dự kiến lần lượt 1:20, 1:05 và 2:05. Phần 5 khoảng 3 phút, phần 6 khoảng 2 phút 30 giây.</p>
     <p class="sources">Nguồn <a href="presentation-outline.md">Khung thuyết trình</a></p>
   </aside>
 </section>
@@ -691,7 +620,7 @@
       <li><a href="#agent-graph"><span class="agenda-number">04</span><span>AI Agent, RAG và cơ chế an toàn</span></a></li>
       <li><a href="#cloud-dich"><span class="agenda-number">05</span><span>Kiến trúc Cloud, tải và chi phí</span></a></li>
       <li><a href="#nghiem-thu"><span class="agenda-number">06</span><span>Kết quả, kiểm thử và đánh giá</span></a></li>
-      <li><a href="#mvp-limits"><span class="agenda-number">07</span><span>Giới hạn, hướng phát triển và kết luận</span></a></li>
+      <li><a href="#mvp-limits"><span class="agenda-number">07</span><span>Giới hạn và hướng phát triển</span></a></li>
     </ol>
   </div>
 </section>
@@ -1057,7 +986,7 @@
   <aside class="notes" hidden>
     <p>Tiếp theo, em nói rõ hơn về tầng dữ liệu ở dưới sơ đồ vừa rồi. Nhóm em dùng PostgreSQL 16+ với pgvector để lưu dữ liệu ứng dụng và Object Storage để lưu PDF gốc.</p>
     <p><em>Chỉ lần lượt ba hàng trong bảng.</em> 35 bảng được chia theo nhiệm vụ. Schema business có 24 bảng lưu hồ sơ, hợp đồng, hội thoại, Ticket và dữ liệu điều phối của Core. Schema rag có một bảng chứa đoạn tài liệu, metadata nguồn và vector tìm kiếm. Mười bảng trong agent_runtime lưu trạng thái của Agent, trong đó checkpoint là mốc để khôi phục khi một lượt bị gián đoạn.</p>
-    <p><em>Chỉ khối PDF gốc ở cuối slide.</em> PDF được giữ theo từng phiên bản và có checksum để đối chiếu tệp. Khi khách hàng bấm vào nguồn trích dẫn, Core kiểm tra quyền và phiên bản tài liệu rồi cấp đường dẫn có thời hạn. Khách có thể mở đúng bản PDF và đúng trang Agent đã dẫn.</p>
+    <p><em>Chỉ khối PDF gốc ở cuối slide.</em> PDF lưu trên MinIO ở local và S3 chặn truy cập công khai trên AWS. Tệp được giữ theo phiên bản và có checksum. Khi khách bấm nguồn trích dẫn, Core kiểm quyền và cấp đường dẫn có thời hạn tới đúng bản PDF.</p>
     <p>Đến đây, mình đã thấy Core cấp phạm vi tra cứu và Agent lấy bằng chứng từ tầng dữ liệu. Vậy Agent chọn đoạn nào và dùng nó để trả lời ra sao? Em xin chuyển sang bạn Tuấn để trình bày phần Agent và RAG.</p>
     <p class="sources">Nguồn <a href="../specifications/Data_Model.md">Data Model</a> · <a href="../specifications/ADRs.md#4-adr--data--integration-view">ADR-DATA-001 và ADR-DATA-002</a> · <a href="../architecture/overview.md">Kiến trúc nền</a></p>
   </aside>
@@ -1107,7 +1036,7 @@
       <article class="agent-node agent-tools">
         <div class="agent-tools-head"><h3>Execute tools</h3><p>Thực thi trong phạm vi được cấp.</p></div>
         <ul class="agent-tool-list">
-          <li>Danh mục sản phẩm</li><li>Thông tin hợp đồng</li><li>Public RAG</li><li>Private RAG</li>
+          <li><code>list_contracts</code></li><li><code>get_contract_overview</code></li><li>Public RAG</li><li>Private RAG</li>
         </ul>
       </article>
       <p class="agent-mobile-route" aria-hidden="true">↓ Agent chuyển câu trả lời hoặc câu hỏi làm rõ đến Finalize</p>
@@ -1122,7 +1051,7 @@
   </div>
   <aside class="notes" hidden>
     <p><strong>Tuấn · Phần 4 · Thời lượng chờ chốt.</strong> Prepare nạp trạng thái và lịch sử đến tin đang xử lý. Khi cần dữ liệu, Agent gọi một tool logic rồi đánh giá lại. Số lần gọi model theo nhánh và ngân sách. Finalize có thể trả về Agent để sửa đầu ra tối đa một lần khi còn điều kiện.</p>
-    <p>Agent có thể đọc danh mục sản phẩm đang hoạt động, dùng <code>list_contracts</code> hoặc <code>get_contract_overview</code>, hay truy xuất Public RAG và Private RAG. Hai tool RAG trả bằng chứng để Agent tổng hợp. Luồng khôi phục giữ tiến trình và phần ngân sách đã dùng của lượt.</p>
+    <p>Model có bốn công cụ: <code>list_contracts</code>, <code>get_contract_overview</code>, <code>retrieve_public</code> và <code>retrieve_private</code>. Khi khách hỏi danh mục đang hoạt động, Agent có nhánh riêng đọc danh mục qua Core. Hai tool RAG trả bằng chứng để Agent tổng hợp. Luồng khôi phục giữ tiến trình và ngân sách đã dùng. Finalize che PII ở đầu ra trước khi lưu kết quả.</p>
     <p class="sources">Nguồn <a href="../specifications/Agent_Design.md#initial-agent-graph">Agent Design / Khung graph</a> · <a href="../specifications/Agent_Design.md#checkpoint-write-ownership">Quyền ghi checkpoint</a></p>
   </aside>
 </section>
@@ -1273,7 +1202,7 @@
     </figure>
     <div class="cols-3 ticket-delivery-steps">
       <article class="panel"><h3>Core lưu giao dịch</h3><p>Kiểm xác nhận và chống trùng. Ghi Ticket <code>OPEN</code> cùng Outbox.</p></article>
-      <article class="panel"><h3>Outbox phát thông báo</h3><p>Sau commit, Staff phụ trách nhận thông báo in-app và email theo luồng thông báo.</p></article>
+      <article class="panel"><h3>Outbox phát thông báo</h3><p>Sau commit, Staff phụ trách nhận thông báo trong ứng dụng.</p></article>
       <article class="panel"><h3>Staff mở và tiếp nhận</h3><p>Đọc tóm tắt đã duyệt theo quyền. Khi tiếp nhận, Ticket chuyển <code>IN_PROGRESS</code>.</p></article>
     </div>
     <div class="ticket-delivery-foot">
@@ -1287,6 +1216,47 @@
     <p class="sources">Nguồn <a href="../specifications/Requirement.md#2-uc-005-đề-xuất-và-xác-nhận-tạo-ticket-hỗ-trợ">SRS / UC-005</a> · <a href="../ui/staff/plans/tickets/03-accept-command.md">Staff tiếp nhận Ticket</a> · <a href="../ui/staff/plans/tickets/05-notification-events.md">Sự kiện và thông báo</a> · <a href="../ui/staff/plans/inbox/00-inbox-spec.md">Staff Inbox</a></p>
   </aside>
 </section>
+
+<section class="slide" id="che-pii-online" data-part="4" data-title="Che PII trong luồng online">
+  <header class="slide-head">
+    <p class="eyebrow">04 / BẢO VỆ DỮ LIỆU</p>
+    <h2>Che PII trong luồng Agent và Ticket</h2>
+    <p class="deck">Bộ lọc bằng mã nhận diện các mẫu thông tin định danh tiếng Việt trong luồng online.</p>
+  </header>
+  <div class="content stack">
+    <div class="flow" aria-label="Agent che PII trước Gemini và tại Finalize. Nếu có đề xuất Ticket, Core che lại phần tóm tắt trước khi lưu TicketDraft.">
+      <article class="node"><p class="label">Agent · Đầu vào</p><h3>Trước khi gọi Gemini</h3><p>Che PII trong tin nhắn, lịch sử, trích đoạn Private và truy vấn embedding.</p></article>
+      <article class="node"><p class="label">Agent · Đầu ra</p><h3>Tại Finalize</h3><p>Che câu trả lời, tóm tắt Ticket và nội dung đề xuất chuyển Staff trước khi lưu kết quả.</p></article>
+      <article class="node tint"><p class="label">Core · Khi có đề xuất Ticket</p><h3>Trước khi lưu TicketDraft</h3><p>Lọc lại cả sáu nhóm tóm tắt mà Agent gửi trước khi lưu bản nháp.</p></article>
+    </div>
+    <div class="cols-2" aria-label="Các trường được che và ngữ cảnh được giữ">
+      <div class="panel pii-example">
+        <p class="label">Các trường được che</p>
+        <ul>
+          <li>Email và số điện thoại Việt Nam</li>
+          <li>CCCD, CMND, hộ chiếu và mã giấy tờ</li>
+          <li>Số tài khoản ngân hàng và số thẻ</li>
+          <li>Mật khẩu, OTP và PIN</li>
+          <li>Ngày sinh và địa chỉ chi tiết khi nhận diện được theo ngữ cảnh</li>
+        </ul>
+      </div>
+      <div class="panel pii-example">
+        <p class="label">Giữ ngữ cảnh để rà soát quyền lợi</p>
+        <ul>
+          <li>Mã và ngày hợp đồng, số tiền, phí và tỷ lệ</li>
+          <li>Nội dung trao đổi về bệnh lý và nằm viện để đối chiếu quyền lợi, điều kiện và loại trừ</li>
+          <li>Điều khoản trong tài liệu Public</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <aside class="notes" hidden>
+    <p>Bộ lọc xác định được bổ sung ngày 04/12/2026 bên cạnh sáu quy tắc prompt. Trước Gemini, Agent che PII ở ngữ cảnh gửi model sinh, dữ liệu tóm tắt và truy vấn embedding. Nhánh keyword bỏ PII khỏi truy vấn FTS. Số thẻ kiểm theo Luhn. Trong câu có cả số điện thoại và thông tin bệnh lý, Agent che số điện thoại và giữ nội dung bệnh lý để đối chiếu điều khoản.</p>
+    <p>Finalize che nội dung tự do trong câu trả lời và các đề xuất. Core lọc lại tóm tắt trước khi tạo TicketDraft. Tên trên hợp đồng được giữ theo giả định demo. Bộ lọc đã có kiểm thử với dữ liệu giả lập. Phần Private lập chỉ mục offline và nghiệm thu end-to-end với Gemini thật còn cần hoàn thiện.</p>
+    <p class="sources">Nguồn <a href="../specifications/Agent_Design.md#customer-data-redaction">Thiết kế che PII</a> · <a href="../../apps/agent/src/life_agent/graph.py">Finalize</a> · <a href="../../apps/core/src/tickets/agent-ticket-proposal.ts">Chốt chặn TicketDraft</a></p>
+  </aside>
+</section>
+
 <section class="slide" id="cloud-dich" data-part="5" data-title="Kiến trúc Cloud đích">
   <header class="slide-head">
     <p class="eyebrow">05 / CLOUD &amp; TẢI</p>
@@ -1307,7 +1277,7 @@
       </article>
       <article class="panel">
         <h3>Thông báo bất đồng bộ</h3>
-        <p>Sau commit, Outbox đẩy qua Broker (retry/DLQ) tới Worker để báo in-app và gửi SMTP/SES.</p>
+        <p>Sau commit, Outbox đẩy qua broker có retry/DLQ tới Worker để phát thông báo trong ứng dụng.</p>
       </article>
       <article class="panel">
         <h3>Bảo mật &amp; Giám sát</h3>
@@ -1332,7 +1302,7 @@
   <div class="content stack">
     <div class="flow" aria-label="Trình duyệt tới EC2 App và EC2 Agent">
       <div class="node"><b>Trình duyệt</b><p>Tên miền · HTTPS/WSS</p></div>
-      <div class="node"><b>EC2 App</b><p>Nginx + Let’s Encrypt<br>Web · Core · Redis · Worker · MailHog</p></div>
+      <div class="node"><b>EC2 App</b><p>Nginx + Let’s Encrypt<br>Web · Core · Redis · Worker</p></div>
       <div class="node"><b>EC2 Agent</b><p>IP riêng trong VPC<br>HTTP ký HMAC hai chiều</p></div>
     </div>
     <div class="cols-3">
@@ -1341,17 +1311,17 @@
         <p>PostgreSQL/pgvector qua TLS. S3 giữ PDF và bản sao lưu. Đã thử phục hồi RDS từ snapshot.</p>
       </article>
       <article class="panel">
-        <h3>Redis + MailHog</h3>
-        <p>Broker và pub/sub cho Outbox. Worker gửi thông báo in-app realtime và email SMTP thử nghiệm.</p>
+        <h3>Redis và Outbox</h3>
+        <p>Redis hỗ trợ broker và pub/sub. Worker xử lý thông báo trong ứng dụng.</p>
       </article>
       <article class="panel">
         <h3>Triển khai &amp; giám sát</h3>
-        <p>GitHub Actions, secrets cấu hình, CloudWatch Alarm, SNS email và AWS Budgets.</p>
+        <p>GitHub Actions, secrets cấu hình, CloudWatch Alarm qua SNS và AWS Budgets.</p>
       </article>
     </div>
   </div>
   <aside class="notes" hidden>
-    <p>Slide 2 (~0:45): Thực tế trên AWS tách thành 2 EC2. EC2-App chạy Nginx TLS/WSS, Web, Core, Redis pub/sub, Outbox Worker và MailHog. EC2-Agent chạy LangGraph + retrieval ở IP riêng trong VPC, xác thực hai chiều bằng HMAC LI-HMAC-SHA256-v1, đã cập nhật cấu hình Agent (b6a039a) dùng Gemini 3.5 Flash-Lite với thinking level medium.</p>
+    <p>Thực tế trên AWS tách thành 2 EC2. EC2-App chạy Nginx TLS/WSS, Web, Core, Redis pub/sub và Outbox Worker. EC2-Agent chạy LangGraph + retrieval ở IP riêng trong VPC, xác thực hai chiều bằng HMAC LI-HMAC-SHA256-v1. Cấu hình Agent b6a039a dùng Gemini 3.5 Flash-Lite với thinking level medium.</p>
     <p>RDS (business, rag, agent_runtime) kết nối qua TLS; S3 bật Block Public Access và trả PDF bằng Presigned URL. Hệ thống đã cấu hình GitHub Actions CD, CloudWatch Alarm qua SNS, AWS Budgets và kiểm thử phục hồi RDS từ snapshot lên môi trường riêng.</p>
     <p class="sources">Nguồn <a href="../operations/deploy-ec2-guide.md#11-triển-khai-tách-dịch-vụ-demo-20-2-ec2--aws-rds--aws-s3--https">Hướng dẫn EC2, mục 11</a> · <a href="../README.md#nhóm-app--infra">Tổng hợp hạ tầng Demo 2.0</a></p>
   </aside>
@@ -1407,14 +1377,14 @@
       <article class="panel">
         <h3>Hai kịch bản ngân sách</h3>
         <p><strong>Workload W.</strong> Chi phí AWS và API model/embedding tăng theo lưu lượng và quota thực tế.</p>
-        <p><strong>Academic Deployment D.</strong> Hạ tầng demo: 2 EC2 + EBS/IP ~20–45 USD, RDS ~15–20 USD, S3/CloudWatch &lt;1 USD/tháng, cộng phí API thực dùng.</p>
+        <p><strong>Academic Deployment D.</strong> Ước tính hạ tầng 35–66 USD/tháng nếu chạy 24/7, cộng phí Gemini API theo lượng dùng.</p>
       </article>
     </div>
     <p class="callout">Đơn giá cấu hình 03/12 cho Gemini 3.5 Flash-Lite: 0,30 USD / 1M input · 2,50 USD / 1M output (gồm thinking tokens).</p>
   </div>
   <aside class="notes" hidden>
     <p>Slide 4 (~0:45): Phần token ước lượng theo 30 ngày kèm 10% retry; chi phí embedding tính riêng. Giá 0,30 / 2,50 USD mỗi triệu token là đơn giá cấu hình 03/12 ở Standard Paid Tier cho Gemini 3.5 Flash-Lite (output đã gồm thinking tokens).</p>
-    <p>Nhóm tách hai kịch bản ngân sách: Academic D giữ hạ tầng gọn (~35–66 USD/tháng nếu bật 24/7, thực tế có thể giảm nhờ Free Tier và tắt EC2/RDS ngoài giờ test), còn Workload W mở rộng theo số lượng người dùng và lượng token thực tế từng giai đoạn.</p>
+    <p>Dự toán hạ tầng Academic D gồm 2 EC2 và EBS/IP khoảng 20–45 USD, RDS Single-AZ khoảng 15–20 USD và S3/CloudWatch dưới 1 USD mỗi tháng. Số tiền này phụ thuộc cấu hình và giờ chạy. Workload W tính theo lưu lượng, quota và lượng token thực tế.</p>
     <p class="sources">Nguồn <a href="../specifications/Workload_Analysis.md#8-ước-tính-chi-phí-model">Workload Analysis, mục 8</a> · <a href="../operations/deploy-ec2-guide.md#114-sơ-đồ-aws-thực-tế-kết-quả-đo-tải--dự-toán-chi-phí-demo-20">Dự toán Demo 2.0</a> · <a href="../../apps/agent/evaluation/trial-config.json">Cấu hình thử nghiệm</a></p>
   </aside>
 </section>
@@ -1439,35 +1409,37 @@
     </div>
   </div>
   <aside class="notes" hidden>
-    <p>Trung · Phần 6 (dự kiến ~2:30). Slide 5 (~0:50): Hệ thống đạt 10/10 FR Must, 2/2 FR Should (FR-011 Lịch sử hội thoại và FR-013 Thông báo qua Notification Center + Outbox + SMTP) và 8/8 nhóm NFR.</p>
+    <p>Trung · Phần 6 (dự kiến ~2:30). Hệ thống đạt 10/10 FR Must, 2/2 FR Should (FR-011 Lịch sử hội thoại và FR-013 Thông báo trong ứng dụng) và 8/8 nhóm NFR.</p>
     <p>Trên Cloud đã kiểm chứng thực tế: tải PDF Private khớp SHA-256 (1.133.829 bytes) và chặn 404 ngoài quyền; Staff Takeover chặn AI ghi đè muộn; Ticket idempotency trả replay khi trùng key và 409 khi sửa payload; Outbox thử lỗi retry/DLQ; RDS snapshot restore thành công. Bộ kiểm tự động kèm theo gồm Core 50 ca, Gateway 8/8, Agent 269 ca (306 ca với PostgreSQL cô lập) và Chromium 7 ca đích (51/68 ca mở rộng).</p>
+    <p>Telemetry AWS RDS ngày 02/12 ghi 34 lượt AI hoàn tất (30 Customer Support, 4 Staff Copilot), trung bình 5,01 giây, p95 7,35 giây, 62 lần gọi model và 265.458 token. Đây là mốc vận hành Cloud của bản tổng duyệt. Slide AI/RAG trình bày riêng phép đo local của M1.</p>
     <p class="sources">Nguồn <a href="../agent/done/agent-quality-review.md#tổng-duyệt-demo-20-trên-cloud-02122026">Tổng duyệt Cloud ngày 02/12</a> · <a href="../README.md#hai-nhóm-cùng-nghiệm-thu-và-bàn-giao">Nghiệm thu và bàn giao</a> · <a href="../specifications/Requirement.md">SRS</a></p>
   </aside>
 </section>
 
 <section class="slide" id="ket-qua-ai" data-part="6" data-title="Đánh giá AI và RAG">
   <header class="slide-head">
-    <p class="eyebrow">06 / KẾT QUẢ CLOUD</p>
-    <h2>34 lượt AI hoàn tất, p95 gộp 7,35 giây</h2>
-    <p class="deck">Số liệu vận hành trên AWS RDS (02/12) và đánh giá chất lượng cấu hình chốt (b6a039a).</p>
+    <p class="eyebrow">06 / KIỂM THỬ VÀ ĐÁNH GIÁ</p>
+    <h2>Kết quả AI và RAG với cấu hình M1</h2>
+    <p class="deck">Gemini 3.5 Flash-Lite với <code>thinking = medium</code> và Gemini Embedding 2 (1.536 chiều).</p>
   </header>
   <div class="content stack">
-    <table class="matrix" aria-label="Số liệu AI Demo 2.0 ngày 02/12">
-      <thead><tr><th scope="col">Luồng</th><th scope="col">Hoàn tất</th><th scope="col">Lỗi</th><th scope="col">TB / p95</th><th scope="col">Model calls</th><th scope="col">Tokens</th></tr></thead>
+    <div class="cols-3">
+      <article class="panel"><p class="label">Private RAG · Độ phủ nguồn</p><strong class="metric">8/8</strong><p>Tìm đủ nguồn kỳ vọng trong cả 8 lượt (100%).</p></article>
+      <article class="panel"><p class="label">Public RAG · Recall@8</p><strong class="metric">81,94%</strong><p>Độ phủ điều khoản kỳ vọng trong 8 kết quả đầu, đo trên 36 ca Public.</p></article>
+      <article class="panel"><p class="label">Private RAG · Quyền và phiên bản</p><strong class="metric">0/8</strong><p>Lượt vi phạm phạm vi truy xuất hoặc sai phiên bản tài liệu.</p></article>
+    </div>
+    <table class="matrix" aria-label="Độ trễ, số lần gọi model và lỗi của M1 trên Private RAG">
+      <thead><tr><th scope="col">Độ trễ Core TB / p95</th><th scope="col">Gọi model / lượt hoàn tất</th><th scope="col">Lỗi / timeout</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Customer Support</th><td>30</td><td>3</td><td>5,12 / 7,35 giây</td><td>56</td><td>251.515</td></tr>
-        <tr><th scope="row">Staff Copilot</th><td>4</td><td>1</td><td>4,19 / 5,25 giây</td><td>6</td><td>13.943</td></tr>
+        <tr><td><strong>17,80 / 30,98 giây</strong></td><td>2,86</td><td>1/8 (12,5%)</td></tr>
       </tbody>
     </table>
-    <div class="cols-2">
-      <article class="panel"><h3>Bằng chứng RAG trên Cloud</h3><p>13 tài liệu Public (1.165 đoạn) &amp; HĐ Private 65 trang (267 đoạn). Mở trích dẫn đúng trang PDF gốc trên S3.</p></article>
-      <article class="panel"><h3>Chất lượng cấu hình chốt (b6a039a)</h3><p><code>Gemini 3.5 Flash-Lite</code> + <code>Embedding-2</code> (1.536d). Retrieval 36 ca: <code>recall@8 = 0,8194</code>. E2E 4-lượt: <strong>14/16</strong> đạt (87,5%), trích dẫn đúng <strong>100%</strong>.</p></article>
-    </div>
+    <p class="callout">M1 lấy tối đa 8 đoạn và 16.000 ký tự bằng chứng. Các số trong bảng đo trên 2 hội thoại × 4 lượt Private RAG.</p>
   </div>
   <aside class="notes" hidden>
-    <p>Slide 6 (~0:50): Bảng trên ghi nhận 34 lượt AI hoàn tất trên AWS RDS ngày 02/12 (trung bình 5,01s, p95 7,35s, 62 model calls, 265.458 token). Ba lỗi Customer xảy ra trước khi vá model.py và một lỗi Copilot thoáng qua đã thử lại thành công.</p>
-    <p>Bên dưới tách rõ đánh giá chất lượng trên cấu hình chốt b6a039a (thinking_level medium): Retrieval đạt recall@8 = 0,8194, ndcg@8 = 0,6508, MRR = 0,5945 trên 36 ca Public; E2E 16 lượt nhiều lượt trên DEMO-HTHP-0001 đạt 14/16 (93,3% lượt xong), 100% đúng trang PDF gốc và 0 sai phạm quyền/phiên bản. Sau cập nhật b6a039a, nút trích dẫn p. N đã mở trực tiếp đúng trang PDF Private trên web live.</p>
-    <p class="sources">Nguồn <a href="../agent/done/agent-quality-review.md#tổng-duyệt-demo-20-trên-cloud-02122026">Tổng duyệt Cloud</a> · <a href="../agent/experiment-parameters.md">Thông số thực nghiệm Agent</a> · <a href="../operations/deploy-ec2-guide.md#114-sơ-đồ-aws-thực-tế-kết-quả-đo-tải--dự-toán-chi-phí-demo-20">Số đo Demo 2.0</a></p>
+    <p>Đợt Private RAG Vòng 3 dùng <code>DEMO-HTHP-0001</code>. Retrieval tìm đủ nguồn ở cả 8 lượt. Khi chấm câu trả lời theo rubric chặt, 6/7 lượt hoàn tất đạt. Một lượt lỗi do Gemini trả 503 hai lần liên tiếp. Số TB/p95 đo ở Core lấy từ phần đo riêng M1 trong bản kịch bản tổng hợp trước. Đợt đo diễn ra trước cập nhật bộ lọc PII ngày 04/12.</p>
+    <p>Kết quả Public đo ở tầng retrieval với <code>fts_normalization = 1</code>, đạt nDCG@8 = 0,6508 và MRR = 0,5945. Bộ kiểm tra Chromium đạt 7/7 ca đích về tiến độ lượt, mở trang PDF, reload và reconnect.</p>
+    <p class="sources">Nguồn <a href="../agent/experiment-parameters.md#experiment-results-2026-12-03">Thực nghiệm M1 và đánh giá Public Retrieval</a> · <a href="presentation-outline.md">Kịch bản / Đánh giá chất lượng AI và RAG</a></p>
   </aside>
 </section>
 
@@ -1488,12 +1460,12 @@
     </table>
     <div class="cols-2">
       <article class="panel"><h3>HTTPS gateway</h3><p><code>/gateway-health</code> đạt 50/50 request, 10 luồng, 0 lỗi, trung bình 740,7 ms và p95 926,2 ms.</p></article>
-      <article class="panel"><h3>Thông báo &amp; Outbox</h3><p>Đã kiểm luồng <code>Outbox → Worker → Redis pub/sub → WSS</code> + SMTP. Đo dưới Workload W là bước tiếp theo.</p></article>
+      <article class="panel"><h3>Thông báo trong ứng dụng</h3><p>Đã kiểm luồng <code>Outbox → Worker → Redis pub/sub → WSS</code>. Mục tiêu ≤ 5 giây dưới Workload W còn cần đo.</p></article>
     </div>
   </div>
   <aside class="notes" hidden>
     <p>Slide 7 (~0:50): Toàn bộ 300 request nghiệp vụ qua 3 mức đồng thời 10/25/50 đều thành công 100%, p95 cao nhất 1.191,7 ms — đạt mục tiêu NFR-004 (≤ 2 giây, không tính thời gian LLM và tải PDF). Endpoint /gateway-health kiểm tra riêng qua TLS đạt 50/50, p95 926,2 ms.</p>
-    <p>Luồng Outbox → Worker → Redis pub/sub → WebSocket + SMTP đã chạy ổn định khi tạo Ticket và AI reply; nhóm ghi nhận trung thực đây là benchmark mức demo, phần đo tải sâu ở quy mô P3 và độ trễ thông báo ≤ 5s dưới Workload W thuộc lộ trình nâng cấp tiếp theo.</p>
+    <p>Đợt tổng duyệt đã kiểm luồng thông báo trong ứng dụng qua Outbox, Worker, Redis pub/sub và WebSocket. Độ trễ thông báo trong Workload W và benchmark quy mô P3 còn cần đo riêng.</p>
     <p class="sources">Nguồn <a href="../agent/done/agent-quality-review.md#tổng-duyệt-demo-20-trên-cloud-02122026">Tổng duyệt Cloud</a> · <a href="../specifications/Requirement.md#3-yêu-cầu-phi-chức-năng-non-functional-requirements">NFR-004, NFR-006</a> · <a href="../specifications/tiến%20độ%20project.md">Kế hoạch theo tuần</a></p>
   </aside>
 </section>
@@ -1508,8 +1480,8 @@
     <article class="panel">
       <h3>An toàn và bảo vệ PII</h3>
       <dl class="limit-details">
-        <div><dt>Đã có</dt><dd>Che thông tin liên hệ phía Staff. Agent áp dụng 6 quy tắc trong prompt.</dd></div>
-        <div class="limit-gap"><dt>Còn thiếu</dt><dd>Bộ lọc PII tự động bằng mã trước khi gửi dữ liệu sang API model bên ngoài.</dd></div>
+        <div><dt>Đã có</dt><dd>Che liên hệ phía Staff, 6 quy tắc prompt, lọc PII trong luồng online và chốt chặn TicketDraft.</dd></div>
+        <div class="limit-gap"><dt>Nhận diện nâng cao</dt><dd>Nhận diện tên và thông tin sức khỏe cá nhân trong văn bản tự do bằng ML/NER.</dd></div>
       </dl>
     </article>
     <article class="panel">
@@ -1521,62 +1493,56 @@
         <div><dt>Kiểm thử tải</dt><dd>Benchmark ở quy mô P3.</dd></div>
       </dl>
     </article>
+    <section class="panel limits-legal" aria-labelledby="mvp-legal-title">
+      <h3 id="mvp-legal-title">Tuân thủ pháp lý khi triển khai thực tế</h3>
+      <p>Bản demo chưa chứng minh đáp ứng đầy đủ các yêu cầu dưới đây khi vận hành với dữ liệu khách hàng thật.</p>
+      <ul class="cols-2 legal-items">
+        <li><strong>Luật Trí tuệ nhân tạo số 134/2025/QH15</strong>Cần xác định mức rủi ro của hệ thống trước khi đưa vào sử dụng thực tế.</li>
+        <li><strong>Nghị định số 356/2025/NĐ-CP về bảo vệ dữ liệu cá nhân</strong>Đánh giá tác động xử lý và chuyển dữ liệu xuyên biên giới khi thuộc diện áp dụng.</li>
+      </ul>
+    </section>
   </div>
   <aside class="notes" hidden>
-    <p>PII là thông tin nhận dạng cá nhân. Core che thông tin liên hệ phía Staff. Sáu quy tắc prompt hướng dẫn hành vi của Agent, còn lớp lọc PII tự động trước API model cần được bổ sung bằng mã.</p>
+    <p>PII là thông tin nhận dạng cá nhân. Bộ lọc xác định hiện bao phủ các điểm chạm online. Nhận diện nâng cao cần xét tên, địa chỉ và thông tin sức khỏe cá nhân trong văn bản tự do. NER là kỹ thuật nhận diện thực thể trong văn bản.</p>
     <p>RTO là thời gian mục tiêu khôi phục. RPO là khoảng mất dữ liệu tối đa chấp nhận được tính theo thời gian. Các mục tiêu này, Multi-AZ HA/DR, retention dài hạn và benchmark P3 nằm ngoài phạm vi nghiệm thu MVP.</p>
-    <p class="sources">Nguồn <a href="presentation-outline.md#phần-8-giới-hạn-hiện-tại-hướng-phát-triển--kết-luận">Kịch bản phần 8</a> · <a href="../specifications/Agent_Design.md#customer-data-redaction">Phạm vi bảo vệ dữ liệu</a> · <a href="../README.md#nhóm-app--infra">Nghiệm thu vận hành</a></p>
+    <p>Giao diện dùng nhãn AI Assistant để người dùng nhận biết tin nhắn do AI trả lời, liên quan yêu cầu minh bạch tại Điều 11 Luật Trí tuệ nhân tạo. Phần cần rà soát theo Điều 10 là mức rủi ro của hệ thống trong phạm vi triển khai thực tế.</p>
+    <p>Điều 4, 18 và 19 Nghị định 356/2025/NĐ-CP quy định danh mục dữ liệu nhạy cảm và hồ sơ đánh giá tác động. Khi dùng dữ liệu thật, cần xác định phạm vi xử lý thông tin sức khỏe và xem luồng gửi tới nhà cung cấp model có thuộc diện chuyển xuyên biên giới hay không.</p>
+    <p class="sources">Văn bản chính thức <a href="https://vanban.chinhphu.vn/?docid=216334&amp;pageid=27160">Luật Trí tuệ nhân tạo 134/2025/QH15</a> · <a href="https://vanban.chinhphu.vn/?docid=216387&amp;pageid=27160">Nghị định 356/2025/NĐ-CP quy định chi tiết một số điều và biện pháp thi hành Luật Bảo vệ dữ liệu cá nhân</a></p>
+    <p class="sources">Nguồn <a href="presentation-outline.md#phần-8-giới-hạn-hiện-tại-hướng-phát-triển--kết-luận">Kịch bản phần 8</a> · <a href="../specifications/Agent_Design.md#customer-data-redaction">Phạm vi bảo vệ dữ liệu</a> · <a href="../../apps/web/src/components/conversation-transcript.tsx">Nhãn AI trong hội thoại</a> · <a href="../README.md#nhóm-app--infra">Nghiệm thu vận hành</a></p>
   </aside>
 </section>
 
 <section class="slide" id="agent-roadmap" data-part="7" data-title="Lộ trình sau Demo 2.0">
   <header class="slide-head">
     <p class="eyebrow">07 / GIỚI HẠN &amp; HƯỚNG PHÁT TRIỂN</p>
-    <h2>Ba hướng sau Demo 2.0</h2>
-    <p class="deck">Nghiên cứu và mở rộng theo kết quả đo.</p>
+    <h2>Hai hướng sau Demo 2.0</h2>
   </header>
-  <div class="content roadmap-grid">
+  <div class="content cols-2 roadmap-grid">
     <article class="panel">
       <h3>Thử nghiệm GraphRAG</h3>
       <p class="roadmap-route">Điều khoản ↔ quyền lợi ↔ loại trừ · dẫn chiếu</p>
-      <p>Biểu diễn quan hệ trong văn bản và so sánh với Hybrid Retrieval trên cùng bộ câu hỏi.</p>
+      <p>Khi có yêu cầu cần truy vết quan hệ giữa điều khoản, so sánh định lượng với Hybrid Retrieval trước khi quyết định triển khai.</p>
     </article>
     <article class="panel">
-      <h3>Che PII bằng mã</h3>
-      <p class="roadmap-route">Dữ liệu đầu vào → nhận diện &amp; che → LLM / embedding</p>
-      <p>Thử cơ chế ẩn danh trước model và kiểm soát dữ liệu ghi vào log, checkpoint.</p>
-    </article>
-    <article class="panel">
-      <h3>Mở rộng hệ thống</h3>
-      <p class="roadmap-route">Managed Identity (IdP) · Copilot · quy trình corpus</p>
-      <p>Mở Copilot ngoài phạm vi một Customer, duyệt cập nhật tài liệu và tách RAG DB/Notification Worker khi có số đo tải.</p>
+      <h3>Tăng cường bảo vệ dữ liệu</h3>
+      <ul>
+        <li><strong>Nhận diện nâng cao.</strong> Dùng ML/NER để nhận diện tên và thông tin sức khỏe cá nhân trong văn bản tự do.</li>
+        <li><strong>Vận hành model.</strong> Ưu tiên tự vận hành model trên hạ tầng riêng.</li>
+      </ul>
     </article>
   </div>
   <aside class="notes" hidden>
-    <p>So sánh GraphRAG với Hybrid Retrieval về độ chính xác, nguồn trích dẫn, độ trễ và chi phí trước khi quyết định triển khai. Kiểm bộ lọc PII trên đầu vào, đầu ra và dữ liệu lưu bằng fixture giả lập. Các hạng mục này thuộc hướng phát triển sau Demo 2.0.</p>
-    <p class="sources">Nguồn <a href="presentation-outline.md#phần-8-giới-hạn-hiện-tại-hướng-phát-triển--kết-luận">Kịch bản phần 8</a> · <a href="../README.md#agent-30--nghiên-cứu-sau-demo-20">Nghiên cứu Agent 3.0</a> · <a href="../specifications/Workload_Analysis.md">Phân tích tải</a></p>
+    <p>So sánh GraphRAG với Hybrid Retrieval về độ chính xác, nguồn trích dẫn, độ trễ và chi phí khi có nhu cầu cụ thể.</p>
+    <p class="sources">Nguồn <a href="presentation-outline.md#phần-8-giới-hạn-hiện-tại-hướng-phát-triển--kết-luận">Kịch bản phần 8</a> · <a href="../README.md#agent-30--nghiên-cứu-sau-demo-20">Nghiên cứu Agent 3.0</a> · <a href="../specifications/Agent_Design.md#customer-data-redaction">Thiết kế che PII</a></p>
   </aside>
 </section>
 
-<section class="slide dark" id="closing" data-part="7" data-title="Tổng kết &amp; Q&amp;A">
-  <header class="slide-head">
-    <p class="eyebrow">07 / TỔNG KẾT</p>
-    <h2>Câu hỏi &amp; thảo luận</h2>
-    <p class="deck">Ba năng lực đã được kiểm chứng trong Demo 2.0.</p>
-  </header>
-  <div class="content closing-content">
-    <ul class="closing-proof">
-      <li><strong>Tra cứu đúng quyền và đúng nguồn</strong>Trích dẫn mở được trang PDF gốc.</li>
-      <li><strong>Staff tiếp quản đúng lúc</strong>Core chặn kết quả AI đến muộn.</li>
-      <li><strong>Ticket có xác nhận</strong>Customer xác nhận, Core chống trùng, Staff nhận thông báo.</li>
-    </ul>
-    <div class="outro-image" aria-hidden="true"><span class="closing-sheet"></span><span class="closing-sheet"></span><span class="closing-shield"></span></div>
+<section class="slide dark" id="thank-you" data-part="7" data-title="Thank you for listening" lang="en">
+  <div class="content thank-you-copy">
+    <h2>Thank you <span>for listening.</span></h2>
   </div>
-  <aside class="notes" hidden>
-    <p>Tuấn. Kết luận dẫn từ bằng chứng Cloud ngày 02/12/2026 và kiểm chứng luồng xuyên suốt. Mở phần Q&amp;A. Thời lượng phần 7 và Q&amp;A chờ chốt.</p>
-    <p class="sources">Nguồn <a href="../agent/done/agent-quality-review.md#tổng-duyệt-demo-20-trên-cloud-02122026">Kết quả tổng duyệt Cloud</a> · <a href="../README.md#hai-nhóm-cùng-nghiệm-thu-và-bàn-giao">Tổng kết bàn giao</a></p>
-  </aside>
 </section>
+
     </div>
   </main>
 
@@ -1625,8 +1591,8 @@
       ['Phạm vi MVP', 'Vũ', ''],
       ['Kiến trúc và ADR', 'Vũ', ''],
       ['Agent, RAG và an toàn', 'Tuấn', ''],
-      ['Cloud, tải và chi phí', 'Trung', ''],
-      ['Kiểm thử và đánh giá', 'Trung', ''],
+      ['Cloud, tải và chi phí', 'Trung', '3:00'],
+      ['Kiểm thử và đánh giá', 'Trung', '2:30'],
       ['Giới hạn và hướng phát triển', 'Tuấn', ''],
     ];
     let current = 0;
