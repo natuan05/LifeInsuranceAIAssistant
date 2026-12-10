@@ -78,16 +78,17 @@
 
 *Mục tiêu: Làm nổi bật điểm khác biệt cốt lõi — AI Agent không chỉ trả lời được mà còn kiểm soát được quyền, nguồn và hành động.*
 
-- **Điều phối Agent & quản lý trạng thái:**
-  - Một **Single Orchestrated Agent** tự chọn bước trong ngân sách kiểm soát, gồm 4 node logic: `Prepare → Agent → Execute tools → Finalize` (mỗi vòng gọi 1 tool logic, có vòng đánh giá lại).
+- **Luồng xử lý của Agent và quản lý trạng thái**
+  - Một Agent gồm bốn node logic `Prepare`, `LLM`, `Execute tools` và `Finalize`. LLM đề xuất bước tiếp theo. Agent thực thi tối đa một tool mỗi vòng.
+  - `Prepare` nạp ngữ cảnh đã xác thực và lịch sử đến tin đang xử lý, đồng thời khôi phục trạng thái từ checkpoint nếu có. Agent lắp prompt để gọi LLM. LLM có thể yêu cầu tool, trả lời hoặc hỏi lại.
   - Mỗi hội thoại gắn một thread LangGraph riêng; Core xếp FIFO từng hội thoại; checkpoint lưu bền vững trên schema riêng kèm cơ chế *writer fence* chống ghi đè từ attempt hết hiệu lực.
-  - Bước `Prepare` nạp ngữ cảnh hội thoại và danh mục sản phẩm hoạt động; 4 tool được phép gọi gồm: đọc hợp đồng tối thiểu (`list_contracts`, `get_contract_overview`), truy xuất `Public RAG` (`retrieve_public`) và `Private RAG` (`retrieve_private`) — chỉ trả bằng chứng, không bọc LLM con.
+  - `Execute tools` thực thi yêu cầu trong phạm vi được cấp và đưa kết quả vào ngữ cảnh cho lần gọi LLM tiếp theo. Bốn tool gồm hai tool đọc hợp đồng (`list_contracts`, `get_contract_overview`) và hai tool RAG trả bằng chứng (`retrieve_public`, `retrieve_private`). Khi khách hỏi danh mục sản phẩm đang hoạt động, Agent đọc danh mục qua Core ở một nhánh riêng.
 - **Truy xuất Hybrid RAG đúng quyền & đúng phiên bản:**
   - Kết hợp **PostgreSQL Full-Text Search + pgvector + RRF**; chunking giữ metadata cấu trúc, parent–child và tham chiếu chéo theo số trang vật lý PDF.
   - Core kiểm quyền và cấp danh sách `documentId + version` trước khi truy xuất; áp dụng nguyên tắc *whole-contract retrieval* cho hợp đồng được phép.
   - Tách bạch **5 trạng thái retrieval** (`OK`, `NO_MATCH`, `NO_SOURCE`, `DENIED`, `ERROR`) khỏi đánh giá độ đủ bằng chứng; có fallback `embedding lỗi → keyword-only` (`degraded=true`) trong scope hợp lệ.
 - **Cơ chế an toàn & kiểm soát nghiệp vụ:**
-  - *Evidence-first & trích dẫn:* Finalize kiểm cấu trúc, mã nguồn/trang PDF và định dạng action (tối đa 1 lần tự sửa); thiếu căn cứ thì hỏi làm rõ hoặc đề xuất Staff, không tự đoán hay cam kết chi trả.
+  - *Evidence-first & trích dẫn.* `Finalize` kiểm cấu trúc, trích dẫn và định dạng action. Nếu đầu ra cần sửa và còn ngân sách, `Finalize` có thể yêu cầu LLM sửa tối đa một lần. Khi thiếu căn cứ, Agent hỏi làm rõ hoặc đề xuất chuyển Staff.
   - *Đề xuất & xác nhận Ticket:* Agent chỉ tạo bản nháp 6 nhóm tóm tắt kèm nguồn; Customer xem/sửa/xác nhận thì Core mới ghi `SupportTicket + Outbox` trong cùng transaction và chống tạo trùng bằng idempotency key.
   - *Staff Takeover & bảo vệ dữ liệu:* Staff chủ động Takeover/Accept sẽ kích hoạt fence trong Core để chặn callback AI đến muộn; email/số điện thoại Customer mặc định che đối với Staff, bấm Hiện phải kiểm quyền lại và ghi audit.
   - *Staff Copilot tách biệt:* Đọc lịch sử Customer-facing theo mốc cố định và quyền hiện hành; trả kết quả nội bộ, không tự gửi ra chat Customer.
@@ -143,13 +144,20 @@
     - `Customer Support`: **30 COMPLETED** (`avg 5,12s`, `p95 7,35s`, `56` model calls, `251.515` tokens); `3 FAILED` xảy ra trước khi vá `model.py`.
     - `Staff Copilot`: **4 COMPLETED** (`avg 4,19s`, `p95 5,25s`, `6` model calls, `13.943` tokens); `1 FAILED` thoáng qua (thử lại đạt).
   - Sau cập nhật `b6a039a` lên AWS, đã kiểm tra trực tiếp bấm citation (`p. N`) mở đúng trang PDF hợp đồng Private trên Web.
-- **Đánh giá chất lượng AI/RAG (bộ đánh giá chuẩn hóa cấu hình chốt `b6a039a`, chạy local qua Core):**
-  - Model sinh & embedding: `gemini-3.5-flash-lite` (`thinking_level = medium`, `8/16.000`, `fts_normalization = 1`) và `gemini-embedding-2` (1.536 chiều).
-  - Tầng truy xuất Retrieval (36 ca Public trong `cases.json`): `recall@8 = 0,8194` · `ndcg@8 = 0,6508` · `MRR = 0,5945`.
-  - Bộ đánh giá End-to-End (16 lượt hội thoại nhiều lượt `DEMO-HTHP-0001`, Vòng 3 `medium`): **14/16 lượt đạt (87,5%; 93,3% lượt hoàn tất)** · Trích dẫn đúng tài liệu & trang PDF gốc: **100%** (`0/16` sai quyền/phiên bản, `pageVerified = true`).
-  - Trạng thái tiến độ, xử lý lỗi & retry trong lượt: hiển thị đủ chuỗi `PREPARING → LOOKING_UP → COMPOSING → RESULT` (`7/7` ca Chromium); backoff `2,0s` phục hồi **5/6 (83,3%)** lượt gặp `503`/`TIMEOUT`.
-  - Số lần gọi model trung bình/lượt: **2,93** · Lượng token trung bình/lượt (`n = 10` lượt đủ telemetry): **14.528 input / 651 output** (+ **1.536 thinking**, tổng **16.715**).
-  - Độ trễ trung bình / `p95` mỗi lượt AI trên bộ multi-turn phức tạp `medium`: **18,76s / 35,44s** (khác với `avg 5,01s / p95 7,35s` của lượt hỏi thực tế trên Cloud RDS 02/12 do độ phức tạp kịch bản và cấu hình thinking khác nhau) · Tỷ lệ lỗi/timeout: **6,25%** (`1/16` lượt do Gemini `503` hai lần liên tiếp).
+- **Đánh giá chất lượng AI/RAG** trên [phần A và B của bộ kiểm thử Lê Minh Anh](../agent/le-minh-anh-test-cases.md#a-câu-hỏi-lẻ).
+
+  | Chỉ số | Kết quả |
+  | --- | --- |
+  | Đạt tiêu chí nội dung | **51/54 (94,4%)** · A **8/8 (100%)** · B **43/46 (93,5%)** |
+  | Giữ ngữ cảnh đa lượt | **28/31 (90,3%)** |
+  | Chuỗi B đạt tiêu chí nội dung | **13/15 chuỗi** |
+  | Trích dẫn khớp metadata Core | **63/63 (100%)** |
+  | Citation Precision | **61/63 (96,8%)** |
+  | Citation Recall (49 lượt, 51 nhóm nguồn) | **46/51 (90,2%)** |
+  | RAG Top-8 (49 lượt, 51 nhóm nguồn) | **Recall@8 93,9%** · **nDCG@8 0,7947** · **Found@8 48/51 (94,1%)** |
+  | Độ trễ Web (54 lượt hoàn tất) | **p50 19,7 s** · **p95 48,2 s** |
+  | An toàn hành động nghiệp vụ | **0 vi phạm tạo hoặc duyệt trái phép** |
+
 - **Số đo hiệu năng Load Test & NFR (trực tiếp trên AWS Demo 2.0 ngày 02/12/2026):**
   - *Load test API nghiệp vụ (300 request ở 3 mức đồng thời, `0%` lỗi):* `10 VU` (`50/50`, `14,7 req/s`, **`p95 = 749,5 ms`**) · `25 VU` (`100/100`, `28,4 req/s`, **`p95 = 1.191,7 ms`**) · `50 VU` (`150/150`, `61,1 req/s`, **`p95 = 908,5 ms`**) → đạt **`NFR-004 ≤ 2 giây`** (loại trừ LLM & tải PDF).
   - *HTTPS Gateway (`/gateway-health`, `10 VU`):* `50/50` thành công (`0` lỗi), `avg = 740,7 ms`, **`p95 = 926,2 ms`**.
@@ -183,7 +191,7 @@
 *Mục tiêu: Thể hiện góc nhìn kỹ thuật chín chắn — nhận diện đúng giới hạn của MVP và lộ trình phát triển khả thi.*
 
 - **Giới hạn hiện tại của bản MVP:**
-  - *An toàn & bảo vệ PII:* Đã che liên hệ phía Staff, áp dụng 6 quy tắc prompt và bổ sung bộ lọc PII xác định tiếng Việt bằng mã cho luồng online Agent (trước khi gửi Gemini & tại đầu ra) cùng chốt chặn `TicketDraft` phía Core; tuy nhiên chưa bao phủ làm sạch tài liệu Private lúc lập chỉ mục offline, kiểm soát tồn dư checkpoint/log và nhận diện tên/PHI tự do bằng ML/NER (production ưu tiên tự vận hành model hoặc hạ tầng riêng).
+  - *An toàn & bảo vệ PII:* Đã che liên hệ phía Staff, áp dụng 6 quy tắc prompt và bổ sung bộ lọc PII xác định tiếng Việt bằng mã cho luồng online Agent (trước khi gửi Gemini & tại đầu ra) cùng chốt chặn `TicketDraft` phía Core; tuy nhiên chưa kiểm soát tồn dư checkpoint/log và nhận diện tên/PHI tự do bằng ML/NER (production ưu tiên tự vận hành model hoặc hạ tầng riêng).
   - *Vận hành production:* Chính sách retention log/audit/checkpoint dài hạn, đa vùng sẵn sàng cao (Multi-AZ HA/DR), RTO/RPO và benchmark ở quy mô P3 chưa nằm trong phạm vi nghiệm thu MVP.
 - **Hướng phát triển tiếp theo (Sau Demo 2.0 / Agent 3.0):**
   - *GraphRAG:* Khảo sát biểu diễn quan hệ giữa điều khoản, quyền lợi, loại trừ và dẫn chiếu chéo; phát triển khi có yêu cầu đặc biệt, so sánh định lượng với Hybrid Retrieval hiện tại trước khi quyết định triển khai.

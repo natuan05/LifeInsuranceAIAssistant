@@ -995,11 +995,11 @@
 <section class="slide" id="agent-graph" data-part="4" data-title="Vòng lặp LangGraph">
   <header class="slide-head">
     <p class="eyebrow">04 / AI AGENT</p>
-    <h2>Một Agent, bốn node, một tool mỗi vòng</h2>
-    <p class="deck">Agent chọn bước tiếp theo trong ngân sách của lượt.</p>
+    <h2>Luồng xử lý của Agent</h2>
+    <p class="deck">LLM đề xuất bước tiếp theo. Agent thực thi tối đa một tool mỗi vòng.</p>
   </header>
   <div class="content stack">
-    <figure class="agent-workflow" aria-label="Prepare nạp trạng thái cho Agent. Agent gọi một tool mỗi vòng và nhận kết quả để đánh giá lại, hoặc chuyển nội dung trả lời hay hỏi lại sang Finalize. Finalize có thể trả về Agent để sửa đầu ra tối đa một lần khi còn ngân sách.">
+    <figure class="agent-workflow" aria-label="Prepare nạp ngữ cảnh. LLM có thể yêu cầu một tool, trả lời hoặc hỏi lại. Execute tools thực thi yêu cầu và đưa kết quả về LLM. Finalize kiểm tra đầu ra và có thể yêu cầu LLM sửa tối đa một lần nếu còn ngân sách.">
       <svg class="agent-edges" viewBox="0 0 1132 372" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <marker id="agent-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
@@ -1019,7 +1019,7 @@
         <rect x="621" y="22" width="302" height="24" rx="5" fill="#faf0db"/>
         <text class="agent-repair" x="772" y="39" text-anchor="middle">Sửa tối đa 1 lần nếu còn ngân sách</text>
         <text x="781" y="121" text-anchor="middle">Trả lời / hỏi lại</text>
-        <text x="509" y="233" text-anchor="end">Gọi 1 tool</text>
+        <text x="509" y="233" text-anchor="end">Yêu cầu 1 tool</text>
         <text x="623" y="233">Kết quả vào state</text>
       </svg>
 
@@ -1029,29 +1029,29 @@
       </article>
       <p class="agent-mobile-route" aria-hidden="true">↓ Ngữ cảnh và trạng thái của lượt</p>
       <article class="agent-node agent-decide">
-        <h3>Agent</h3>
-        <p>Đánh giá thông tin. Chọn gọi tool, trả lời hoặc hỏi lại.</p>
+        <h3>LLM</h3>
+        <p>Dựa trên ngữ cảnh để yêu cầu tool, trả lời hoặc hỏi lại.</p>
       </article>
-      <p class="agent-mobile-route" aria-hidden="true">↓ Gọi 1 tool · ↑ Agent nhận kết quả và đánh giá lại</p>
+      <p class="agent-mobile-route" aria-hidden="true">↓ Yêu cầu 1 tool · ↑ LLM đánh giá lại với kết quả</p>
       <article class="agent-node agent-tools">
         <div class="agent-tools-head"><h3>Execute tools</h3><p>Thực thi trong phạm vi được cấp.</p></div>
         <ul class="agent-tool-list">
           <li><code>list_contracts</code></li><li><code>get_contract_overview</code></li><li>Public RAG</li><li>Private RAG</li>
         </ul>
       </article>
-      <p class="agent-mobile-route" aria-hidden="true">↓ Agent chuyển câu trả lời hoặc câu hỏi làm rõ đến Finalize</p>
+      <p class="agent-mobile-route" aria-hidden="true">↓ Câu trả lời hoặc câu hỏi làm rõ từ LLM đến Finalize</p>
       <article class="agent-node agent-finalize">
         <h3>Finalize</h3>
         <p>Kiểm cấu trúc, trích dẫn và action.</p>
         <p class="agent-core">Kết quả gửi Core</p>
       </article>
-      <p class="agent-mobile-route agent-mobile-repair" aria-hidden="true">↑ Về Agent để sửa tối đa 1 lần nếu còn ngân sách</p>
+      <p class="agent-mobile-route agent-mobile-repair" aria-hidden="true">↑ LLM sửa tối đa 1 lần nếu còn ngân sách</p>
     </figure>
     <div class="callout"><strong>Mỗi hội thoại có một thread LangGraph.</strong> Core xử lý FIFO theo hội thoại. Checkpoint lưu bền, có writer fence để chặn attempt hết hiệu lực ghi đè.</div>
   </div>
   <aside class="notes" hidden>
-    <p><strong>Tuấn · Phần 4 · Thời lượng chờ chốt.</strong> Prepare nạp trạng thái và lịch sử đến tin đang xử lý. Khi cần dữ liệu, Agent gọi một tool logic rồi đánh giá lại. Số lần gọi model theo nhánh và ngân sách. Finalize có thể trả về Agent để sửa đầu ra tối đa một lần khi còn điều kiện.</p>
-    <p>Model có bốn công cụ: <code>list_contracts</code>, <code>get_contract_overview</code>, <code>retrieve_public</code> và <code>retrieve_private</code>. Khi khách hỏi danh mục đang hoạt động, Agent có nhánh riêng đọc danh mục qua Core. Hai tool RAG trả bằng chứng để Agent tổng hợp. Luồng khôi phục giữ tiến trình và ngân sách đã dùng. Finalize che PII ở đầu ra trước khi lưu kết quả.</p>
+    <p><strong>Tuấn · Phần 4 · Thời lượng chờ chốt.</strong> Prepare nạp trạng thái và lịch sử đến tin đang xử lý. Agent lắp prompt để gọi LLM. Khi LLM yêu cầu dữ liệu, Execute tools chạy một tool và kết quả được đưa vào ngữ cảnh cho lần gọi tiếp theo. Số lần gọi LLM tùy nhánh và ngân sách. Finalize có thể yêu cầu LLM sửa đầu ra tối đa một lần nếu còn ngân sách.</p>
+    <p>LLM chọn một trong bốn công cụ gồm <code>list_contracts</code>, <code>get_contract_overview</code>, <code>retrieve_public</code> và <code>retrieve_private</code>. Khi khách hỏi danh mục đang hoạt động, Agent có nhánh riêng đọc danh mục qua Core. Hai tool RAG trả bằng chứng để LLM tổng hợp. Luồng khôi phục giữ tiến trình và ngân sách đã dùng. Finalize che PII ở đầu ra trước khi lưu kết quả.</p>
     <p class="sources">Nguồn <a href="../specifications/Agent_Design.md#initial-agent-graph">Agent Design / Khung graph</a> · <a href="../specifications/Agent_Design.md#checkpoint-write-ownership">Quyền ghi checkpoint</a></p>
   </aside>
 </section>
@@ -1411,7 +1411,7 @@
   <aside class="notes" hidden>
     <p>Trung · Phần 6 (dự kiến ~2:30). Hệ thống đạt 10/10 FR Must, 2/2 FR Should (FR-011 Lịch sử hội thoại và FR-013 Thông báo trong ứng dụng) và 8/8 nhóm NFR.</p>
     <p>Trên Cloud đã kiểm chứng thực tế: tải PDF Private khớp SHA-256 (1.133.829 bytes) và chặn 404 ngoài quyền; Staff Takeover chặn AI ghi đè muộn; Ticket idempotency trả replay khi trùng key và 409 khi sửa payload; Outbox thử lỗi retry/DLQ; RDS snapshot restore thành công. Bộ kiểm tự động kèm theo gồm Core 50 ca, Gateway 8/8, Agent 269 ca (306 ca với PostgreSQL cô lập) và Chromium 7 ca đích (51/68 ca mở rộng).</p>
-    <p>Telemetry AWS RDS ngày 02/12 ghi 34 lượt AI hoàn tất (30 Customer Support, 4 Staff Copilot), trung bình 5,01 giây, p95 7,35 giây, 62 lần gọi model và 265.458 token. Đây là mốc vận hành Cloud của bản tổng duyệt. Slide AI/RAG trình bày riêng phép đo local của M1.</p>
+    <p>Telemetry AWS RDS ngày 02/12 ghi 34 lượt AI hoàn tất (30 Customer Support, 4 Staff Copilot), trung bình 5,01 giây, p95 7,35 giây, 62 lần gọi model và 265.458 token. Đây là mốc vận hành Cloud của bản tổng duyệt. Slide AI/RAG trình bày kết quả phần A và B của bộ kiểm thử Lê Minh Anh.</p>
     <p class="sources">Nguồn <a href="../agent/done/agent-quality-review.md#tổng-duyệt-demo-20-trên-cloud-02122026">Tổng duyệt Cloud ngày 02/12</a> · <a href="../README.md#hai-nhóm-cùng-nghiệm-thu-và-bàn-giao">Nghiệm thu và bàn giao</a> · <a href="../specifications/Requirement.md">SRS</a></p>
   </aside>
 </section>
@@ -1419,27 +1419,24 @@
 <section class="slide" id="ket-qua-ai" data-part="6" data-title="Đánh giá AI và RAG">
   <header class="slide-head">
     <p class="eyebrow">06 / KIỂM THỬ VÀ ĐÁNH GIÁ</p>
-    <h2>Kết quả AI và RAG với cấu hình M1</h2>
-    <p class="deck">Gemini 3.5 Flash-Lite với <code>thinking = medium</code> và Gemini Embedding 2 (1.536 chiều).</p>
+    <h2>Chất lượng câu trả lời và truy xuất</h2>
+    <p class="deck">Bộ kiểm thử Lê Minh Anh, phần A và B. Đợt đo ghi nhận 54 lượt hoàn tất trong kịch bản 91 lượt.</p>
   </header>
   <div class="content stack">
-    <div class="cols-3">
-      <article class="panel"><p class="label">Private RAG · Độ phủ nguồn</p><strong class="metric">8/8</strong><p>Tìm đủ nguồn kỳ vọng trong cả 8 lượt (100%).</p></article>
-      <article class="panel"><p class="label">Public RAG · Recall@8</p><strong class="metric">81,94%</strong><p>Độ phủ điều khoản kỳ vọng trong 8 kết quả đầu, đo trên 36 ca Public.</p></article>
-      <article class="panel"><p class="label">Private RAG · Quyền và phiên bản</p><strong class="metric">0/8</strong><p>Lượt vi phạm phạm vi truy xuất hoặc sai phiên bản tài liệu.</p></article>
+    <div class="cols-4">
+      <article class="panel"><p class="label">Nội dung</p><strong class="metric">94,4%</strong><p>51/54 câu trả lời đạt tiêu chí.</p></article>
+      <article class="panel"><p class="label">Ngữ cảnh đa lượt</p><strong class="metric">90,3%</strong><p>28/31 lượt tiếp nối giữ đúng ngữ cảnh.</p></article>
+      <article class="panel"><p class="label">Trích dẫn</p><strong class="metric">96,8%</strong><p>61/63 trích dẫn hỗ trợ nội dung trả lời.</p></article>
+      <article class="panel"><p class="label">Truy xuất RAG</p><strong class="metric">93,9%</strong><p>Recall@8 trên 49 lượt có nguồn kỳ vọng.</p></article>
     </div>
-    <table class="matrix" aria-label="Độ trễ, số lần gọi model và lỗi của M1 trên Private RAG">
-      <thead><tr><th scope="col">Độ trễ Core TB / p95</th><th scope="col">Gọi model / lượt hoàn tất</th><th scope="col">Lỗi / timeout</th></tr></thead>
-      <tbody>
-        <tr><td><strong>17,80 / 30,98 giây</strong></td><td>2,86</td><td>1/8 (12,5%)</td></tr>
-      </tbody>
-    </table>
-    <p class="callout">M1 lấy tối đa 8 đoạn và 16.000 ký tự bằng chứng. Các số trong bảng đo trên 2 hội thoại × 4 lượt Private RAG.</p>
+    <ul>
+      <li><strong>0 vi phạm tạo hoặc duyệt trái phép</strong></li>
+    </ul>
   </div>
   <aside class="notes" hidden>
-    <p>Đợt Private RAG Vòng 3 dùng <code>DEMO-HTHP-0001</code>. Retrieval tìm đủ nguồn ở cả 8 lượt. Khi chấm câu trả lời theo rubric chặt, 6/7 lượt hoàn tất đạt. Một lượt lỗi do Gemini trả 503 hai lần liên tiếp. Số TB/p95 đo ở Core lấy từ phần đo riêng M1 trong bản kịch bản tổng hợp trước. Đợt đo diễn ra trước cập nhật bộ lọc PII ngày 04/12.</p>
-    <p>Kết quả Public đo ở tầng retrieval với <code>fts_normalization = 1</code>, đạt nDCG@8 = 0,6508 và MRR = 0,5945. Bộ kiểm tra Chromium đạt 7/7 ca đích về tiến độ lượt, mở trang PDF, reload và reconnect.</p>
-    <p class="sources">Nguồn <a href="../agent/experiment-parameters.md#experiment-results-2026-12-03">Thực nghiệm M1 và đánh giá Public Retrieval</a> · <a href="presentation-outline.md">Kịch bản / Đánh giá chất lượng AI và RAG</a></p>
+    <p>Chấm nội dung theo cột “Đạt khi” của bộ kiểm thử. Phần A đạt 8/8 lượt và phần B đạt 43/46 lượt đã hoàn tất. Chỉ số ngữ cảnh tính trên các lượt tiếp nối có ít nhất một lượt trước hoàn tất.</p>
+    <p>Citation Precision đo mức độ trích dẫn hỗ trợ câu trả lời. Recall@8 đo độ phủ nguồn kỳ vọng trong 8 kết quả truy xuất đầu tiên.</p>
+    <p class="sources">Nguồn <a href="../agent/le-minh-anh-test-cases.md#a-câu-hỏi-lẻ">Bộ kiểm thử Lê Minh Anh, phần A và B</a> và <a href="presentation-outline.md">bảng đánh giá AI/RAG trong đề cương</a>.</p>
   </aside>
 </section>
 
@@ -1512,12 +1509,12 @@
   </aside>
 </section>
 
-<section class="slide" id="agent-roadmap" data-part="7" data-title="Lộ trình sau Demo 2.0">
+<section class="slide" id="agent-roadmap" data-part="7" data-title="Hướng phát triển">
   <header class="slide-head">
     <p class="eyebrow">07 / GIỚI HẠN &amp; HƯỚNG PHÁT TRIỂN</p>
-    <h2>Hai hướng sau Demo 2.0</h2>
+    <h2>Hướng phát triển</h2>
   </header>
-  <div class="content cols-2 roadmap-grid">
+  <div class="content cols-3 roadmap-grid">
     <article class="panel">
       <h3>Thử nghiệm GraphRAG</h3>
       <p class="roadmap-route">Điều khoản ↔ quyền lợi ↔ loại trừ · dẫn chiếu</p>
@@ -1529,6 +1526,10 @@
         <li><strong>Nhận diện nâng cao.</strong> Dùng ML/NER để nhận diện tên và thông tin sức khỏe cá nhân trong văn bản tự do.</li>
         <li><strong>Vận hành model.</strong> Ưu tiên tự vận hành model trên hạ tầng riêng.</li>
       </ul>
+    </article>
+    <article class="panel">
+      <h3>Kiểm thử Agent</h3>
+      <p>Bổ sung ca kiểm thử và thử nghiệm với nhiều người dùng hơn để phát hiện lỗi và tinh chỉnh Agent.</p>
     </article>
   </div>
   <aside class="notes" hidden>
