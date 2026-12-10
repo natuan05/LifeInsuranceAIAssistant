@@ -18,6 +18,7 @@ import math
 import re
 import unicodedata
 from dataclasses import replace
+from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Mapping, Protocol
 
 from langgraph.graph import END, START, StateGraph
@@ -25,9 +26,10 @@ from langgraph.runtime import Runtime
 
 from . import contracts
 from .config import AgentConfig, ConfigError, RunLimits
-from .context import ModelContext, assemble_context, compact_item, named_public_products, normalized_words, public_multipart_topics
+from .context import (ModelContext, assemble_context, compact_item, has_contract_reference,
+                      is_pure_public_product_switch, named_public_products, normalized_words, public_multipart_topics)
 from .core_client import BusinessReads, Clock, CoreClient, CoreError, SystemClock, seconds_left
-from .model import ModelAdapter, ModelReply, ProviderError, TokenUsage
+from .model import ModelAdapter, ModelReply, ProviderError, TokenUsage, _normalize_citation
 from .pii import clip_safe, redact_agent_result, redact_text
 from .state import STATE_SCHEMA_VERSION, AgentState, TrustedContext, new_conversation, new_work
 from .store import PROGRESS_STAGES, AttemptInvalid, BudgetExhausted, RuntimeStore
@@ -162,11 +164,188 @@ def check_draft(draft: Mapping[str, Any], channel_type: str, evidence: Mapping[s
 
 
 _PERCENT = re.compile(r"(?<![\d.,])\d+(?:[.,]\d+)?\s*(?=\*{0,2}\s*%)")
-_INLINE_REFERENCE = re.compile(r"\[(?:\d+|op-\d+-e\d+(?:\s*,\s*op-\d+-e\d+)*)\]", re.IGNORECASE)
+_PAYOUT_FACTOR_OR_AMOUNT = re.compile(r"\b\d+(?:[.,]\d+)?\s*(?:lần|triệu|ngàn|nghìn|tỷ|đồng|vnđ)\b", re.IGNORECASE)
+_REF_TOKEN = r"(?:(?:evidence:)?(?:op-\d+-e\d+|e\d+)|core:op-\d+|message:[0-9a-f-]{8,64})"
+_PAREN_INTERNAL_REF = re.compile(
+    rf"\(\s*(?:(?:nguồn|theo|tham\s+chiếu|căn\s+cứ|xem)\s*:?\s*)?\[?\s*{_REF_TOKEN}"
+    rf"(?:\s*[,;]\s*\[?\s*{_REF_TOKEN}\s*\]?)*\s*\]?\s*\)",
+    re.IGNORECASE,
+)
+_BRACKET_INTERNAL_REF = re.compile(
+    rf"\[\s*{_REF_TOKEN}(?:\s*[,;]\s*{_REF_TOKEN})*\s*\](?!\()",
+    re.IGNORECASE,
+)
+_BARE_INTERNAL_REF = re.compile(
+    r"(?<![A-Za-z0-9_-])`?(?:(?:evidence:)?op-\d+-e\d+|core:op-\d+|message:[0-9a-f-]{8,64})`?(?![A-Za-z0-9_-])",
+    re.IGNORECASE,
+)
+_BRACKET_NUMERIC_REF = re.compile(r"\[\s*[1-9]\d?(?:\s*[,;]\s*[1-9]\d?)*\s*\](?!\()")
+_LINE_LIST_MARKER = re.compile(r"^(\s*\[\s*[1-9]\d?\s*\])(\s+[^\[\s])")
+_EMPTY_PAREN = re.compile(r"\(\s*(?:(?:nguồn|theo|tham\s+chiếu|căn\s+cứ|xem)\s*:?\s*)?\)")
+_DANGLING_PAREN_PUNCT = re.compile(r"[,;]\s*\)")
+
+_MISLEADING_PROPOSAL_SENTENCE = re.compile(
+    r"\b(?:"
+    r"da\s+(?:ghi\s+nhan(?:\s+thong\s+tin)?\s+(?:de\s+|va\s+)?(?:chuyen|gui|tao|de\s+xuat)"
+    r"|chuyen(?:\s+tiep)?\s+(?:yeu\s+cau|ho\s+so|thong\s+tin|cuoc\s+tro\s+chuyen)"
+    r"|gui\s+(?:yeu\s+cau|phieu|ticket|thong\s+tin)\s+(?:ho\s+tro|toi|den|cho)"
+    r"|tao\s+(?:xong\s+)?(?:ticket|phieu\s+ho\s+tro|yeu\s+cau\s+ho\s+tro)"
+    r"|ket\s+noi(?:\s+ban)?\s+(?:voi|toi)\s+(?:nhan\s+vien|staff|bo\s+phan))"
+    r"|(?:bo\s+phan\s+(?:ho\s+tro|lien\s+quan|cham\s+soc)|nhan\s+vien(?:\s+ho\s+tro)?|tu\s+van\s+vien|staff)"
+    r"\s+(?:da\s+(?:tiep\s+)?nhan|se\s+(?:som\s+)?(?:lien\s+he(?:\s+lai)?|xu\s+ly|kiem\s+tra|phan\s+hoi))"
+    r")\b"
+)
+_PROPOSAL_SAFE_GUARD = re.compile(
+    r"\b(?:chua|khong|sau khi (?:ban|quy khach)|(?:khi|neu) (?:ban|quy khach) (?:bam |chon )?xac nhan)\b"
+)
+_TICKET_UNSUBMITTED = re.compile(r"\b(?:chua duoc gui|chua duoc tao|chua tao|chua gui|ban nhap|chi la de xuat)\b")
+_TICKET_UI_GUIDE = re.compile(r"\b(?:review and confirm|confirm ticket|xac nhan.{0,30}(?:phieu|ticket))\b")
+_HANDOFF_UNSUBMITTED = re.compile(r"\b(?:chua duoc chuyen|chua chuyen|chua gui yeu cau|chi la de xuat)\b")
+_HANDOFF_UI_GUIDE = re.compile(r"\b(?:request staff support|agree and request staff support)\b")
+
+_NOTICE_TICKET = (
+    "Lưu ý: Phiếu hỗ trợ mới ở trạng thái đề xuất và chưa được gửi đi. "
+    "Vui lòng bấm **Review and confirm** ở mục đề xuất bên dưới tin nhắn, kiểm tra lại nội dung và chọn **Confirm ticket** để gửi yêu cầu."
+)
+_NOTICE_HANDOFF = (
+    "Lưu ý: Cuộc trò chuyện chưa được chuyển cho nhân viên hỗ trợ. "
+    "Để gửi yêu cầu chuyển nhân viên, vui lòng bấm nút **Request Staff support** ở góc trên cuộc trò chuyện và xác nhận (**Agree and request Staff support**)."
+)
+_NOTICE_BOTH = (
+    "Lưu ý: Các đề xuất trên chưa tự gửi yêu cầu. Để tạo phiếu hỗ trợ, vui lòng bấm **Review and confirm** ở mục đề xuất bên dưới rồi chọn **Confirm ticket**. "
+    "Để chuyển cuộc trò chuyện sang nhân viên hỗ trợ, vui lòng bấm **Request Staff support** ở góc trên và xác nhận (**Agree and request Staff support**). "
+    "Hai thao tác xác nhận này là độc lập."
+)
+
+
+def _strip_accents(text: str) -> str:
+    decomposed = unicodedata.normalize("NFD", text.lower().replace("đ", "d"))
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
+def _sanitize_inline_references(text: str, *, strip_numeric: bool = True) -> str:
+    """Remove leaked internal IDs (and mismatched inline [n] on non-structured replies) without touching math/PII."""
+    if not text:
+        return ""
+    cleaned_lines: list[str] = []
+    for line in text.splitlines():
+        updated = _PAREN_INTERNAL_REF.sub("", line)
+        updated = _BRACKET_INTERNAL_REF.sub("", updated)
+        updated = _BARE_INTERNAL_REF.sub("", updated)
+        if strip_numeric:
+            prefix = ""
+            body = updated
+            list_match = _LINE_LIST_MARKER.match(updated)
+            if list_match:
+                prefix = list_match.group(1)
+                body = updated[len(prefix):]
+            updated = prefix + _BRACKET_NUMERIC_REF.sub("", body)
+        if updated != line:
+            updated = _DANGLING_PAREN_PUNCT.sub(")", updated)
+            updated = _EMPTY_PAREN.sub("", updated)
+            updated = re.sub(r"(?<=\S)[ \t]{2,}", " ", updated)
+            updated = re.sub(r"[ \t]+([.,;:!?)])", r"\1", updated)
+            updated = re.sub(r"\([ \t]+", "(", updated)
+            updated = updated.rstrip()
+            if not updated.strip():
+                continue
+        cleaned_lines.append(updated)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(cleaned_lines)).strip()
+
+
+def _sanitize_draft_actions(actions: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """Sanitize internal refs in user-facing Ticket/Handoff texts while preserving verified_findings.source_refs."""
+    out: list[dict[str, Any]] = []
+    issues: list[dict[str, str]] = []
+    for action in actions:
+        copied = copy.deepcopy(action)
+        if copied.get("type") == "PROPOSE_TICKET" and isinstance(copied.get("summary"), dict):
+            summary = copied["summary"]
+            req = _sanitize_inline_references(summary["request"], strip_numeric=True)
+            if not req:
+                issues.append({"code": "EMPTY_ACTION_TEXT", "ref": "PROPOSE_TICKET.request"})
+            else:
+                summary["request"] = req
+            summary["context"] = _sanitize_inline_references(summary["context"], strip_numeric=True)
+            for key in ("customer_statements", "attempted_steps", "pending_issues"):
+                summary[key] = [s for s in (_sanitize_inline_references(x, strip_numeric=True) for x in summary[key]) if s]
+            findings = []
+            for finding in summary["verified_findings"]:
+                txt = _sanitize_inline_references(finding["text"], strip_numeric=True)
+                if txt:
+                    findings.append({**finding, "text": txt})
+            summary["verified_findings"] = findings
+        elif copied.get("type") == "PROPOSE_HANDOFF":
+            subj = _sanitize_inline_references(copied["subject"], strip_numeric=True)
+            if not subj:
+                issues.append({"code": "EMPTY_ACTION_TEXT", "ref": "PROPOSE_HANDOFF.subject"})
+            else:
+                copied["subject"] = subj
+            if isinstance(copied.get("reason"), str):
+                reason = _sanitize_inline_references(copied["reason"], strip_numeric=True)
+                copied["reason"] = reason or None
+        out.append(copied)
+    return out, issues
+
+
+def _strip_misleading_proposal_sentences(message: str) -> str:
+    """Drop pure unguarded sentences claiming a ticket/handoff was already submitted or Staff will contact."""
+    paragraphs: list[str] = []
+    for para in message.split("\n\n"):
+        lines: list[str] = []
+        for line in para.splitlines():
+            parts = re.split(r"(?<=[.!?])\s+", line)
+            kept = []
+            for sentence in parts:
+                norm = _strip_accents(sentence)
+                is_bad = (
+                    bool(_MISLEADING_PROPOSAL_SENTENCE.search(norm))
+                    and not _PROPOSAL_SAFE_GUARD.search(norm)
+                    and not _BRACKET_NUMERIC_REF.search(sentence)
+                )
+                if not is_bad:
+                    kept.append(sentence)
+            joined = " ".join(s for s in kept if s.strip()).strip()
+            if joined:
+                lines.append(joined)
+        if lines:
+            paragraphs.append("\n".join(lines))
+    cleaned = "\n\n".join(paragraphs).strip()
+    return cleaned or "Tôi đã chuẩn bị đề xuất hỗ trợ để bạn xem lại và quyết định."
+
+
+def _ensure_proposal_confirmation_notice(message: str, action_types: set[str]) -> str:
+    """Append one UI-aligned confirmation notice when CUSTOMER_SUPPORT returns PROPOSE_TICKET/PROPOSE_HANDOFF."""
+    norm = _strip_accents(message)
+    need_ticket = "PROPOSE_TICKET" in action_types and not (
+        _TICKET_UNSUBMITTED.search(norm) and _TICKET_UI_GUIDE.search(norm)
+    )
+    need_handoff = "PROPOSE_HANDOFF" in action_types and not (
+        _HANDOFF_UNSUBMITTED.search(norm) and _HANDOFF_UI_GUIDE.search(norm)
+    )
+    if not need_ticket and not need_handoff:
+        return message
+    if need_ticket and need_handoff:
+        notice = _NOTICE_BOTH
+    elif need_ticket:
+        notice = _NOTICE_TICKET
+    else:
+        notice = _NOTICE_HANDOFF
+    max_body = 8000 - len(notice) - 2
+    body = clip_safe(message, max_body) if len(message) > max_body else message
+    return f"{body}\n\n{notice}"
 
 
 def _percentages(text: str) -> set[str]:
-    return {value.strip().replace(",", ".") for value in _PERCENT.findall(text)}
+    out: set[str] = set()
+    for value in _PERCENT.findall(text):
+        raw = value.strip().replace(",", ".")
+        try:
+            normalized = format(Decimal(raw).normalize(), "f")
+            out.add(normalized.rstrip("0").rstrip(".") if "." in normalized else normalized)
+        except InvalidOperation:
+            out.add(raw)
+    return out
 
 
 def _quote_match_text(text: str) -> str:
@@ -199,10 +378,11 @@ def _terms_paragraphs(section: dict, evidence: Mapping[str, dict], product_code:
     for item in quotes:
         if not isinstance(item, dict):
             continue
-        ref, quote = item.get("evidence_id"), item.get("quote")
+        ref, quote = _normalize_citation(item.get("evidence_id")), item.get("quote")
         source = evidence.get(ref) if isinstance(ref, str) else None
         if (not source or source.get("product_code") != product_code or source["document_type"] != "TERMS"
-                or not isinstance(quote, str) or not _percentages(quote)):
+                or not isinstance(quote, str)
+                or not (_percentages(quote) or _PAYOUT_FACTOR_OR_AMOUNT.search(quote))):
             continue
         matches = _matching_paragraphs(source["content"], _quote_match_text(quote))
         if not matches:
@@ -234,12 +414,16 @@ def _public_product_draft(draft: dict, sections: Any, context: ModelContext) -> 
         missing = target["name"].lower() if topics else "quyền lợi được hỏi"
         body = f"Chưa xác định được {missing} từ tài liệu hiện có."
         choices = by_group.get(target["code"], [])
+        if not choices and not topics and len(targets) == 1 and not context.public_rate_quotes and not by_group:
+            fallback_refs = [c["evidence_id"] for c in draft.get("citations", []) if isinstance(c, Mapping)]
+            choices = [{"message": draft.get("message"), "evidence_ids": fallback_refs}]
         if len(choices) == 1:
             item = choices[0]
-            message, refs = item.get("message"), item.get("evidence_ids")
+            message, raw_refs = item.get("message"), item.get("evidence_ids")
             if context.public_rate_quotes:
-                message, refs = _terms_paragraphs(item, evidence, product_code)
-            if isinstance(message, str) and message.strip() and isinstance(refs, list) and refs and all(
+                message, raw_refs = _terms_paragraphs(item, evidence, product_code)
+            refs = [_normalize_citation(r) for r in raw_refs] if isinstance(raw_refs, list) else None
+            if isinstance(message, str) and message.strip() and refs and all(
                 isinstance(ref, str) and ref in evidence and evidence[ref].get("product_code") == product_code
                 for ref in refs
             ):
@@ -247,7 +431,7 @@ def _public_product_draft(draft: dict, sections: Any, context: ModelContext) -> 
                 source_text = "\n".join(evidence[ref]["content"] for ref in refs)
                 numbers = {c["evidence_id"]: number for number, c in enumerate(citations, start=1)}
                 added = [ref for ref in refs if ref not in numbers]
-                message = _INLINE_REFERENCE.sub("", message).strip()
+                message = _sanitize_inline_references(message, strip_numeric=True)
                 if (message and _percentages(message) <= _percentages(source_text)
                         and len(numbers) + len(added) <= MAX_CITATIONS):
                     numbers.update((ref, number) for number, ref in enumerate(added, start=len(numbers) + 1))
@@ -344,12 +528,17 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
         recent = list(state.get("recent_history") or [])
         linked = list(state.get("linked_history") or [])
         linked_tail_sync = state.get("linked_tail_sync")
+        active_policy_meta = copy.deepcopy(state.get("active_policy_meta"))
+        pending_topic = state.get("pending_topic") if replay else None
+        structured_public_citations = bool(replay and state.get("structured_public_citations"))
         if conversation.get("state_schema_version") != STATE_SCHEMA_VERSION or conversation["graph_version"] != config.graph_version:
             conversation, recent = new_conversation(config.graph_version), []  # rebuild context from Core history
-            linked, linked_tail_sync = [], None
+            linked, linked_tail_sync, active_policy_meta, pending_topic = [], None, None, None
         work = copy.deepcopy(previous) if replay else new_work(message_id, execution["run_id"], state["incoming"]["text"])
         update: dict[str, Any] = {"decision": None, "draft": None, "finalize_issue": None, "failure": None,
                                   "result": None, "event": None, "finishing": bool(replay and state.get("finishing")),
+                                  "pending_topic": pending_topic, "active_policy_meta": active_policy_meta,
+                                  "structured_public_citations": structured_public_citations,
                                   "trace": (state.get("trace", []) if replay else []) + ["prepare"]}
         try:
             contracts.validate("ExecutionContext", dict(execution))
@@ -365,6 +554,10 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
             recent = _sync_history(execution, conversation, recent, limits)
             linked, linked_status, linked_tail_sync = _sync_linked(execution, conversation, linked, linked_tail_sync, limits)
             _reconcile_pending(conversation, recent)
+            active_policy_meta = _reconcile_active_policy(
+                conversation, active_policy_meta, recent, state["incoming"]["text"], execution["channel_type"], replay,
+            )
+            update["active_policy_meta"] = active_policy_meta
             recent = _summarize_if_needed(work, conversation, recent, message_id, limits)
         except _Stop as stop:
             update["failure"] = stop.failure
@@ -567,6 +760,36 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
         else:
             conversation["pending_clarification"] = None
 
+    def _reconcile_active_policy(conversation, meta, recent, incoming_text: str, channel_type: str,
+                                 replay: bool) -> dict[str, Any] | None:
+        if isinstance(meta, dict) and meta.get("status") == "PROPOSED":
+            outcome = next((i for i in recent if i["kind"] in ("AGENT_RESULT", "RUN_OUTCOME")
+                            and i.get("runId") == meta.get("run_id")), None)
+            if outcome is not None:
+                if outcome["kind"] == "AGENT_RESULT":
+                    meta = {**meta, "status": "CONFIRMED"}
+                else:
+                    conversation["active_policy_number"] = meta.get("previous_policy")
+                    meta = None
+        current = conversation.get("active_policy_number")
+        if replay or not current:
+            return meta
+        if (is_pure_public_product_switch(incoming_text, current)
+                or (channel_type == "CUSTOMER_SUPPORT" and _requests_catalog(incoming_text))):
+            conversation["active_policy_number"] = None
+            return None
+        if not has_contract_reference(incoming_text, current):
+            last_user = next((i for i in reversed(recent) if i["kind"] == "USER_MESSAGE"), None)
+            if last_user is not None:
+                last_run = next((i.get("runId") for i in reversed(recent)
+                                 if i["kind"] in ("AGENT_RESULT", "RUN_OUTCOME")
+                                 and i.get("messageId") == last_user.get("messageId")), None)
+                from_same_run = bool(isinstance(meta, dict) and last_run and meta.get("run_id") == last_run)
+                if not from_same_run and is_pure_public_product_switch(last_user.get("content", ""), current):
+                    conversation["active_policy_number"] = None
+                    return None
+        return meta
+
     def _summarize_if_needed(work, conversation, recent, message_id, limits) -> list[dict]:
         keep = config.recent_turns
         older = recent[: max(len(recent) - keep, 0)]
@@ -654,6 +877,8 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
         finishing = bool(state.get("finishing") or state.get("finalize_issue"))
         rollup = state.get("linked_rollup")
         full_summary_requested = bool(state.get("full_summary_requested"))
+        pending_topic = state.get("pending_topic")
+        structured_public_citations = False
         try:
             guard(work, limits)
             if execution["channel_type"] == "CUSTOMER_SUPPORT" and _requests_catalog(work["original_question"]):
@@ -669,7 +894,8 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                 record_progress(work, execution, "COMPOSING")
                 sync_counters(work, message_id)
                 return {"draft": _catalog_answer(catalog), "decision": None, "work": work,
-                        "conversation": conversation, "trace": trace, "finishing": True}
+                        "conversation": conversation, "trace": trace, "finishing": True,
+                        "structured_public_citations": False}
             usage = store.usage(message_id)
             available = []
             if usage.get("retrieval_calls", 0) < limits.retrieval_calls_max:
@@ -772,7 +998,9 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
             if (full_summary or classified_full) and (not reply.complete or not full_coverage or wrong_answer_scope):
                 output = copy.deepcopy(SUMMARY_SCOPE_DRAFT)
             else:
-                _apply_notes(reply.notes, work, conversation, state)
+                new_topic = _apply_notes(reply.notes, work, state)
+                if new_topic is not None:
+                    pending_topic = new_topic
             if isinstance(output, dict) and "tool" not in output and output.get("response_type") == "ANSWER" and context.public_products:
                 public_results = [o for o in work["source_outputs"] if o["tool"] == "retrieve_public" and not o["replaced"]]
                 legacy = bool(public_results) and all(
@@ -784,6 +1012,7 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                 else:
                     section_key = "topic_sections" if context.public_topics else "product_sections"
                     output = _public_product_draft(output, reply.notes.get(section_key), context)
+                    structured_public_citations = True
             if not contracts.is_valid("AgentDecision", output):
                 raise _Stop("OUTPUT_INVALID")  # e.g. several tools, unknown tool, identity/scope fields
             if "tool" in output and finishing:
@@ -793,11 +1022,12 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
             update = {"failure": stop.failure}
         sync_counters(work, message_id)
         return {**update, "work": work, "conversation": conversation, "finishing": finishing, "trace": trace,
-                "linked_rollup": rollup, "full_summary_requested": full_summary_requested}
+                "linked_rollup": rollup, "full_summary_requested": full_summary_requested,
+                "pending_topic": pending_topic, "structured_public_citations": structured_public_citations}
 
-    def _apply_notes(notes: Mapping[str, Any], work: dict, conversation: dict, state: Mapping[str, Any]) -> None:
+    def _apply_notes(notes: Mapping[str, Any], work: dict, state: Mapping[str, Any]) -> str | None:
         if not notes:
-            return
+            return None
         if contracts.is_valid("AgentAssessment", notes.get("assessment")):
             assessment = dict(notes["assessment"])
             assessment["notes"] = clip_safe(redact_text(assessment["notes"]), 1000)
@@ -808,17 +1038,22 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                                                   if i["kind"] == "USER_MESSAGE"}
             accepted = []
             for condition in notes["unverified_conditions"] or []:
-                if contracts.is_valid("UnverifiedCondition", condition) and all(
-                        _ref_known(ref, evidence, core_ok, message_ids) for ref in condition["basis_refs"]):
-                    sanitized = dict(condition)
-                    sanitized["text"] = clip_safe(redact_text(sanitized["text"]), 300)
+                if not isinstance(condition, Mapping):
+                    add_error(work, "MODEL", "CONDITION_WITHOUT_BASIS", None)
+                    continue
+                sanitized = dict(condition)
+                if isinstance(sanitized.get("text"), str):
+                    sanitized["text"] = clip_safe(redact_text(sanitized["text"].strip()), 300)
+                if contracts.is_valid("UnverifiedCondition", sanitized) and all(
+                        _ref_known(ref, evidence, core_ok, message_ids) for ref in sanitized["basis_refs"]):
                     accepted.append(sanitized)
                 else:
                     add_error(work, "MODEL", "CONDITION_WITHOUT_BASIS", None)
             work["unverified_conditions"] = accepted[:20]
         topic = notes.get("topic")
         if isinstance(topic, str) and topic.strip():
-            conversation["topic"] = clip_safe(redact_text(topic.strip()), 300)
+            return clip_safe(redact_text(topic.strip()), 300)
+        return None
 
     # ------------------------------------------------------------------ Execute tools
     def execute_tools(state: AgentState, runtime: Runtime[TrustedContext]) -> dict:
@@ -860,6 +1095,13 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                                 codes = tuple(p["code"] for p in targets if not prior or p["code"] in mentions)
                                 raw = retrieval.retrieve_public(execution, query,
                                                                 product_codes=codes or tuple(p["code"] for p in targets))
+                            elif execution["channel_type"] == "CUSTOMER_SUPPORT":
+                                query_targets = named_public_products(query)
+                                if query_targets:
+                                    raw = retrieval.retrieve_public(execution, query,
+                                                                    product_codes=tuple(p["code"] for p in query_targets))
+                                else:
+                                    raw = retrieval.retrieve_public(execution, query)
                             else:
                                 raw = retrieval.retrieve_public(execution, query)
                         else:
@@ -888,8 +1130,6 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
                         output["replaced"] = True
                 record = {"operation_id": operation, "tool": tool, "arguments": arguments, "result": result, "replaced": False}
                 work["source_outputs"] = work["source_outputs"] + [contracts.validate("SourceOutput", record)]
-                if tool in ("get_contract_overview", "retrieve_private") and result["status"] == "OK":
-                    conversation["active_policy_number"] = arguments["policy_number"]
                 if result["status"] != "OK":
                     add_error(work, "TOOL", f"{tool.upper()}_{result['status']}", operation)
         except _Stop as stop:
@@ -897,12 +1137,50 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
         sync_counters(work, message_id)
         return {**update, "work": work, "conversation": conversation, "trace": trace}
 
+    def _next_active_policy(conversation: Mapping[str, Any], work: Mapping[str, Any],
+                            result: Mapping[str, Any], channel_type: str) -> str | None:
+        current = conversation.get("active_policy_number")
+        pending = conversation.get("pending_clarification")
+        if result["response_type"] == "CLARIFICATION" and pending and len(pending.get("options") or []) > 1:
+            return None
+        outputs = [o for o in work["source_outputs"] if not o["replaced"]]
+        if not outputs:
+            return None if (channel_type == "CUSTOMER_SUPPORT" and _requests_catalog(work["original_question"])) else current
+        policy_calls = [o for o in outputs if o["tool"] in ("get_contract_overview", "retrieve_private")]
+        has_public = any(o["tool"] == "retrieve_public" for o in outputs)
+        if policy_calls:
+            last_call = policy_calls[-1]
+            if last_call["result"]["status"] in ("NOT_FOUND", "DENIED"):
+                return None
+            last_ok = next((o for o in reversed(policy_calls) if o["result"]["status"] == "OK"), None)
+            if last_ok is None:
+                return current
+            candidate = last_ok["arguments"]["policy_number"]
+            if has_public:
+                private_ids = {
+                    e["evidence_id"] for o in outputs
+                    if o["tool"] == "retrieve_private" and o["arguments"].get("policy_number") == candidate
+                    for e in o["result"]["evidence"]
+                }
+                cited_ids = {c["evidence_id"] for c in result["citations"]}
+                mentions_candidate = bool(re.search(
+                    rf"(?<![A-Za-z0-9_-]){re.escape(candidate)}(?![A-Za-z0-9_-])",
+                    f"{work['original_question']}\n{result['message']}", re.IGNORECASE,
+                ))
+                if not (cited_ids & private_ids) and not mentions_candidate:
+                    return current if has_contract_reference(work["original_question"], current) else None
+            return candidate
+        if has_public and not has_contract_reference(work["original_question"], current):
+            return None
+        return current
+
     # ------------------------------------------------------------------ Finalize
     def finalize(state: AgentState, runtime: Runtime[TrustedContext]) -> dict:
         execution = runtime.context.execution
         message_id = execution["message_id"]
         work = copy.deepcopy(state["work"])
         conversation = copy.deepcopy(state["conversation"])
+        active_policy_meta = copy.deepcopy(state.get("active_policy_meta"))
         trace = state.get("trace", []) + ["finalize"]
         failure = state.get("failure")
         result = None
@@ -912,33 +1190,58 @@ def build_graph(store: RuntimeStore, core: CoreClient, retrieval: RetrievalTools
             except _Stop as stop:
                 failure = stop.failure
         if failure is None:
-            draft = state["draft"]
+            draft = copy.deepcopy(state["draft"])
             evidence, core_ok = source_registry(work)
             issues = check_draft(draft, execution["channel_type"], evidence, core_ok)
+            strip_numeric = not state.get("structured_public_citations", False)
+            cleaned_message = _sanitize_inline_references(draft["message"], strip_numeric=strip_numeric)
+            if not cleaned_message:
+                issues.append({"code": "EMPTY_MESSAGE", "ref": "message"})
+            else:
+                draft["message"] = cleaned_message
+            cleaned_actions, action_issues = _sanitize_draft_actions(draft["actions"])
+            issues.extend(action_issues)
+            draft["actions"] = cleaned_actions
             if issues:
                 limits = RunLimits.from_contract(execution["limits"])
                 can_repair = (work["counters"]["repair_attempts"] < 1 and seconds_left(clock, limits) > 0
                               and store.usage(message_id).get("model_calls", 0) < limits.model_calls_max)
                 if can_repair:
                     work["counters"]["repair_attempts"] += 1
-                    return {"finalize_issue": {"issues": issues}, "draft": None, "work": work, "trace": trace}
+                    return {"finalize_issue": {"issues": issues}, "draft": None, "work": work,
+                            "structured_public_citations": False, "trace": trace}
                 failure = {"code": "OUTPUT_INVALID", "retryable": False}
             else:
                 result = redact_agent_result({"response_type": draft["response_type"], "message": draft["message"],
                                               "citations": [_citation(evidence[i]) for i in _result_citation_ids(draft)],
                                               "actions": draft["actions"]})
+                if execution["channel_type"] == "CUSTOMER_SUPPORT":
+                    action_types = {a["type"] for a in result["actions"] if a["type"] in ("PROPOSE_TICKET", "PROPOSE_HANDOFF")}
+                    if action_types:
+                        msg = _strip_misleading_proposal_sentences(result["message"])
+                        result["message"] = _ensure_proposal_confirmation_notice(msg, action_types)
                 contracts.validate("AgentResult", result)
         if failure is not None:
             event = store.persist_final(execution, {"failure": failure})
-            return {"event": event, "failure": failure, "result": None, "finalize_issue": None, "work": work, "trace": trace}
+            return {"event": event, "failure": failure, "result": None, "finalize_issue": None,
+                    "pending_topic": None, "structured_public_citations": False, "work": work, "trace": trace}
         record_progress(work, execution, "COMPOSING")
         _update_pending(conversation, work, execution, result)
+        pending_topic = state.get("pending_topic")
+        if pending_topic:
+            conversation["topic"] = pending_topic
+        previous_policy = conversation.get("active_policy_number")
+        new_policy = _next_active_policy(conversation, work, result, execution["channel_type"])
+        if new_policy != previous_policy:
+            conversation["active_policy_number"] = new_policy
+            active_policy_meta = {"run_id": execution["run_id"], "previous_policy": previous_policy, "status": "PROPOSED"}
         sync_counters(work, message_id)
         contracts.validate("MessageWork", work)
         contracts.validate("ConversationContext", conversation)
         event = store.persist_final(execution, {"result": result})
         return {"event": event, "result": result, "finalize_issue": None, "work": work, "conversation": conversation,
-                "trace": trace}
+                "active_policy_meta": active_policy_meta, "pending_topic": None,
+                "structured_public_citations": False, "trace": trace}
 
     def _update_pending(conversation, work, execution, result) -> None:
         if result["response_type"] != "CLARIFICATION":

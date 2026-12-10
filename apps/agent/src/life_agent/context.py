@@ -44,6 +44,7 @@ class ModelContext:
     public_rate_quotes: bool = False
     public_topics: list[dict[str, str]] = field(default_factory=list)
     request_timeout_s: float | None = None
+    question_ref: str = ""
     evidence_omissions: dict[str, str] = field(default_factory=dict, repr=False)  # diagnostic only
 
 
@@ -60,6 +61,18 @@ _TIMING_TOPIC = re.compile(r"\b(?:thoi gian cho|thoi han cho|song sau (?:khi )?c
 _OPTIONAL_BENEFIT = re.compile(r"\b(?:tuy chon|lua chon them)\b")
 _BENEFIT_LIMIT = re.compile(r"\b(?:gioi han|toi da)\b")
 _PERSONAL_POLICY = re.compile(r"\bhop dong (?:bao hiem )?(?:cua )?(?:toi|minh|em|chung toi)\b")
+_CONTRACT_REFERENCE = re.compile(
+    r"\b(?:"
+    r"hop dong (?:bao hiem )?(?:cua )?(?:toi|minh|em|chung toi|khach(?: hang)?)"
+    r"|hop dong [a-z0-9 ]{0,48}\bcua (?:toi|minh|em|chung toi|khach(?: hang)?)"
+    r"|hop dong (?:nay|do|tren|vua roi|dang xet|dang xem|hien tai|khac)"
+    r"|trong (?:hop dong )?(?:do|nay)"
+    r"|(?:toi|minh|em|khach(?: hang)?) (?:dang |da |co )?(?:tham gia|mua|so huu|ap dung)"
+    r"|ho so hop dong (?:cua )?(?:toi|minh|em|chung toi|khach(?: hang)?)"
+    r")\b"
+)
+_POLICY_CODE_TOKEN = re.compile(r"\b(?:DEMO|SYN|BH|POL)-[A-Z0-9-]+\b", re.IGNORECASE)
+_PUBLIC_SWITCH_ALIASES = ("hanh trinh hanh phuc", "ul049", "ulp50")
 _TOPIC_SEPARATOR = re.compile(r"(?:[,;?.]\s*|\s+(?:và|va)\s+)\s*$", re.IGNORECASE)
 
 
@@ -68,6 +81,28 @@ def named_public_products(text: str) -> list[dict[str, str]]:
     words = f" {normalized_words(text)} "
     mentions = [(words.find(f" {name} "), code) for code, name in _PUBLIC_NAMES.items()]
     return [{"code": code, "name": PRODUCTS[code]["name"]} for start, code in sorted(mentions) if start >= 0]
+
+
+def has_contract_reference(text: str, active_policy_number: str | None = None) -> bool:
+    """True when text explicitly refers to a personal/customer policy rather than generic product terms."""
+    if not isinstance(text, str) or not text.strip():
+        return False
+    if _POLICY_CODE_TOKEN.search(text):
+        return True
+    if active_policy_number and re.search(rf"(?<![A-Za-z0-9_-]){re.escape(active_policy_number)}(?![A-Za-z0-9_-])",
+                                          text, re.IGNORECASE):
+        return True
+    return bool(_CONTRACT_REFERENCE.search(normalized_words(text)))
+
+
+def is_pure_public_product_switch(text: str, active_policy_number: str | None = None) -> bool:
+    """True when text names a Public product (or known short alias) without referencing a personal contract."""
+    if has_contract_reference(text, active_policy_number):
+        return False
+    if named_public_products(text):
+        return True
+    words = f" {normalized_words(text)} "
+    return any(f" {alias} " in words for alias in _PUBLIC_SWITCH_ALIASES)
 
 
 def public_multipart_topics(question: str) -> list[dict[str, str]]:
@@ -119,6 +154,71 @@ def compact_item(item: Mapping[str, Any]) -> dict[str, Any]:
     return {"position": item["position"], "role": "SYSTEM", "technical_outcome": item["status"], "code": item["code"]}
 
 
+def _compact_cited_sources(citations: Any) -> list[dict[str, Any]]:
+    """Compact source breadcrumbs for follow-up queries only; never exposes evidence/document/version IDs."""
+    if not isinstance(citations, list):
+        return []
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[str, str, tuple[int, ...]]] = set()
+    for item in citations:
+        if not isinstance(item, Mapping):
+            continue
+        title = str(item.get("title") or "").strip()[:120]
+        loc = item.get("location") if isinstance(item.get("location"), Mapping) else {}
+        clause = str(loc.get("clause") or "").strip()[:80]
+        raw_pages = loc.get("pages") if isinstance(loc.get("pages"), list) else []
+        pages = [p for p in raw_pages if type(p) is int and p >= 1][:4]
+        if not title and not clause:
+            continue
+        key = (title, clause, tuple(pages))
+        if key in seen:
+            continue
+        seen.add(key)
+        entry: dict[str, Any] = {}
+        if title:
+            entry["title"] = title
+        if clause:
+            entry["clause"] = clause
+        if pages:
+            entry["pages"] = pages
+        out.append(entry)
+        if len(out) >= 4:
+            break
+    return out
+
+
+def _compact_own_history_item(item: Mapping[str, Any]) -> dict[str, Any]:
+    """Own-conversation history item with message:<id> ref (for basis_refs) and compact cited_sources."""
+    base = compact_item(item)
+    if item["kind"] == "USER_MESSAGE" and isinstance(item.get("messageId"), str) and item["messageId"]:
+        base["source_ref"] = f"message:{item['messageId']}"
+    elif item["kind"] == "AGENT_RESULT":
+        sources = _compact_cited_sources(item.get("result", {}).get("citations"))
+        if sources:
+            base["cited_sources"] = sources
+    return base
+
+
+def effective_active_policy(conversation: Mapping[str, Any], work: Mapping[str, Any], question: str) -> str | None:
+    """Policy context visible to the model on this call without mutating persisted conversation state."""
+    policy = conversation.get("active_policy_number")
+    if policy and is_pure_public_product_switch(question, policy):
+        policy = None
+    for output in work.get("source_outputs", []):
+        if output.get("replaced"):
+            continue
+        tool = output.get("tool")
+        status = output.get("result", {}).get("status")
+        if tool in ("get_contract_overview", "retrieve_private"):
+            if status == "OK":
+                policy = output["arguments"].get("policy_number")
+            elif status in ("NOT_FOUND", "DENIED"):
+                policy = None
+        elif tool == "retrieve_public" and not has_contract_reference(question, policy):
+            policy = None
+    return policy
+
+
 def _size(payload: Any) -> int:
     return len(json.dumps(payload, ensure_ascii=False))
 
@@ -156,16 +256,17 @@ def assemble_context(state: Mapping[str, Any], execution: Mapping[str, Any], con
     channel = execution["channel_type"]
     conversation = state["conversation"]
     work = state["work"]
-    history = [compact_item(i) for i in state.get("recent_history", [])]
+    history = [_compact_own_history_item(i) for i in state.get("recent_history", [])]
     recent = history[-config.recent_turns:] if config.recent_turns else []
     older = history[: len(history) - len(recent)]
     summary = conversation.get("history_summary")
     if summary:
         older = [i for i in older if int(i["position"]) > int(summary["covers_through"])]
     pending = conversation.get("pending_clarification")
+    active_policy = effective_active_policy(conversation, work, work["original_question"])
     conv_payload = {
         "topic": conversation.get("topic"),
-        "active_policy_number": conversation.get("active_policy_number"),
+        "active_policy_number": active_policy,
         "pending_clarification": pending if pending and pending["status"] == "ASKED" else None,
         "history_summary": summary["text"] if summary else None,
         "older_turns": older,
@@ -173,7 +274,9 @@ def assemble_context(state: Mapping[str, Any], execution: Mapping[str, Any], con
         "omitted_older_turns": 0,
     }
     core, retrieval, omissions = _dedupe_outputs(work)
-    products = named_public_products(work["original_question"]) if channel == "CUSTOMER_SUPPORT" else []
+    products = (named_public_products(work["original_question"])
+                if channel == "CUSTOMER_SUPPORT" and not has_contract_reference(work["original_question"], active_policy)
+                else [])
     if core or any(output["tool"] == "retrieve_private" for output in retrieval):
         products = []
     topics = public_multipart_topics(work["original_question"]) if products and all(
@@ -207,11 +310,15 @@ def assemble_context(state: Mapping[str, Any], execution: Mapping[str, Any], con
                                         public_topics=bool(topics))
     conditions = list(work["unverified_conditions"])
 
+    question_ref = f"message:{work['message_id']}" if work.get("message_id") else ""
+
     def payload() -> dict[str, Any]:
         result = {"system": system_prompt, "tools": tools, "question": work["original_question"],
                   "conversation": conv_payload, "linked_source": linked, "core_results": core,
                   "retrieval_results": retrieval, "unverified_conditions": conditions,
                   "finalize_issue": state.get("finalize_issue")}
+        if question_ref:
+            result["question_ref"] = question_ref
         if products:
             result["public_products"] = products
         if rate_quotes:
@@ -269,4 +376,5 @@ def assemble_context(state: Mapping[str, Any], execution: Mapping[str, Any], con
                         core_results=core, retrieval_results=retrieval, unverified_conditions=conditions,
                         finishing=finishing, finalize_issue=state.get("finalize_issue"), overflow=size > limit,
                         dropped_evidence=dropped, size_chars=size, budget_notes=notes, public_products=products,
-                        public_rate_quotes=rate_quotes, public_topics=topics, evidence_omissions=omissions)
+                        public_rate_quotes=rate_quotes, public_topics=topics, question_ref=question_ref,
+                        evidence_omissions=omissions)

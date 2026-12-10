@@ -374,3 +374,26 @@ def test_retry_in_final_model_slot_disables_tools():
     assert contexts[0]["available_tools"] and not contexts[0]["finishing"]
     assert contexts[1]["finishing"] and not contexts[1]["available_tools"]
     assert all("request_timeout_s" not in value for value in contexts)
+
+
+def test_envelope_normalizes_multi_inline_citations_and_unverified_condition_basis_refs():
+    from life_agent.model import envelope_to_decision
+
+    decision, notes = envelope_to_decision({
+        "kind": "ANSWER",
+        "tool": None,
+        "answer": {
+            "response_type": "ANSWER",
+            "message": "Theo Điều 13 [op-3-e1, op-3-E2].",
+            "citations": [],
+            "handoff": None,
+            "ticket": None,
+        },
+        "assessment": {"sufficiency": "SUFFICIENT", "notes": "Đủ"},
+        "unverified_conditions": [
+            {"text": "Kiểm tra điều kiện", "basis_refs": ["[op-3-e1]", "op-2", "evidence:op-99-E9"], "reason": "NOT_SEARCHED"},
+        ],
+        "topic": None,
+    })
+    assert [c["evidence_id"] for c in decision["citations"]] == ["op-3-E1", "op-3-E2"]
+    assert notes["unverified_conditions"][0]["basis_refs"] == ["evidence:op-3-E1", "core:op-2", "evidence:op-99-E9"]

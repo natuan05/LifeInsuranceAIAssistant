@@ -3,7 +3,8 @@ import json
 
 import pytest
 
-from life_agent.context import assemble_context, public_multipart_topics
+from life_agent.context import (assemble_context, has_contract_reference, is_pure_public_product_switch,
+                                public_multipart_topics)
 from life_agent.graph import execution_context
 from life_agent.model import render_context
 from life_agent.state import new_conversation, new_work
@@ -175,3 +176,52 @@ def test_trusted_execution_context_never_reaches_the_model():
     dumped = json.dumps(context.__dict__, ensure_ascii=False, default=str)
     for secretish in (request["attempt_id"], request["actor"]["id"], request["target_customer_id"], f"conv:{request['conversation_id']}"):
         assert secretish not in dumped
+
+
+def test_public_switch_and_contract_reference_helpers():
+    for text in (
+        "So riêng rủi ro đầu tư, Xanh Ước Mơ và Xanh Phú Quý khác nhau thế nào?",
+        "Theo quy tắc chung của Hành Trình Hạnh Phúc, thay đổi tỷ lệ thụ hưởng thế nào?",
+        "Dự Phòng Xanh chi trả tối đa bao nhiêu ngày trong một năm hợp đồng?",
+        "Phí quản lý hợp đồng Xanh Phú Quý năm 2026 là bao nhiêu?",
+        "Bản ULP50 tự tăng mỗi năm bao nhiêu?",
+    ):
+        assert not has_contract_reference(text, POLICY)
+        assert is_pure_public_product_switch(text, POLICY)
+
+    for text in (
+        "Trong đó có Lá Chắn Xanh không?",
+        "Hợp đồng của tôi có Dự Phòng Xanh không?",
+        "Khách có tham gia Dự Phòng Xanh không?",
+        f"Quay lại {POLICY}, tỷ lệ thụ hưởng là bao nhiêu?",
+    ):
+        assert has_contract_reference(text, POLICY)
+        assert not is_pure_public_product_switch(text, POLICY)
+
+
+def test_assemble_context_includes_question_ref_cited_sources_and_hides_stale_policy_on_public_switch():
+    prior_cit = {
+        "evidence_id": "op-3-E1", "document_id": uid("doc:xpq"), "document_version": "v1",
+        "title": "Quy tắc Xanh Phú Quý", "document_type": "TERMS",
+        "location": {"pages": [19], "clause": "Điều 25. Chuyển đổi Quỹ"},
+    }
+    prior_result = {**draft("Chuyển đổi quỹ áp dụng trong cùng tài khoản."), "citations": [prior_cit]}
+    state = make_state(history=[
+        user_item(1, "m1", "Xanh Phú Quý chuyển quỹ thế nào?"),
+        result_item(2, "m1", prior_result),
+    ])
+    state["conversation"]["active_policy_number"] = POLICY
+    state["work"]["original_question"] = "Xanh Ước Mơ có những phiên bản nào?"
+    context = assemble_context(state, ctx(), config(), finishing=False, available_tools=["retrieve_public"])
+    assert context.question_ref == f"message:{state['work']['message_id']}"
+    assert context.conversation["active_policy_number"] is None
+    assert context.conversation["recent_turns"][0]["source_ref"] == f"message:{uid('message:m1')}"
+    cited = context.conversation["recent_turns"][1]["cited_sources"]
+    assert cited == [{"title": "Quy tắc Xanh Phú Quý", "clause": "Điều 25. Chuyển đổi Quỹ", "pages": [19]}]
+    assert all("evidence_id" not in c and "document_id" not in c for c in cited)
+    assert '"question_ref"' in render_context(context)
+
+    # Personal contract question naming a product must not enable public_products mode
+    state["work"]["original_question"] = "Hợp đồng của tôi có Dự Phòng Xanh không?"
+    ctx_personal = assemble_context(state, ctx(), config(), finishing=False, available_tools=["get_contract_overview"])
+    assert ctx_personal.public_products == [] and ctx_personal.conversation["active_policy_number"] == POLICY

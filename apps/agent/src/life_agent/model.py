@@ -302,7 +302,12 @@ DECISION_SCHEMA: dict[str, Any] = {
 
 
 _EVIDENCE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_OP_EVIDENCE_CASE_RE = re.compile(r"^op-(\d+)-[eE](\d+)$")
 _VERIFIED_REF_RE = re.compile(r"^(?:evidence|core):[A-Za-z0-9_-]{1,64}$")
+_BASIS_REF_RE = re.compile(r"^(?:evidence|core|message):[A-Za-z0-9_-]{1,64}$")
+_INLINE_OP_CITATIONS_RE = re.compile(
+    r"\[(\s*(?:evidence:)?(?:op-\d+-[eE]\d+|E\d+)(?:\s*[,;]\s*(?:evidence:)?(?:op-\d+-[eE]\d+|E\d+))*)\s*\]"
+)
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
@@ -313,12 +318,17 @@ def _clean_text(value: Any, max_len: int) -> str | None:
     return cleaned[:max_len] if cleaned else None
 
 
+def _canonical_evidence_id(value: str) -> str:
+    return _OP_EVIDENCE_CASE_RE.sub(r"op-\1-E\2", value)
+
+
 def _normalize_citation(raw: Any) -> str | None:
     if not isinstance(raw, str):
         return None
     s = raw.strip().strip("[]").strip()
-    if s.startswith("evidence:"):
+    if s.lower().startswith("evidence:"):
         s = s[len("evidence:"):].strip()
+    s = _canonical_evidence_id(s)
     return s if _EVIDENCE_ID_RE.match(s) else None
 
 
@@ -326,11 +336,52 @@ def _normalize_verified_ref(raw: Any) -> str | None:
     if not isinstance(raw, str):
         return None
     s = raw.strip().strip("[]").strip()
-    if _VERIFIED_REF_RE.match(s):
-        return s
+    kind, sep, ident = s.partition(":")
+    if sep and kind.lower() in ("evidence", "core"):
+        ident = _canonical_evidence_id(ident.strip())
+        candidate = f"{kind.lower()}:{ident}"
+        return candidate if _VERIFIED_REF_RE.match(candidate) else None
+    s = _canonical_evidence_id(s)
     if _EVIDENCE_ID_RE.match(s) and s.startswith("op-"):
         return f"evidence:{s}" if "-E" in s else f"core:{s}"
     return None
+
+
+def _normalize_basis_ref(raw: Any) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    s = raw.strip().strip("[]").strip()
+    if not s:
+        return None
+    kind, sep, ident = s.partition(":")
+    if sep and kind.lower() in ("evidence", "core", "message"):
+        ident = _canonical_evidence_id(ident.strip()) if kind.lower() == "evidence" else ident.strip()
+        candidate = f"{kind.lower()}:{ident}"
+        return candidate if _BASIS_REF_RE.match(candidate) else s
+    canon = _canonical_evidence_id(s)
+    if _EVIDENCE_ID_RE.match(canon) and canon.startswith("op-"):
+        return f"evidence:{canon}" if "-E" in canon else f"core:{canon}"
+    return s
+
+
+def _sanitize_unverified_conditions(raw: Any) -> list[Any]:
+    if not isinstance(raw, list):
+        return []
+    out: list[Any] = []
+    for item in raw:
+        if not isinstance(item, Mapping):
+            out.append(item)
+            continue
+        copied = dict(item)
+        if isinstance(copied.get("text"), str):
+            cleaned = _CONTROL_CHARS_RE.sub("", copied["text"]).strip()
+            copied["text"] = cleaned[:300]
+        if isinstance(copied.get("basis_refs"), list):
+            copied["basis_refs"] = list(dict.fromkeys(
+                ref for ref in (_normalize_basis_ref(r) for r in copied["basis_refs"]) if ref is not None
+            ))
+        out.append(copied)
+    return out
 
 
 def _sanitize_ticket(raw: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -384,7 +435,8 @@ def envelope_to_decision(envelope: Any) -> tuple[Any, dict[str, Any]]:
     """Provider envelope -> (AgentDecision candidate, notes). Shape errors are left for the graph's contract check."""
     if not isinstance(envelope, dict):
         return {"invalid": "not an object"}, {}
-    notes = {"assessment": envelope.get("assessment"), "unverified_conditions": envelope.get("unverified_conditions") or [],
+    notes = {"assessment": envelope.get("assessment"),
+             "unverified_conditions": _sanitize_unverified_conditions(envelope.get("unverified_conditions")),
              "topic": envelope.get("topic")}
     if envelope.get("summary_scope") in ("FULL", "RECENT", "NONE"):
         notes["summary_scope"] = envelope["summary_scope"]
@@ -429,7 +481,8 @@ def envelope_to_decision(envelope: Any) -> tuple[Any, dict[str, Any]]:
     message = _clean_text(answer.get("message"), 8000)
     raw_citations = list(answer.get("citations") or [])
     if message:
-        raw_citations.extend(re.findall(r"\[((?:evidence:)?(?:op-\d+-E\d+|E\d+))\]", message))
+        for group in _INLINE_OP_CITATIONS_RE.findall(message):
+            raw_citations.extend(part.strip() for part in re.split(r"[,;]", group) if part.strip())
     citations = list(dict.fromkeys(
         cid for cid in (_normalize_citation(c) for c in raw_citations) if cid
     ))[:20]
@@ -445,6 +498,9 @@ def render_context(context: Any) -> str:
                "available_tools": context.tools, "finishing": context.finishing,
                "finalize_issue": context.finalize_issue, "context_overflow": context.overflow,
                "budget_notes": context.budget_notes}
+    question_ref = getattr(context, "question_ref", "")
+    if question_ref:
+        payload["question_ref"] = question_ref
     if context.public_products:
         payload["public_products"] = context.public_products
         if context.public_rate_quotes:

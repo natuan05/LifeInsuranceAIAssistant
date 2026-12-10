@@ -29,6 +29,9 @@ class AgentState(TypedDict, total=False):
     work: dict[str, Any]              # MessageWork
     decision: dict[str, Any] | None   # pending ToolDecision
     draft: dict[str, Any] | None      # pending AnswerDraft
+    pending_topic: str | None         # deferred topic, committed only on RESULT
+    active_policy_meta: dict[str, Any] | None  # Core-acceptance rollback metadata for active_policy_number
+    structured_public_citations: bool  # True only when draft came from _public_product_draft
     finalize_issue: dict[str, Any] | None
     finishing: bool
     failure: dict[str, Any] | None    # TechnicalFailure

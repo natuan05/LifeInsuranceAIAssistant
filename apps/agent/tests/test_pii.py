@@ -541,3 +541,18 @@ def test_touchpoint2_clarification_pending_question_is_redacted():
     pending = h.state()["conversation"]["pending_clarification"]
     assert "anh.customer@dev.example.invalid" not in pending["question"]
     assert "0901234567" not in pending["question"]
+
+
+def test_cited_sources_in_history_and_summary_are_redacted():
+    from life_agent.pii import redact_model_context_payload, redact_summary_items
+
+    turn = {
+        "position": "2", "role": "AGENT", "text": "Đã kiểm tra.",
+        "cited_sources": [{"title": "Hồ sơ SĐT 0901234567", "clause": "Email anh.customer@dev.example.invalid", "pages": [1]}],
+    }
+    redacted_ctx = redact_model_context_payload({"conversation": {"recent_turns": [turn]}})
+    src = redacted_ctx["conversation"]["recent_turns"][0]["cited_sources"][0]
+    assert "0901234567" not in src["title"] and PLACEHOLDER_PHONE in src["title"]
+    assert "anh.customer@dev.example.invalid" not in src["clause"]
+    redacted_sum = redact_summary_items([turn])
+    assert "0901234567" not in redacted_sum[0]["cited_sources"][0]["title"]

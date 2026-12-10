@@ -12,8 +12,8 @@ from life_agent.graph import requests_full_chat_summary
 from life_agent.prompts import TOOL_DEFINITIONS
 from life_agent.retrieval import RetrievalService, SearchEngine
 
-from fakes import (COPILOT_CONV, CONV, FakeCore, Harness, ManualClock, ProcessCrash, ScriptedModel, config, draft, reply, run_request,
-                   tool, uid, user_item)
+from fakes import (COPILOT_CONV, CONV, POLICY, FakeCore, Harness, ManualClock, ProcessCrash, ScriptedModel, config,
+                   draft, overview, reply, run_request, tool, uid, user_item)
 
 
 def customer_chat(n):
@@ -422,3 +422,29 @@ def test_interrupted_backfill_can_recover_full_coverage_on_a_new_turn():
     event = h.run(copilot_request("s2", "Tóm tắt từ đầu", "p3"))
     assert event["payload"]["result"]["message"] == "Full recovered"
     assert model.contexts[1].linked_source["coverage"]["includes_start"]
+
+
+def test_copilot_policy_switch_not_found_and_public_question_clear_previous_policy():
+    core = FakeCore()
+    core.overviews[POLICY] = overview(POLICY)
+    core.histories[CONV] = customer_chat(2)
+    model = ScriptedModel([
+        reply(tool("get_contract_overview", policy_number=POLICY)),
+        reply(draft(f"Hợp đồng {POLICY} đang hiệu lực.")),
+        reply(draft("Khách có hợp đồng và chưa xác minh Dự Phòng Xanh.")),
+        reply(tool("get_contract_overview", policy_number="POL-MISSING")),
+        reply(draft("Không tìm thấy POL-MISSING, vui lòng kiểm tra lại mã hợp đồng.", response_type="CLARIFICATION")),
+        reply(draft("Dự Phòng Xanh là sản phẩm bổ trợ.")),
+    ])
+    h = Harness(model, core=core)
+    assert h.run(copilot_request("cp-1", f"Xem hợp đồng {POLICY}", "p2"))["kind"] == "RESULT"
+    assert h.state(COPILOT_CONV)["conversation"]["active_policy_number"] == POLICY
+    # Asking whether the customer holds a public product keeps active_policy_number
+    assert h.run(copilot_request("cp-2", "Khách có tham gia Dự Phòng Xanh không?", "p2"))["kind"] == "RESULT"
+    assert model.contexts[-1].conversation["active_policy_number"] == POLICY
+    # Switching to NOT_FOUND policy clears previous active_policy_number
+    assert h.run(copilot_request("cp-3", "Xem hợp đồng POL-MISSING", "p2"))["kind"] == "RESULT"
+    assert h.state(COPILOT_CONV)["conversation"]["active_policy_number"] is None
+    # Pure public product question stays cleared
+    assert h.run(copilot_request("cp-4", "Dự Phòng Xanh có thời gian chờ bao lâu?", "p2"))["kind"] == "RESULT"
+    assert model.contexts[-1].conversation["active_policy_number"] is None

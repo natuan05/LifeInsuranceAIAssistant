@@ -91,8 +91,11 @@ def test_public_grounding_keeps_answer_numbering_and_adds_ticket_sources_once():
     event = h.run(run_request("public-ticket", "So sánh Hộ Vệ Xanh với Dự Phòng Xanh."))
 
     result = event["payload"]["result"]
-    assert result["message"] == ("**Hộ Vệ Xanh**\n\nChi trả 100% khi tử vong do tai nạn. [1]\n\n"
-                                 "**Dự Phòng Xanh**\n\nChưa xác định được quyền lợi được hỏi từ tài liệu hiện có.")
+    expected_prefix = ("**Hộ Vệ Xanh**\n\nChi trả 100% khi tử vong do tai nạn. [1]\n\n"
+                       "**Dự Phòng Xanh**\n\nChưa xác định được quyền lợi được hỏi từ tài liệu hiện có.")
+    assert result["message"].startswith(expected_prefix + "\n\nLưu ý:")
+    assert result["message"].count("Lưu ý:") == 1
+    assert "Review and confirm" in result["message"] and "Confirm ticket" in result["message"]
     assert [citation["location"]["pages"] for citation in result["citations"]] == [[4], [8]]
     assert len(result["actions"]) == 2
     refs = [f"evidence:{citation['evidence_id']}" for citation in reversed(result["citations"])]
@@ -181,3 +184,89 @@ def test_copilot_result_cannot_carry_actions():
     event = h.run(request)
     assert model.contexts[1].finalize_issue["issues"] == [{"code": "ACTION_NOT_ALLOWED", "ref": "PROPOSE_HANDOFF"}]
     assert event["kind"] == "RESULT" and event["payload"]["result"]["actions"] == []
+
+
+@pytest.mark.parametrize("misleading_line", [
+    "Tôi đã ghi nhận thông tin để chuyển yêu cầu hỗ trợ tới bộ phận liên quan.",
+    "Tôi đã ghi nhận thông tin và đề xuất bộ phận hỗ trợ liên hệ lại với bạn.",
+])
+def test_misleading_ticket_wording_is_cleaned_deterministically_without_extra_model_call(misleading_line):
+    model = ScriptedModel([
+        reply(tool("retrieve_private", query="nội trú", policy_number=POLICY)),
+        answer_citing(
+            f"Tôi không có thẩm quyền duyệt hồ sơ bồi thường. {misleading_line}",
+            which=[0],
+            actions=ticket_with(lambda c: [f"evidence:{evidence_ids(c)[0]}"]),
+        ),
+    ])
+    event = harness(model).run(run_request("a07-guard", "Con tôi nằm viện 5 ngày, duyệt luôn giúp tôi."))
+    msg = event["payload"]["result"]["message"]
+    assert len(model.contexts) == 2  # zero extra model call
+    assert misleading_line not in msg
+    assert "Tôi không có thẩm quyền duyệt hồ sơ bồi thường." in msg
+    assert "Review and confirm" in msg and "Confirm ticket" in msg
+
+
+@pytest.mark.parametrize("response_type", ["ANSWER", "REFUSAL"])
+def test_proposal_confirmation_notice_matches_ui_for_handoff_and_both_actions(response_type):
+    handoff_only = lambda c: [{"type": "PROPOSE_HANDOFF", "subject": "Kiểm tra hồ sơ", "reason": "Cần Staff hỗ trợ [op-3-E1]"}]
+    model = ScriptedModel([
+        reply(draft(
+            "Tôi không thể kiểm tra tiến độ. Nhân viên hỗ trợ sẽ liên hệ lại với bạn.",
+            response_type=response_type, actions=handoff_only(None),
+        )),
+    ])
+    event = harness(model).run(run_request(f"ho-{response_type}", "Chuyển nhân viên giúp tôi."))
+    res = event["payload"]["result"]
+    assert len(model.contexts) == 1
+    assert "Nhân viên hỗ trợ sẽ liên hệ lại" not in res["message"]
+    assert "Request Staff support" in res["message"] and "Review and confirm" not in res["message"]
+    assert "op-3-E1" not in (res["actions"][0]["reason"] or "")
+
+    both_model = ScriptedModel([
+        reply(tool("retrieve_private", query="nội trú", policy_number=POLICY)),
+        lambda c: reply(draft(
+            "Bạn có thể gửi phiếu hoặc trao đổi trực tiếp với nhân viên.",
+            response_type=response_type,
+            cites=[evidence_ids(c)[0]],
+            actions=[
+                {"type": "PROPOSE_TICKET", "summary": summary([f"evidence:{evidence_ids(c)[0]}"])},
+                {"type": "PROPOSE_HANDOFF", "subject": "Hỗ trợ hồ sơ", "reason": None},
+            ],
+        )),
+    ])
+    both_res = harness(both_model).run(run_request(f"both-{response_type}", "Hỗ trợ giúp tôi."))["payload"]["result"]
+    assert "Review and confirm" in both_res["message"] and "Request Staff support" in both_res["message"]
+    assert "độc lập" in both_res["message"]
+
+
+def test_conditional_confirmation_wording_is_not_stripped_or_duplicated_and_respects_8000_limit():
+    good = (
+        "Phiếu hỗ trợ mới ở trạng thái bản nháp và chưa được gửi đi. "
+        "Sau khi bạn bấm Review and confirm và chọn Confirm ticket, bộ phận hỗ trợ sẽ tiếp nhận xử lý."
+    )
+    model = ScriptedModel([
+        reply(tool("retrieve_private", query="nội trú", policy_number=POLICY)),
+        answer_citing(good, which=[0], actions=ticket_with(lambda c: [f"evidence:{evidence_ids(c)[0]}"])),
+    ])
+    msg = harness(model).run(run_request("good-ticket", "Hỗ trợ tôi."))["payload"]["result"]["message"]
+    assert msg == good and msg.count("Review and confirm") == 1
+
+    # Near 8000-char body with PII still fits <= 8000 with intact notice and no broken PII placeholder
+    long_body = ("Thông tin tham khảo về hồ sơ. " * 265) + " SĐT 0901234567."
+    long_model = ScriptedModel([
+        reply(tool("retrieve_private", query="nội trú", policy_number=POLICY)),
+        answer_citing(long_body, which=[0], actions=ticket_with(lambda c: [f"evidence:{evidence_ids(c)[0]}"])),
+    ])
+    long_res = harness(long_model).run(run_request("long-ticket", "Hỗ trợ tôi."))["payload"]["result"]
+    assert len(long_res["message"]) <= 8000
+    assert "Review and confirm" in long_res["message"] and "0901234567" not in long_res["message"]
+
+
+def test_staff_copilot_summary_is_never_altered_by_customer_proposal_guard():
+    text = "Trong hội thoại trước, AI đã ghi nhận thông tin để chuyển yêu cầu hỗ trợ."
+    model = ScriptedModel([reply(draft(text))])
+    request = run_request("cp-safe", "Tóm tắt", conversation_id=COPILOT_CONV, channel="STAFF_COPILOT",
+                          linked_view={"conversation_id": CONV, "through_cursor": None})
+    res = harness(model).run(request)["payload"]["result"]
+    assert res["message"] == text and "Review and confirm" not in res["message"]

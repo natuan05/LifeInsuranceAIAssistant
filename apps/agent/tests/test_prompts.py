@@ -65,7 +65,7 @@ def test_prompt_guides_multipart_followup_caution_and_complete_citations():
         prompt = build_system_prompt(channel)
         assert "truy vấn bổ sung nhắm riêng phần còn thiếu trước khi trả lời" in prompt
         assert "Không khẳng định tài liệu không có quy định khi mới tra một phần hồ sơ" in prompt
-        assert "tên điều khoản hoặc trang nguồn thay vì chỉ ghi mã nội bộ" in prompt
+        assert "không ghi mã nội bộ" in prompt
 
 
 def test_contract_overview_tool_and_prompt_cover_core_financial_fields():

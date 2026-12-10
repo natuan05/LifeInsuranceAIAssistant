@@ -512,6 +512,23 @@ def clip_safe(text: str, max_length: int) -> str:
 
 # ---------------------------------------------------------------------------------------------------- structured payloads
 
+def _redact_cited_sources(sources: Any) -> Any:
+    if not isinstance(sources, list):
+        return sources
+    out = []
+    for src in sources:
+        if isinstance(src, Mapping):
+            copied = dict(src)
+            if isinstance(copied.get("title"), str):
+                copied["title"] = redact_text(copied["title"])
+            if isinstance(copied.get("clause"), str):
+                copied["clause"] = redact_text(copied["clause"])
+            out.append(copied)
+        else:
+            out.append(src)
+    return out
+
+
 def _redact_turn_list(items: Any) -> list[Any]:
     if not isinstance(items, list):
         return items
@@ -521,6 +538,8 @@ def _redact_turn_list(items: Any) -> list[Any]:
             copied = dict(item)
             if isinstance(copied.get("text"), str):
                 copied["text"] = redact_text(copied["text"])
+            if "cited_sources" in copied:
+                copied["cited_sources"] = _redact_cited_sources(copied["cited_sources"])
             out.append(copied)
         else:
             out.append(item)
@@ -536,6 +555,8 @@ def redact_summary_items(items: Sequence[Mapping[str, Any]]) -> list[dict[str, A
             copied["text"] = redact_text(copied["text"])
         if isinstance(copied.get("previous_summary"), str):
             copied["previous_summary"] = redact_text(copied["previous_summary"])
+        if "cited_sources" in copied:
+            copied["cited_sources"] = _redact_cited_sources(copied["cited_sources"])
         out.append(copied)
     return out
 

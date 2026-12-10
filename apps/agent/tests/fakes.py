@@ -240,8 +240,8 @@ class FakeRetrieval:
             raise value
         return copy.deepcopy(value)
 
-    def retrieve_public(self, execution: dict, query: str) -> dict:
-        self.calls.append(("retrieve_public", query, None))
+    def retrieve_public(self, execution: dict, query: str, *, product_codes: tuple[str, ...] = ()) -> dict:
+        self.calls.append(("retrieve_public", query, tuple(product_codes) or None))
         return self._answer(query)
 
     def retrieve_private(self, execution: dict, query: str, policy_number: str) -> dict:
