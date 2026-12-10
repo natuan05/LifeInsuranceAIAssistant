@@ -45,7 +45,7 @@ Agent đo kích thước JSON chứa các phần dưới đây, gồm cả chỉ
 | `limits.model_calls_max`, `graph_steps_max` | 6 lần gọi model, 30 bước có kiểm ngân sách | Tóm tắt và retry cũng tiêu lượt model. Agent đếm riêng các bước có kiểm giới hạn trong graph. |
 | `limits.turn_token_budget`, `finish_reserve_tokens` | 120.000 token, gồm 12.000 token dự phòng | Ngân sách cộng dồn token đầu vào, đầu ra và thinking. Agent dùng mức dự phòng để quyết định khi nào chuyển sang hoàn tất câu trả lời. |
 | `limits.deadline_s` | 120 giây | Deadline của lượt do Core hoặc bộ đánh giá cấp. |
-| `generation.timeout_s`, `embedding.timeout_s`, `search.scope_timeout_s`, `search.statement_timeout_ms` | Model 15 giây; embedding 10 giây; lấy phạm vi tài liệu 2 giây; lệnh SQL retrieval 3 giây | Timeout ở từng lớp xử lý. |
+| `generation.timeout_s`, `embedding.timeout_s`, `search.scope_timeout_s`, `search.statement_timeout_ms` | Model 30 giây; embedding 10 giây; lấy phạm vi tài liệu 2 giây; lệnh SQL retrieval 3 giây | Timeout ở từng lớp xử lý (`generation.timeout_s` nâng từ 15 lên 30 giây ngày 09/12/2026). |
 
 Các mức trên là cấu hình gốc. Vòng thử bên dưới đặt trần retrieval riêng và giữ nguyên ngân sách, timeout và retry của Core. Cặp model MVP là Gemini 3.5 Flash-Lite và Gemini Embedding 2 với 1.536 chiều. Nếu thử đổi bộ embedding, dựng index thử tương ứng để vector tài liệu và truy vấn cùng cấu hình. [Thiết kế Agent](../specifications/Agent_Design.md)
 
