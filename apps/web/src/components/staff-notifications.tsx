@@ -14,6 +14,8 @@ import {
 } from '@/lib/conversation-api';
 import { inboxButton } from './conversation-transcript';
 import { realtimeEvent } from '@/lib/realtime';
+import { useLanguage } from './language-provider';
+import { formatDateTime, formatNotificationTitle } from '@/lib/i18n';
 
 export function StaffNotifications({
   csrfToken,
@@ -24,6 +26,9 @@ export function StaffNotifications({
   onDenied: (error: ConversationError) => void;
   passwordChangeRecommended?: boolean;
 }) {
+  const { locale, t } = useLanguage();
+  const tRef = useRef(t);
+  useEffect(() => { tRef.current = t; }, [t]);
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ top: 56, left: 16, width: 360 });
   const [data, setData] = useState<CursorPage<StaffNotification> | null>(null);
@@ -67,7 +72,7 @@ export function StaffNotifications({
             setData(null);
             onDenied(failure);
           }
-          setError('Unable to load notifications. Retry.');
+          setError(tRef.current('notifications.loadError'));
         }
       } finally {
         if (!signal.aborted && epoch === scopeRevision.current) {
@@ -151,10 +156,10 @@ export function StaffNotifications({
       if (!controller.signal.aborted) {
         setError(
           failure instanceof ConversationError && [403, 404].includes(failure.status)
-            ? 'This notification is no longer available to you.'
+            ? t('notifications.unavailable')
             : failure instanceof ConversationError
               ? failure.message
-              : 'Unable to open this notification. Retry.',
+              : t('notifications.openError'),
         );
         if (failure instanceof ConversationError && [401, 403, 404].includes(failure.status)) {
           setData(null);
@@ -183,7 +188,7 @@ export function StaffNotifications({
           : null,
       );
     } catch {
-      setError('Unable to mark notification as read.');
+      setError(t('notifications.markReadError'));
     } finally {
       setReading(null);
     }
@@ -229,8 +234,8 @@ export function StaffNotifications({
         className="tw:relative tw:inline-flex tw:h-9 tw:w-9 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-xl tw:border tw:border-slate-200 tw:bg-white tw:text-slate-500 tw:hover:text-slate-800 tw:hover:bg-slate-50 tw:shadow-2xs tw:transition-all tw:cursor-pointer tw:disabled:opacity-50 tw:focus-visible:outline-2 tw:focus-visible:outline-blue-600"
         aria-expanded={open}
         aria-controls="staff-notifications"
-        aria-label="Notifications"
-        title="Notifications"
+        aria-label={t('notifications.title')}
+        title={t('notifications.title')}
         onClick={() => {
           place();
           setOpen(value => !value);
@@ -264,7 +269,7 @@ export function StaffNotifications({
           <section
             style={position}
             id="staff-notifications"
-            aria-label="Staff notifications"
+            aria-label={t('notifications.staffRegion')}
             className="tw:font-login tw:text-slate-900 tw:fixed tw:z-[100] tw:max-h-[min(70dvh,600px)] tw:overflow-y-auto tw:rounded-2xl tw:border tw:border-slate-200 tw:bg-white tw:p-4 tw:shadow-xl"
             onKeyDown={event => {
               if (event.key === 'Escape') {
@@ -276,10 +281,10 @@ export function StaffNotifications({
             {/* Header with Title, Count, and Mark All As Read */}
             <div className="tw:mb-3 tw:flex tw:items-center tw:justify-between tw:gap-2 tw:border-b tw:border-slate-100 tw:pb-2.5">
               <div className="tw:flex tw:items-center tw:gap-2">
-                <h2 className="tw:text-sm tw:font-bold tw:text-slate-900 tw:m-0">Notifications</h2>
+                <h2 className="tw:text-sm tw:font-bold tw:text-slate-900 tw:m-0">{t('notifications.title')}</h2>
                 {totalUnreadCount > 0 && (
                   <span className="tw:rounded-full tw:bg-blue-50 tw:border tw:border-blue-200/60 tw:px-2 tw:py-0.5 tw:text-[10px] tw:font-bold tw:text-blue-700">
-                    {totalUnreadCount} new
+                    {t('notifications.newCount', { count: totalUnreadCount })}
                   </span>
                 )}
               </div>
@@ -291,7 +296,7 @@ export function StaffNotifications({
                     onClick={() => void markAllAsRead()}
                     className="tw:text-[11px] tw:font-semibold tw:text-blue-600 tw:hover:text-blue-800 tw:cursor-pointer tw:disabled:opacity-50"
                   >
-                    {markingAll ? 'Marking all read…' : 'Mark all as read'}
+                    {markingAll ? t('notifications.markingAllRead') : t('notifications.markAllRead')}
                   </button>
                 )}
                 {error && (
@@ -300,7 +305,7 @@ export function StaffNotifications({
                     disabled={pending}
                     onClick={() => setRevision(value => value + 1)}
                   >
-                    Try again
+                    {t('common.tryAgain')}
                   </button>
                 )}
               </div>
@@ -323,12 +328,12 @@ export function StaffNotifications({
                       <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
                       <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                     </svg>
-                    <span>Security Notice</span>
+                    <span>{t('notifications.securityNotice')}</span>
                   </div>
                   <button
                     type="button"
-                    title="Dismiss"
-                    aria-label="Dismiss password change notice"
+                    title={t('common.dismiss')}
+                    aria-label={t('notifications.dismissPasswordNoticeAria')}
                     onClick={() => setPasswordDismissed(true)}
                     className="tw:p-0.5 tw:text-amber-700 tw:hover:text-amber-900 tw:cursor-pointer"
                   >
@@ -336,7 +341,7 @@ export function StaffNotifications({
                   </button>
                 </div>
                 <p className="tw:mt-1 tw:text-slate-600 tw:leading-relaxed">
-                  You are using an initially issued password. Please change your password to keep your account secure.
+                  {t('notifications.passwordNoticeBody')}
                 </p>
                 <div className="tw:mt-2.5 tw:flex tw:items-center tw:gap-3">
                   <Link
@@ -344,7 +349,7 @@ export function StaffNotifications({
                     onClick={() => setOpen(false)}
                     className="tw:inline-flex tw:items-center tw:gap-1 tw:font-semibold tw:text-amber-800 tw:hover:underline tw:no-underline"
                   >
-                    <span>Change password now</span>
+                    <span>{t('notifications.changePasswordNow')}</span>
                     <span>→</span>
                   </Link>
                   <button
@@ -352,7 +357,7 @@ export function StaffNotifications({
                     onClick={() => setPasswordDismissed(true)}
                     className="tw:text-[11px] tw:text-slate-500 tw:hover:text-slate-800 tw:cursor-pointer"
                   >
-                    Dismiss
+                    {t('common.dismiss')}
                   </button>
                 </div>
               </div>
@@ -365,7 +370,7 @@ export function StaffNotifications({
             )}
             {pending && (
               <p role="status" className="tw:text-xs tw:text-slate-500 tw:py-2">
-                Loading notifications…
+                {t('notifications.loading')}
               </p>
             )}
 
@@ -400,18 +405,18 @@ export function StaffNotifications({
                           : 'tw:font-bold tw:text-slate-900')
                       }
                     >
-                      {item.title}
+                      {formatNotificationTitle(item.kind, item.title, t)}
                     </span>
                   </div>
                   <time
                     className="tw:mt-1 tw:block tw:text-[11px] tw:text-slate-500"
                     dateTime={item.createdAt}
                   >
-                    {new Date(item.createdAt).toLocaleString()}
+                    {formatDateTime(item.createdAt, locale)}
                   </time>
                   <span className="tw:mt-1 tw:block tw:text-[11px] tw:font-medium tw:text-blue-700">
-                    {item.isRead ? 'Read' : 'Unread'} ·{' '}
-                    {item.target.type === 'TICKET' ? 'Open ticket' : 'Open request'}
+                    {item.isRead ? t('notifications.read') : t('notifications.unread')} ·{' '}
+                    {item.target.type === 'TICKET' ? t('notifications.openTicket') : t('notifications.openRequest')}
                   </span>
                 </button>
 
@@ -419,8 +424,8 @@ export function StaffNotifications({
                 {!item.isRead && (
                   <button
                     type="button"
-                    title="Mark as read"
-                    aria-label="Mark as read"
+                    title={t('notifications.markAsRead')}
+                    aria-label={t('notifications.markAsRead')}
                     disabled={reading === item.id}
                     onClick={async e => {
                       e.stopPropagation();
@@ -445,7 +450,7 @@ export function StaffNotifications({
 
             {!pending && !error && !data?.items.length && !passwordChangeRecommended && (
               <p className="tw:text-xs tw:text-slate-500 tw:py-4 tw:text-center">
-                No notifications yet.
+                {t('notifications.empty')}
               </p>
             )}
 
@@ -455,7 +460,7 @@ export function StaffNotifications({
                 disabled={pending}
                 onClick={() => setCursor(data.pageInfo.nextCursor ?? undefined)}
               >
-                Load more notifications
+                {t('notifications.loadMore')}
               </button>
             )}
 
@@ -466,7 +471,7 @@ export function StaffNotifications({
                 button.current?.focus();
               }}
             >
-              Close notifications
+              {t('notifications.close')}
             </button>
           </section>,
           document.body,

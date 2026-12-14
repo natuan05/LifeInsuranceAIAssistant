@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { Actor } from '@/lib/auth-api';
+import { useLanguage } from './language-provider';
 
 export function CustomerAccountMenu({
   actor,
@@ -18,6 +19,7 @@ export function CustomerAccountMenu({
   onSelectProfile: () => void;
   onSignOut: () => void;
 }) {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -53,7 +55,7 @@ export function CustomerAccountMenu({
       {open && (
         <nav
           id="customer-account-actions"
-          aria-label="Account options"
+          aria-label={t('auth.accountOptions')}
           className="account-popover tw:absolute tw:bottom-[calc(100%_+_8px)] tw:left-2 tw:w-[240px] tw:max-w-[calc(100vw_-_24px)] tw:bg-white tw:border tw:border-slate-200/80 tw:rounded-2xl tw:shadow-xl tw:p-1.5 tw:z-50 tw:animate-in tw:fade-in-50 tw:zoom-in-95"
         >
           {/* Header Profile Info */}
@@ -90,7 +92,7 @@ export function CustomerAccountMenu({
               <circle cx="12" cy="7" r="4" />
               <path d="M4 21v-4a8 8 0 0 1 16 0v4" />
             </svg>
-            <span>Personal information</span>
+            <span>{t('auth.personalInformation')}</span>
           </button>
 
           <div className="account-menu-divider tw:h-px tw:bg-slate-100 tw:my-1" />
@@ -118,7 +120,7 @@ export function CustomerAccountMenu({
             >
               <path d="M9 3H3v18h6m5-14 5 5-5 5M8 12h13" />
             </svg>
-            <span>{pending ? 'Signing out…' : 'Sign out'}</span>
+            <span>{pending ? t('auth.signingOut') : t('auth.signOut')}</span>
           </button>
         </nav>
       )}
@@ -131,8 +133,8 @@ export function CustomerAccountMenu({
         onClick={() => setOpen(v => !v)}
         aria-expanded={open}
         aria-controls="customer-account-actions"
-        aria-label="Open account options"
-        title="Account options"
+        aria-label={t('auth.openAccountOptions')}
+        title={t('auth.accountOptions')}
         className={`cust-card account-trigger tw:flex tw:items-center tw:w-full tw:gap-2.5 tw:p-1.5 tw:rounded-xl tw:bg-transparent tw:hover:bg-slate-100/80 tw:transition-all tw:cursor-pointer tw:text-left tw:border-0 ${
           open || isProfile ? 'is-open tw:bg-slate-100/80' : ''
         }`}

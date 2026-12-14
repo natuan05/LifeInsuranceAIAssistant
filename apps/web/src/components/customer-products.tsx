@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   listProducts,
   readProductDocuments,
@@ -8,16 +8,23 @@ import {
   type Product,
   type ProductDocument,
 } from '@/lib/product-api';
+import { useLanguage } from './language-provider';
+import { formatDate, formatProductSummary } from '@/lib/i18n';
 import { SignedPdfPreview } from './signed-pdf-preview';
 
 export function CustomerProducts({
   csrfToken = '',
   blocked = false,
+  onOpenChat,
 }: {
   csrfToken?: string;
   blocked?: boolean;
   onOpenChat?: () => void;
 }) {
+  const { locale, t } = useLanguage();
+  const tRef = useRef(t);
+  useEffect(() => { tRef.current = t; }, [t]);
+
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -53,7 +60,7 @@ export function CustomerProducts({
         }
       } catch {
         if (active && !controller.signal.aborted) {
-          setError('Unable to load insurance solutions. Please try again.');
+          setError(tRef.current('products.loadError'));
         }
       } finally {
         if (active) {
@@ -93,7 +100,7 @@ export function CustomerProducts({
         }
       } catch {
         if (active && !controller.signal.aborted) {
-          setDocsError('Unable to load documents for this insurance solution.');
+          setDocsError(tRef.current('products.docsLoadError'));
         }
       } finally {
         if (active) {
@@ -124,86 +131,105 @@ export function CustomerProducts({
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="m15 18-6-6 6-6" />
             </svg>
-            <span>Back to Solutions</span>
+            <span>{t('products.backToSolutions')}</span>
           </button>
         </div>
 
-        {/* Product Hero Detail Card */}
-        <div className="tw:rounded-3xl tw:border tw:border-slate-200/80 tw:bg-white tw:p-6 tw:sm:p-8 tw:shadow-2xs tw:space-y-4">
-          <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2.5">
-            <span className="tw:font-mono tw:text-xs tw:font-bold tw:text-emerald-800 tw:bg-emerald-50 tw:border tw:border-emerald-200/60 tw:px-3 tw:py-1 tw:rounded-lg">
-              {selectedProduct.productCode}
-            </span>
-            <span className="tw:inline-flex tw:items-center tw:gap-1.5 tw:text-xs tw:font-bold tw:text-emerald-700 tw:bg-emerald-50 tw:px-3 tw:py-1 tw:rounded-lg tw:border tw:border-emerald-200/60">
-              <span className="tw:w-1.5 tw:h-1.5 tw:rounded-full tw:bg-emerald-500" />
-              Available Protection
-            </span>
-            <span className="tw:text-xs tw:font-semibold tw:text-slate-400">
-              Certified AegisLife Product
-            </span>
+        {/* Product Hero Detail Card (only real product attributes from Core) */}
+        <div className="tw:rounded-3xl tw:border tw:border-slate-200/80 tw:bg-white tw:p-6 tw:sm:p-8 tw:shadow-2xs tw:space-y-5">
+          <div className="tw:flex tw:flex-col tw:sm:flex-row tw:sm:items-start tw:justify-between tw:gap-4">
+            <div className="tw:space-y-3 tw:min-w-0">
+              <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2.5">
+                <span className="tw:font-mono tw:text-xs tw:font-bold tw:text-emerald-800 tw:bg-emerald-50 tw:border tw:border-emerald-200/60 tw:px-3 tw:py-1 tw:rounded-lg">
+                  {selectedProduct.productCode}
+                </span>
+                <span className={`tw:inline-flex tw:items-center tw:gap-1.5 tw:text-xs tw:font-bold tw:px-3 tw:py-1 tw:rounded-lg tw:border ${
+                  selectedProduct.isActive
+                    ? 'tw:text-emerald-700 tw:bg-emerald-50 tw:border-emerald-200/60'
+                    : 'tw:text-slate-600 tw:bg-slate-100 tw:border-slate-200'
+                }`}>
+                  <span className={`tw:w-1.5 tw:h-1.5 tw:rounded-full ${selectedProduct.isActive ? 'tw:bg-emerald-500' : 'tw:bg-slate-400'}`} />
+                  {selectedProduct.isActive ? t('products.availableBadge') : t('products.inactiveBadge')}
+                </span>
+                <span className="tw:text-xs tw:font-semibold tw:text-slate-400">
+                  {t('products.certifiedLabel')}
+                </span>
+              </div>
+
+              <h2 className="tw:text-2xl tw:font-extrabold tw:text-slate-900 tw:tracking-tight tw:leading-snug">
+                {selectedProduct.name}
+              </h2>
+
+              <p className="tw:text-sm tw:text-slate-600 tw:leading-relaxed tw:max-w-3xl">
+                {formatProductSummary(selectedProduct, t) || t('products.noDescription')}
+              </p>
+            </div>
+
+            {onOpenChat && (
+              <button
+                type="button"
+                onClick={onOpenChat}
+                className="tw:shrink-0 tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:bg-emerald-600 tw:hover:bg-emerald-700 tw:px-4 tw:py-2.5 tw:text-xs tw:font-bold tw:text-white tw:shadow-xs tw:transition-colors tw:cursor-pointer"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+                <span>{t('products.askAboutPlan')}</span>
+              </button>
+            )}
           </div>
 
-          <h2 className="tw:text-2xl tw:font-extrabold tw:text-slate-900 tw:tracking-tight tw:leading-snug">
-            {selectedProduct.name}
-          </h2>
-
-          <p className="tw:text-sm tw:text-slate-600 tw:leading-relaxed tw:max-w-3xl">
-            {selectedProduct.summary ||
-              'Comprehensive life insurance and critical illness protection designed for family peace of mind and long-term financial security.'}
-          </p>
-
-          {/* Key Specifications Grid */}
-          <div className="tw:grid tw:grid-cols-2 tw:sm:grid-cols-4 tw:gap-4 tw:pt-4 tw:border-t tw:border-slate-100">
-            <div className="tw:rounded-xl tw:bg-slate-50/70 tw:p-3.5 tw:border tw:border-slate-100">
-              <span className="tw:block tw:text-[10px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400">
-                Plan Category
-              </span>
-              <span className="tw:text-xs tw:font-bold tw:text-slate-900 tw:mt-1 tw:block">
-                Life & Health Protection
-              </span>
-            </div>
-            <div className="tw:rounded-xl tw:bg-slate-50/70 tw:p-3.5 tw:border tw:border-slate-100">
-              <span className="tw:block tw:text-[10px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400">
-                Product Code
-              </span>
-              <span className="tw:text-xs tw:font-mono tw:font-bold tw:text-slate-900 tw:mt-1 tw:block">
+          {/* Real Product Metadata Strip */}
+          <dl className="tw:grid tw:grid-cols-1 tw:sm:grid-cols-3 tw:gap-3 tw:pt-4 tw:border-t tw:border-slate-100">
+            <div className="tw:rounded-2xl tw:bg-slate-50/80 tw:border tw:border-slate-200/70 tw:p-3.5">
+              <dt className="tw:text-[10px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400">
+                {t('products.metaCode')}
+              </dt>
+              <dd className="tw:mt-1 tw:font-mono tw:text-xs tw:font-bold tw:text-slate-900 tw:m-0">
                 {selectedProduct.productCode}
-              </span>
+              </dd>
             </div>
-            <div className="tw:rounded-xl tw:bg-slate-50/70 tw:p-3.5 tw:border tw:border-slate-100">
-              <span className="tw:block tw:text-[10px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400">
-                Contract Format
-              </span>
-              <span className="tw:text-xs tw:font-bold tw:text-slate-900 tw:mt-1 tw:block">
-                Paperless Electronic Policy
-              </span>
+            <div className="tw:rounded-2xl tw:bg-slate-50/80 tw:border tw:border-slate-200/70 tw:p-3.5">
+              <dt className="tw:text-[10px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400">
+                {t('products.metaStatus')}
+              </dt>
+              <dd className="tw:mt-1 tw:text-xs tw:font-bold tw:text-slate-900 tw:m-0">
+                {selectedProduct.isActive ? t('products.availableBadge') : t('products.inactiveBadge')}
+              </dd>
             </div>
-            <div className="tw:rounded-xl tw:bg-slate-50/70 tw:p-3.5 tw:border tw:border-slate-100">
-              <span className="tw:block tw:text-[10px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400">
-                Currency
-              </span>
-              <span className="tw:text-xs tw:font-bold tw:text-slate-900 tw:mt-1 tw:block">
-                VND (Vietnamese Dong)
-              </span>
+            <div className="tw:rounded-2xl tw:bg-slate-50/80 tw:border tw:border-slate-200/70 tw:p-3.5">
+              <dt className="tw:text-[10px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400">
+                {t('products.metaDocuments')}
+              </dt>
+              <dd className="tw:mt-1 tw:text-xs tw:font-bold tw:text-slate-900 tw:m-0">
+                {docsLoading
+                  ? t('common.loading')
+                  : t('products.metaDocsCount', { count: documents.length })}
+                {!docsLoading && documents[0]?.versionCreatedAt && (
+                  <span className="tw:block tw:text-[11px] tw:font-normal tw:text-slate-500 tw:mt-0.5">
+                    {t('products.metaUpdated', { date: formatDate(documents[0].versionCreatedAt, locale) })}
+                  </span>
+                )}
+              </dd>
             </div>
-          </div>
+          </dl>
         </div>
 
         {/* Documentation / Certified Terms Section */}
         <div className="tw:rounded-3xl tw:border tw:border-slate-200/80 tw:bg-white tw:p-6 tw:sm:p-8 tw:shadow-2xs tw:space-y-4">
           <div>
             <h3 className="tw:text-base tw:font-extrabold tw:text-slate-900">
-              Official Policy Guidelines & Terms
+              {t('products.guidelinesTitle')}
             </h3>
             <p className="tw:text-xs tw:text-slate-500 tw:mt-0.5">
-              Read certified product conditions, benefit rules, and sample policy schedules published by AegisLife.
+              {t('products.guidelinesSubtitle')}
             </p>
           </div>
 
           {docsLoading && (
             <div className="tw:py-10 tw:text-center tw:text-xs tw:text-slate-500">
               <div className="tw:inline-block tw:w-5 tw:h-5 tw:border-2 tw:border-emerald-600 tw:border-t-transparent tw:rounded-full tw:animate-spin tw:mb-2" />
-              <p>Loading certified documents…</p>
+              <p>{t('products.loadingDocs')}</p>
             </div>
           )}
 
@@ -222,10 +248,10 @@ export function CustomerProducts({
                 </svg>
               </div>
               <p className="tw:text-xs tw:font-bold tw:text-slate-800">
-                Official documents will be issued with your active policy contract.
+                {t('products.noDocsTitle')}
               </p>
               <p className="tw:text-[11px] tw:text-slate-500 tw:mt-1">
-                You can inspect active policy contracts and endorsements anytime under My Policies.
+                {t('products.noDocsHint')}
               </p>
             </div>
           )}
@@ -235,7 +261,7 @@ export function CustomerProducts({
               {documents.length > 1 && (
                 <div className="tw:flex tw:items-center tw:gap-2">
                   <label htmlFor="product-doc-select" className="tw:text-xs tw:font-bold tw:text-slate-700 tw:shrink-0">
-                    Select Document:
+                    {t('products.selectDocument')}
                   </label>
                   <select
                     id="product-doc-select"
@@ -262,12 +288,12 @@ export function CustomerProducts({
                     resourceKey={`${selectedProduct.id}:${selectedDoc.documentId}:${selectedDoc.versionId}`}
                     document={selectedDoc}
                     title={selectedDoc.title}
-                    description="Official Product Document"
+                    description={t('pdf.officialProductDocument')}
                     filename={`${selectedProduct.productCode}-${selectedDoc.documentId}-v${selectedDoc.versionNumber}.pdf`}
                     compact
                     manualReload={false}
                     blocked={blocked}
-                    unavailable="This document is currently unavailable."
+                    unavailable={t('products.docUnavailable')}
                     access={(intent, signal) =>
                       productDocumentAccess(selectedProduct.id, selectedDoc, intent, csrfToken, signal)
                     }
@@ -284,15 +310,14 @@ export function CustomerProducts({
   // LIST VIEW: Display list of products
   return (
     <div className="tw:space-y-6 tw:animate-in tw:fade-in-50">
-      
       {/* Header bar */}
       <div className="tw:flex tw:flex-col tw:sm:flex-row tw:sm:items-center tw:justify-between tw:gap-4">
         <div>
           <h2 className="tw:text-xl tw:font-extrabold tw:text-slate-900 tw:tracking-tight">
-            Explore Insurance Solutions
+            {t('products.exploreTitle')}
           </h2>
           <p className="tw:text-xs tw:text-slate-500 tw:mt-0.5">
-            Discover life protection, critical illness coverage, and wealth accumulation plans from AegisLife.
+            {t('products.exploreSubtitle')}
           </p>
         </div>
       </div>
@@ -315,7 +340,7 @@ export function CustomerProducts({
           type="search"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Search solutions by name or code…"
+          placeholder={t('products.searchPlaceholder')}
           className="tw:w-full tw:rounded-xl tw:border tw:border-slate-200 tw:bg-white tw:py-2.5 tw:pl-10 tw:pr-4 tw:text-xs tw:text-slate-900 tw:placeholder:text-slate-400 tw:shadow-2xs tw:focus:outline-hidden tw:focus:border-emerald-500 tw:focus:ring-2 tw:focus:ring-emerald-100"
         />
       </div>
@@ -339,10 +364,10 @@ export function CustomerProducts({
       {!loading && !error && products.length === 0 && (
         <div className="tw:rounded-2xl tw:border tw:border-slate-200/80 tw:bg-white tw:p-8 tw:text-center tw:shadow-2xs">
           <h3 className="tw:text-sm tw:font-bold tw:text-slate-800 tw:mb-1">
-            No solutions matched your search
+            {t('products.emptySearchTitle')}
           </h3>
           <p className="tw:text-xs tw:text-slate-500">
-            Please try another keyword or search by solution code.
+            {t('products.emptySearchHint')}
           </p>
         </div>
       )}
@@ -361,10 +386,12 @@ export function CustomerProducts({
                   <span className="tw:font-mono tw:text-xs tw:font-bold tw:text-emerald-800 tw:bg-emerald-50 tw:border tw:border-emerald-200/60 tw:px-2.5 tw:py-0.5 tw:rounded-lg">
                     {product.productCode}
                   </span>
-                  <span className="tw:inline-flex tw:items-center tw:gap-1.5 tw:text-[10px] tw:font-bold tw:text-emerald-700 tw:bg-emerald-50/60 tw:px-2 tw:py-0.5 tw:rounded-full">
-                    <span className="tw:w-1.5 tw:h-1.5 tw:rounded-full tw:bg-emerald-500" />
-                    Available Protection
-                  </span>
+                  {product.isActive && (
+                    <span className="tw:inline-flex tw:items-center tw:gap-1.5 tw:text-[10px] tw:font-bold tw:text-emerald-700 tw:bg-emerald-50/60 tw:px-2 tw:py-0.5 tw:rounded-full">
+                      <span className="tw:w-1.5 tw:h-1.5 tw:rounded-full tw:bg-emerald-500" />
+                      {t('products.availableBadge')}
+                    </span>
+                  )}
                 </div>
 
                 <h3 className="tw:text-base tw:font-extrabold tw:text-slate-900 tw:group-hover:text-emerald-700 tw:transition-colors">
@@ -372,13 +399,13 @@ export function CustomerProducts({
                 </h3>
 
                 <p className="tw:text-xs tw:text-slate-600 tw:leading-relaxed tw:line-clamp-3">
-                  {product.summary || 'Guaranteed life protection combined with comprehensive health support and stable financial growth for your loved ones.'}
+                  {formatProductSummary(product, t) || t('products.noDescription')}
                 </p>
               </div>
 
               <div className="tw:pt-3 tw:border-t tw:border-slate-100 tw:flex tw:items-center tw:justify-between">
                 <span className="tw:text-[11px] tw:text-slate-400">
-                  Certified AegisLife Plan
+                  {t('products.certifiedLabel')}
                 </span>
                 <button
                   type="button"
@@ -388,7 +415,7 @@ export function CustomerProducts({
                   }}
                   className="tw:inline-flex tw:items-center tw:gap-1.5 tw:rounded-xl tw:bg-slate-900 tw:px-3.5 tw:py-2 tw:text-xs tw:font-bold tw:text-white tw:hover:bg-slate-800 tw:shadow-2xs tw:transition-all tw:cursor-pointer"
                 >
-                  <span>View Details</span>
+                  <span>{t('products.viewDetails')}</span>
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                     <polyline points="9 18 15 12 9 6" />
                   </svg>
@@ -398,7 +425,6 @@ export function CustomerProducts({
           ))}
         </div>
       )}
-
     </div>
   );
 }

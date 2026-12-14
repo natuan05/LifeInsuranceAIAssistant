@@ -6,6 +6,7 @@ import { AuthError } from '@/lib/auth-api';
 import { revealCustomerContact } from '@/lib/customer-api';
 import type { StaffCustomer, CustomerList } from '@/lib/customer-api';
 import { useSearchInput } from './use-search-input';
+import { useLanguage } from './language-provider';
 
 export function StaffCustomerDirectory({ actorId, csrfToken, blocked, contactRevision, onDenied,
   list, 
@@ -39,27 +40,28 @@ export function StaffCustomerDirectory({ actorId, csrfToken, blocked, contactRev
   onBack: () => void;
   onPage: (page: number) => void;
 }) {
+  const { t } = useLanguage();
   const searchField = useSearchInput(searchTerm), { input: searchInput } = searchField;
 
   return (
     <section 
-      aria-label="Customer management"
+      aria-label={t('staffCustomers.sectionLabel')}
       className="customer-directory tw:flex-1 tw:min-w-0 tw:w-full tw:flex tw:flex-col tw:bg-slate-50 tw:overflow-auto tw:max-[1000px]:min-h-[600px]">
       
       {/* Top Header */}
       <header className={'customer-directory-header tw:shrink-0 tw:border-b tw:border-slate-200/80 tw:bg-white tw:px-4 tw:sm:px-6 tw:py-3.5 ' + (selected ? 'customer-detail-header' : '')}>
         {selected ? (
           <div className="customer-detail-heading tw:min-w-0 tw:w-full">
-            <nav aria-label="Breadcrumb" className="customer-breadcrumb tw:mb-2.5 tw:flex tw:items-center tw:gap-2 tw:text-xs tw:font-medium tw:text-slate-500">
+            <nav aria-label={t('staffCustomers.breadcrumbLabel')} className="customer-breadcrumb tw:mb-2.5 tw:flex tw:items-center tw:gap-2 tw:text-xs tw:font-medium tw:text-slate-500">
               <button 
                 onClick={onBack}
                 className="tw:text-slate-500 tw:hover:text-blue-600 tw:transition-colors tw:cursor-pointer">
-                Customers
+                {t('staff.navCustomers')}
               </button>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="tw:text-slate-400">
                 <path d="m9 5 7 7-7 7"/>
               </svg>
-              <span className="tw:text-slate-900 tw:font-semibold">Customer details</span>
+              <span className="tw:text-slate-900 tw:font-semibold">{t('staffCustomers.detailsTitle')}</span>
             </nav>
 
             <div className="customer-identity tw:flex tw:items-center tw:gap-4">
@@ -68,15 +70,15 @@ export function StaffCustomerDirectory({ actorId, csrfToken, blocked, contactRev
               </div>
               <div className="tw:min-w-0">
                 <h1 className="tw:truncate tw:text-xl tw:font-bold tw:text-slate-900">
-                  {detail?.fullName || 'Customer details'}
+                  {detail?.fullName || t('staffCustomers.detailsTitle')}
                 </h1>
                 <div className="customer-identity-meta tw:mt-1 tw:flex tw:items-center tw:gap-2 tw:text-xs tw:text-slate-500">
-                  <span className="tw:font-mono tw:font-medium tw:text-slate-700">{detail?.accountCode || 'Loading profile…'}</span>
+                  <span className="tw:font-mono tw:font-medium tw:text-slate-700">{detail?.accountCode || t('staffCustomers.loadingProfile')}</span>
                   {detail && (
                     <>
                       <span aria-hidden="true" className="tw:text-slate-300">·</span>
                       <span className={'directory-status tw:inline-flex tw:items-center tw:px-2.5 tw:py-0.5 tw:rounded-full tw:text-[11px] tw:font-semibold ' + (detail.status === 'ACTIVE' ? 'tw:bg-emerald-50 tw:text-emerald-700 tw:border tw:border-emerald-200/60 is-active' : 'tw:bg-amber-50 tw:text-amber-700 tw:border tw:border-amber-200/60')}>
-                        {detail.status === 'ACTIVE' ? 'Active' : 'Locked'}
+                        {detail.status === 'ACTIVE' ? t('common.active') : t('common.locked')}
                       </span>
                     </>
                   )}
@@ -87,9 +89,9 @@ export function StaffCustomerDirectory({ actorId, csrfToken, blocked, contactRev
         ) : (
           <div className="tw:flex tw:items-center tw:justify-between tw:gap-4">
             <div>
-              <h1 className="tw:text-lg tw:font-bold tw:text-slate-900">Customers</h1>
+              <h1 className="tw:text-lg tw:font-bold tw:text-slate-900">{t('staff.navCustomers')}</h1>
               <p className="tw:mt-0.5 tw:text-xs tw:text-slate-500">
-                Customers currently assigned to your portfolio.
+                {t('staffCustomers.subtitle')}
               </p>
             </div>
           </div>
@@ -102,7 +104,7 @@ export function StaffCustomerDirectory({ actorId, csrfToken, blocked, contactRev
         {!selected && (
           <form 
             role="search" 
-            aria-label="Search assigned customers" 
+            aria-label={t('staffCustomers.searchFormLabel')} 
             onSubmit={event => { 
               event.preventDefault(); 
               searchField.onSubmit();
@@ -111,7 +113,7 @@ export function StaffCustomerDirectory({ actorId, csrfToken, blocked, contactRev
             className="tw:mb-6">
             <div className="tw:max-w-md">
               <label htmlFor="customer-search" className="tw:block tw:text-xs tw:font-semibold tw:text-slate-700 tw:mb-1.5">
-                Search customers
+                {t('staffCustomers.searchLabel')}
               </label>
               <div className="tw:relative">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="tw:absolute tw:left-3.5 tw:top-1/2 tw:-translate-y-1/2 tw:text-slate-400 tw:pointer-events-none">
@@ -126,7 +128,7 @@ export function StaffCustomerDirectory({ actorId, csrfToken, blocked, contactRev
                   defaultValue={searchTerm} 
                   onInput={searchField.onInput}
                   maxLength={100} 
-                  placeholder="Name or customer code"
+                  placeholder={t('staffCustomers.searchPlaceholder')}
                   className="tw:w-full tw:pl-10 tw:pr-4 tw:py-2.5 tw:rounded-xl tw:border tw:border-slate-300 tw:bg-white tw:text-xs tw:text-slate-900 tw:placeholder:text-slate-400 tw:focus:outline-hidden tw:focus:border-blue-500 tw:focus:ring-2 tw:focus:ring-blue-100 tw:transition-all" 
                 />
               </div>
@@ -138,7 +140,7 @@ export function StaffCustomerDirectory({ actorId, csrfToken, blocked, contactRev
         {loading && (
           <div role="status" className="reference-empty tw:py-12 tw:text-center tw:text-xs tw:text-slate-500">
             <div className="tw:inline-block tw:w-5 tw:h-5 tw:border-2 tw:border-blue-600 tw:border-t-transparent tw:rounded-full tw:animate-spin tw:mb-2"/>
-            <p>Loading data…</p>
+            <p>{t('staffCustomers.loadingData')}</p>
           </div>
         )}
 
@@ -154,14 +156,14 @@ export function StaffCustomerDirectory({ actorId, csrfToken, blocked, contactRev
                 onClick={onRetry} 
                 disabled={loading}
                 className="directory-button tw:rounded-lg tw:bg-red-600 tw:text-white tw:px-3 tw:py-1.5 tw:font-semibold tw:hover:bg-red-700 tw:transition-colors tw:cursor-pointer">
-                Try again
+                {t('common.tryAgain')}
               </button>
               {selected && (
                 <button 
                   type="button" 
                   onClick={onBack}
                   className="tw:text-xs tw:font-semibold tw:text-red-700 tw:underline tw:cursor-pointer">
-                  Back to list
+                  {t('staffCustomers.backToList')}
                 </button>
               )}
             </div>
@@ -172,19 +174,23 @@ export function StaffCustomerDirectory({ actorId, csrfToken, blocked, contactRev
         {!loading && !error && !selected && list && (
           <>
             <div className="directory-count tw:text-xs tw:font-medium tw:text-slate-500 tw:mb-3">
-              {list.total} {list.total === 1 ? 'customer' : 'customers'}{searchTerm && ' matching your search'}
+              {t('staffCustomers.count', {
+                count: list.total,
+                unit: list.total === 1 ? t('staffCustomers.unitSingular') : t('staffCustomers.unitPlural'),
+              })}
+              {searchTerm && t('staffCustomers.matchingSearch')}
             </div>
 
             <div className="directory-table-wrap tw:relative tw:overflow-x-auto tw:w-full tw:rounded-2xl tw:border tw:border-slate-200/80 tw:bg-white tw:shadow-2xs">
               <table className="directory-table tw:w-full tw:border-collapse tw:text-left tw:text-xs">
                   <thead>
                     <tr className="tw:border-b tw:border-slate-100 tw:bg-slate-50/70 tw:text-[11px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-500">
-                      <th className="tw:px-5 tw:py-3.5">Customer</th>
-                      <th className="tw:px-5 tw:py-3.5">Customer code</th>
-                      <th className="tw:px-5 tw:py-3.5">Email</th>
-                      <th className="tw:px-5 tw:py-3.5">Phone</th>
-                      <th className="tw:px-5 tw:py-3.5">Status</th>
-                      <th className="tw:px-5 tw:py-3.5 tw:text-right"><span className="tw:sr-only">Actions</span></th>
+                      <th className="tw:px-5 tw:py-3.5">{t('staffCustomers.colCustomer')}</th>
+                      <th className="tw:px-5 tw:py-3.5">{t('staffCustomers.colCode')}</th>
+                      <th className="tw:px-5 tw:py-3.5">{t('staffCustomers.colEmail')}</th>
+                      <th className="tw:px-5 tw:py-3.5">{t('staffCustomers.colPhone')}</th>
+                      <th className="tw:px-5 tw:py-3.5">{t('common.status')}</th>
+                      <th className="tw:px-5 tw:py-3.5 tw:text-right"><span className="tw:sr-only">{t('common.actions')}</span></th>
                     </tr>
                   </thead>
                   <tbody className="tw:divide-y tw:divide-slate-100">
@@ -200,18 +206,18 @@ export function StaffCustomerDirectory({ actorId, csrfToken, blocked, contactRev
                         </td>
                         <td className="tw:px-5 tw:py-3.5 tw:font-mono tw:text-slate-600">{c.accountCode}</td>
                         <td className="tw:px-5 tw:py-3.5 tw:text-slate-600">{c.email}</td>
-                        <td className="tw:px-5 tw:py-3.5 tw:text-slate-600">{c.phone || 'Not provided'}</td>
+                        <td className="tw:px-5 tw:py-3.5 tw:text-slate-600">{c.phone || t('common.notProvided')}</td>
                         <td className="tw:px-5 tw:py-3.5">
                           <span className={'directory-status tw:inline-flex tw:items-center tw:px-2.5 tw:py-0.5 tw:rounded-full tw:text-[11px] tw:font-semibold ' + (c.status === 'ACTIVE' ? 'tw:bg-emerald-50 tw:text-emerald-700 tw:border tw:border-emerald-200/60 is-active' : 'tw:bg-amber-50 tw:text-amber-700 tw:border tw:border-amber-200/60')}>
-                            {c.status === 'ACTIVE' ? 'Active' : 'Locked'}
+                            {c.status === 'ACTIVE' ? t('common.active') : t('common.locked')}
                           </span>
                         </td>
                         <td className="tw:px-5 tw:py-3.5 tw:text-right">
                           <button 
                             onClick={() => onSelect(c.id)}
-                            aria-label={`View profile ${c.fullName}`}
+                            aria-label={t('staffCustomers.viewProfileAria', { name: c.fullName })}
                             className="directory-button tw:inline-flex tw:items-center tw:gap-1.5 tw:rounded-xl tw:border tw:border-slate-200 tw:bg-white tw:px-3 tw:py-1.5 tw:text-xs tw:font-semibold tw:text-blue-600 tw:shadow-2xs tw:hover:bg-blue-50 tw:hover:border-blue-200 tw:transition-all tw:cursor-pointer">
-                            View details →
+                            {t('tickets.viewDetails')}
                           </button>
                         </td>
                       </tr>
@@ -221,31 +227,31 @@ export function StaffCustomerDirectory({ actorId, csrfToken, blocked, contactRev
               {list.items.length === 0 && (
                 <div className="reference-empty tw:py-12 tw:text-center tw:text-xs tw:text-slate-500">
                   {searchTerm && list.total === 0 
-                    ? 'No customers match your search.' 
+                    ? t('staffCustomers.emptySearch') 
                     : list.total === 0 
-                      ? 'No customers are currently assigned to you.' 
-                      : 'No customers on this page.'}
+                      ? t('staffCustomers.emptyAssigned') 
+                      : t('staffCustomers.emptyPage')}
                 </div>
               )}
             </div>
 
             {/* Pagination */}
-            <nav aria-label="Customer pagination" className="directory-pagination tw:flex tw:items-center tw:justify-between tw:mt-4 tw:text-xs tw:text-slate-500">
+            <nav aria-label={t('staffCustomers.paginationLabel')} className="directory-pagination tw:flex tw:items-center tw:justify-between tw:mt-4 tw:text-xs tw:text-slate-500">
               <span>
-                Page {page} of {Math.max(1, Math.ceil(list.total / list.pageSize))}
+                {t('common.pageOf', { page, total: Math.max(1, Math.ceil(list.total / list.pageSize)) })}
               </span>
               <div className="tw:flex tw:items-center tw:gap-2">
                 <button 
                   onClick={() => onPage(page - 1)}
                   disabled={page <= 1}
                   className="directory-button tw:inline-flex tw:items-center tw:rounded-xl tw:border tw:border-slate-200 tw:bg-white tw:px-3 tw:py-1.5 tw:font-semibold tw:text-slate-700 tw:shadow-2xs tw:hover:bg-slate-50 tw:disabled:opacity-40 tw:disabled:cursor-not-allowed tw:transition-colors tw:cursor-pointer">
-                  Previous
+                  {t('common.previous')}
                 </button>
                 <button 
                   onClick={() => onPage(page + 1)}
                   disabled={page * list.pageSize >= list.total}
                   className="directory-button tw:inline-flex tw:items-center tw:rounded-xl tw:border tw:border-slate-200 tw:bg-white tw:px-3 tw:py-1.5 tw:font-semibold tw:text-slate-700 tw:shadow-2xs tw:hover:bg-slate-50 tw:disabled:opacity-40 tw:disabled:cursor-not-allowed tw:transition-colors tw:cursor-pointer">
-                  Next
+                  {t('common.next')}
                 </button>
               </div>
             </nav>
@@ -264,7 +270,7 @@ export function StaffCustomerDirectory({ actorId, csrfToken, blocked, contactRev
             <aside className="directory-profile-card customer-personal tw:rounded-2xl tw:border tw:border-slate-200/80 tw:bg-white tw:p-6 tw:shadow-2xs">
               <div className="tw:flex tw:items-center tw:justify-between tw:mb-4">
                 <h2 className="tw:text-xs tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400">
-                  Personal information
+                  {t('auth.personalInformation')}
                 </h2>
                 <span className="tw:inline-flex tw:items-center tw:px-2 tw:py-0.5 tw:rounded-md tw:bg-slate-100 tw:text-[10px] tw:font-mono tw:text-slate-600">
                   ID: {detail.accountCode}
@@ -273,25 +279,25 @@ export function StaffCustomerDirectory({ actorId, csrfToken, blocked, contactRev
 
               <dl className="tw:space-y-3.5 tw:text-xs">
                 {[
-                  ['Customer code', detail.accountCode],
-                  ['Year of birth', detail.birthYear?.toString()],
-                  ['Province / city', detail.provinceCity]
+                  [t('staffCustomers.colCode'), detail.accountCode],
+                  [t('staffCustomers.yearOfBirth'), detail.birthYear?.toString()],
+                  [t('staffCustomers.provinceCity'), detail.provinceCity]
                 ].map(([k, v]) => (
                   <div key={k} className="tw:border-b tw:border-slate-100 tw:pb-3 tw:last:border-0 tw:last:pb-0">
                     <dt className="tw:text-[11px] tw:font-medium tw:text-slate-400 tw:mb-0.5">{k}</dt>
-                    <dd className="tw:font-semibold tw:text-slate-900 tw:break-words">{v || 'Not provided'}</dd>
+                    <dd className="tw:font-semibold tw:text-slate-900 tw:break-words">{v || t('common.notProvided')}</dd>
                   </div>
                 ))}
                 {!blocked && <ContactFields key={`${actorId}:${detail.id}:${contactRevision}`} customer={detail} csrfToken={csrfToken} onDenied={onDenied} />}
               </dl>
-              <nav aria-label="Customer support" className="tw:mt-5 tw:flex tw:flex-wrap tw:gap-2 tw:border-t tw:border-slate-200 tw:pt-4">
+              <nav aria-label={t('staffCustomers.supportNavLabel')} className="tw:mt-5 tw:flex tw:flex-wrap tw:gap-2 tw:border-t tw:border-slate-200 tw:pt-4">
                 <Link href={`/staff/inbox?customerId=${encodeURIComponent(detail.id)}`} prefetch={false}
                   className="tw:inline-flex tw:items-center tw:rounded-lg tw:border tw:border-slate-300 tw:px-3 tw:py-2 tw:text-xs tw:font-semibold tw:text-blue-700 tw:no-underline tw:hover:bg-blue-50 tw:focus-visible:outline-2 tw:focus-visible:outline-offset-2 tw:focus-visible:outline-blue-600">
-                  Conversations
+                  {t('chat.conversations')}
                 </Link>
                 <Link href={`/staff/tickets?customerId=${encodeURIComponent(detail.id)}`} prefetch={false}
                   className="tw:inline-flex tw:items-center tw:rounded-lg tw:border tw:border-slate-300 tw:px-3 tw:py-2 tw:text-xs tw:font-semibold tw:text-blue-700 tw:no-underline tw:hover:bg-blue-50 tw:focus-visible:outline-2 tw:focus-visible:outline-offset-2 tw:focus-visible:outline-blue-600">
-                  Tickets
+                  {t('staff.navTickets')}
                 </Link>
               </nav>
             </aside>
@@ -309,6 +315,7 @@ function ContactFields({ customer, csrfToken, onDenied }: { customer: StaffCusto
 function ContactField({ customerId, field, masked, csrfToken, onDenied }: {
   customerId: string; field: 'email' | 'phone'; masked: string | null; csrfToken: string; onDenied: (status: number) => void;
 }) {
+  const { t } = useLanguage();
   const [revealed, setRevealed] = useState<{ value: string | null } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -330,7 +337,7 @@ function ContactField({ customerId, field, masked, csrfToken, onDenied }: {
       if (active.current !== controller || controller.signal.aborted) return;
       setRevealed(null);
       if (cause instanceof AuthError && [401, 403, 404].includes(cause.status)) onDenied(cause.status);
-      else setError('Unable to show contact. Try again.');
+      else setError(t('staffCustomers.showContactError'));
     } finally {
       if (active.current === controller) { active.current = null; setPending(false); }
     }
@@ -340,24 +347,24 @@ function ContactField({ customerId, field, masked, csrfToken, onDenied }: {
     try {
       await navigator.clipboard.writeText(revealed.value);
     } catch {
-      setError('Unable to copy contact.');
+      setError(t('staffCustomers.copyContactError'));
     }
   }
-  const label = field === 'email' ? 'Email' : 'Phone';
+  const label = field === 'email' ? t('staffCustomers.colEmail') : t('staffCustomers.colPhone');
   const value = revealed ? revealed.value : masked;
   return <div className="tw:border-b tw:border-slate-100 tw:pb-3">
     <dt className="tw:text-[11px] tw:font-medium tw:text-slate-400">{label}</dt>
     <dd className="tw:font-semibold tw:text-slate-900 tw:break-words">
-      {revealed?.value ? <a className="tw:text-blue-700 tw:underline" href={`${field === 'email' ? 'mailto:' : 'tel:'}${revealed.value}`}>{value}</a> : <span>{value || 'Not provided'}</span>}
-      <button type="button" aria-label={`${revealed || pending ? 'Hide' : 'Show'} ${label.toLowerCase()}`} aria-expanded={Boolean(revealed)}
+      {revealed?.value ? <a className="tw:text-blue-700 tw:underline" href={`${field === 'email' ? 'mailto:' : 'tel:'}${revealed.value}`}>{value}</a> : <span>{value || t('common.notProvided')}</span>}
+      <button type="button" aria-label={revealed || pending ? t('auth.hideField', { field: label.toLowerCase() }) : t('auth.showField', { field: label.toLowerCase() })} aria-expanded={Boolean(revealed)}
         onClick={revealed || pending ? hide : () => void show()}
         className="tw:ml-3 tw:rounded tw:px-2 tw:py-1 tw:text-blue-700 tw:underline tw:focus-visible:outline-2">
-        {pending ? 'Cancel' : revealed ? 'Hide' : 'Show'}
+        {pending ? t('common.cancel') : revealed ? t('common.hide') : t('common.show')}
       </button>
-      {revealed?.value && <button type="button" aria-label={`Copy ${label.toLowerCase()}`}
+      {revealed?.value && <button type="button" aria-label={t('staffCustomers.copyFieldAria', { field: label.toLowerCase() })}
         className="tw:ml-2 tw:rounded tw:px-2 tw:py-1 tw:text-blue-700 tw:underline tw:focus-visible:outline-2"
-        onClick={() => void copy()}>Copy</button>}
-      {pending && <span role="status" className="tw:ml-2">Loading contact...</span>}
+        onClick={() => void copy()}>{t('common.copy')}</button>}
+      {pending && <span role="status" className="tw:ml-2">{t('staffCustomers.loadingContact')}</span>}
       {error && <span role="alert" className="tw:block tw:text-red-700">{error}</span>}
     </dd>
   </div>;

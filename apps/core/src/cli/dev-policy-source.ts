@@ -9,13 +9,55 @@ export const syntheticProductCode = 'PUB-HTHP-GTBV-V2';
 export const publicPdfVersion = 'public-text-v2';
 export const publicDerivativeVersions = [publicPdfVersion, 'public-text-v3'] as const;
 export const publicProducts = [
-  { folder: 'XanhPhuQuy', code: 'PUB-XANH-PHU-QUY', name: 'Xanh Phú Quý', kind: 'Sản phẩm chính' },
-  { folder: 'XanhTuongLai', code: 'PUB-XANH-TUONG-LAI', name: 'Xanh Tương Lai', kind: 'Sản phẩm chính' },
-  { folder: 'XanhUocMo', code: 'PUB-XANH-UOC-MO', name: 'Xanh Ước Mơ', kind: 'Sản phẩm chính' },
-  { folder: 'HanhTrinhHanhPhuc_GiaTangBaoVe', code: syntheticProductCode, name: 'Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ', kind: 'Sản phẩm chính' },
-  { folder: 'DuPhongXanh', code: 'PUB-DU-PHONG-XANH', name: 'Dự Phòng Xanh', kind: 'Sản phẩm bổ trợ' },
-  { folder: 'HoVeXanh', code: 'PUB-HO-VE-XANH', name: 'Hộ Vệ Xanh', kind: 'Sản phẩm bổ trợ' },
-  { folder: 'LaChanXanh', code: 'PUB-LA-CHAN-XANH', name: 'Lá Chắn Xanh', kind: 'Sản phẩm bổ trợ' },
+  {
+    folder: 'XanhPhuQuy',
+    code: 'PUB-XANH-PHU-QUY',
+    name: 'Xanh Phú Quý',
+    kind: 'Sản phẩm chính',
+    summary: 'Sản phẩm bảo hiểm liên kết đơn vị đóng phí định kỳ, kết hợp quyền lợi bảo vệ trước rủi ro tử vong hoặc thương tật toàn bộ vĩnh viễn với cơ hội đầu tư trung và dài hạn.',
+  },
+  {
+    folder: 'XanhTuongLai',
+    code: 'PUB-XANH-TUONG-LAI',
+    name: 'Xanh Tương Lai',
+    kind: 'Sản phẩm chính',
+    summary: 'Sản phẩm bảo hiểm liên kết đơn vị đóng phí định kỳ, vừa bảo vệ tài chính trước các rủi ro lớn, vừa linh hoạt đầu tư vào các quỹ liên kết đơn vị theo mục tiêu dài hạn.',
+  },
+  {
+    folder: 'XanhUocMo',
+    code: 'PUB-XANH-UOC-MO',
+    name: 'Xanh Ước Mơ',
+    kind: 'Sản phẩm chính',
+    summary: 'Sản phẩm bảo hiểm liên kết chung đóng phí định kỳ, kết hợp bảo vệ trước rủi ro tử vong hoặc thương tật toàn bộ vĩnh viễn cùng quyền lợi tích lũy ổn định.',
+  },
+  {
+    folder: 'HanhTrinhHanhPhuc_GiaTangBaoVe',
+    code: syntheticProductCode,
+    name: 'Hành Trình Hạnh Phúc – Gia Tăng Bảo Vệ',
+    kind: 'Sản phẩm chính',
+    summary: 'Sản phẩm bảo hiểm liên kết chung đóng phí linh hoạt, mang lại quyền lợi bảo vệ gia tăng kết hợp tích lũy bền vững cho kế hoạch tài chính của gia đình.',
+  },
+  {
+    folder: 'DuPhongXanh',
+    code: 'PUB-DU-PHONG-XANH',
+    name: 'Dự Phòng Xanh',
+    kind: 'Sản phẩm bổ trợ',
+    summary: 'Sản phẩm bảo hiểm bổ trợ trợ cấp y tế tái tục hàng năm, hỗ trợ chi phí nằm viện và chăm sóc y tế khi Người được bảo hiểm cần điều trị nội trú.',
+  },
+  {
+    folder: 'HoVeXanh',
+    code: 'PUB-HO-VE-XANH',
+    name: 'Hộ Vệ Xanh',
+    kind: 'Sản phẩm bổ trợ',
+    summary: 'Sản phẩm bảo hiểm bổ trợ tử vong và thương tật do tai nạn tái tục hàng năm, gia tăng lớp bảo vệ tài chính trước các rủi ro tai nạn bất ngờ.',
+  },
+  {
+    folder: 'LaChanXanh',
+    code: 'PUB-LA-CHAN-XANH',
+    name: 'Lá Chắn Xanh',
+    kind: 'Sản phẩm bổ trợ',
+    summary: 'Sản phẩm bảo hiểm bổ trợ bệnh lý nghiêm trọng tái tục hàng năm, hỗ trợ tài chính kịp thời khi Người được bảo hiểm được chẩn đoán mắc bệnh lý nghiêm trọng thuộc phạm vi bảo hiểm.',
+  },
 ] as const;
 export const hash = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
 export const money = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)} VND`;

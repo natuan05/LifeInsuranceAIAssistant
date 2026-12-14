@@ -60,12 +60,12 @@ for (const role of ['STAFF', 'CUSTOMER']) test(`A4 real ${role} read receipts re
       await earlier.evaluate(button => button.click());
       await expect(first).toHaveCount(1, { timeout: 1000 });
     }).toPass({ timeout: 15000 });
-    await expect(first).toContainText('Đã gửi');
+    await expect(first).toContainText('Sent');
     await expect(region.locator('[data-message-id]')).toHaveCount(51);
     const top = await region.evaluate(el => el.scrollTop);
     await post(role === 'STAFF' ? customer : staff, role === 'STAFF' ? data.customer : data.staff,
       `conversations/${id}/read`, {}, 200);
-    await expect(first).toContainText('Đã xem', { timeout: 15000 });
+    await expect(first).toContainText('Seen', { timeout: 15000 });
     await expect(region.locator('[data-message-id]')).toHaveCount(51);
     expect(Math.abs(await region.evaluate(el => el.scrollTop) - top)).toBeLessThan(100);
     expect(documents).toHaveLength(1); expect(errors).toEqual([]);
@@ -93,13 +93,14 @@ test('A3 real Customer bell targets exact Tickets, including repeated clicks, wi
     await page.goto('/customer');
     for (const ticket of [tickets[0], tickets[1], tickets[1]]) {
       const item = notices.find(n => n.target.id === ticket.id);
+      expect(item).toBeTruthy();
       await page.getByRole('button', { name: /^Notifications, / }).click();
       const detailResponse = page.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/customers/me/tickets/' + ticket.id && r.request().method() === 'GET');
-      await page.getByRole('button', { name: item.title, exact: false }).click();
+      await page.getByRole('button', { name: new RegExp(ticket.ticketCode) }).click();
       expect((await detailResponse).status()).toBe(200);
       const dialog = page.getByRole('dialog', { name: 'Ticket details', exact: true });
       await expect(dialog).toContainText(ticket.ticketCode);
-      await dialog.getByRole('button', { name: '✕', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Close ticket details', exact: true }).click();
       if (ticket === tickets[0]) {
         await page.getByRole('button', { name: /^Notifications, / }).click();
         const allResponse = page.waitForResponse(r => r.url().endsWith('/customers/me/notifications/read-all') && r.request().method() === 'POST');
@@ -134,7 +135,7 @@ test('A3 real chat bell and both Web roles call common read with current session
     await page.goto('/customer');
     await page.getByRole('button', { name: /^Notifications, / }).click();
     const readResponse = page.waitForResponse(r => new URL(r.url()).pathname === `/api/v1/conversations/${id}/read`);
-    await page.getByRole('button', { name: /Bạn có tin nhắn mới từ nhân viên hỗ trợ/ }).click();
+    await page.getByRole('button', { name: /You have a new message from your support specialist/ }).click();
     const read = await readResponse; expect(read.status()).toBe(200);
     expect(read.request().headers()['x-csrf-token']).toBe(data.customer.csrf);
     expect((await read.json()).success).toBe(true);

@@ -1,4 +1,5 @@
 import { coreRequest, me } from './auth-api';
+import { createTranslator, formatDate, type Locale } from './i18n';
 
 export type Policy = {
   id: string; policyNumber: string; customerId: string;
@@ -74,10 +75,10 @@ export async function documentAccess(policyId: string, document: PolicyDocument,
   });
 }
 
-export function policyMoney(value: string | null, currency: string | null) {
-  if (value === null) return 'Not provided';
+export function policyMoney(value: string | null, currency: string | null, locale: Locale = 'en') {
+  if (value === null) return createTranslator(locale)('common.notProvided');
   const [whole, fraction] = value.split('.');
   const decimals = fraction && !(currency === 'VND' && /^0+$/.test(fraction)) ? '.' + fraction : '';
   return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${decimals}${currency ? ' ' + currency : ''}`;
 }
-export const policyDate = (value: string | null) => value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value)) : 'Not provided';
+export const policyDate = (value: string | null, locale: Locale = 'en') => formatDate(value, locale);
