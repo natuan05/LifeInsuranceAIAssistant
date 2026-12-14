@@ -17,8 +17,13 @@ import {
 import { ConversationTranscript, inboxButton, type TranscriptSnapshot } from './conversation-transcript';
 import { ConversationComposer, type ComposerSnapshot } from './conversation-composer';
 import { CustomerHandoffDialog } from './customer-handoff-dialog';
+import { useLanguage } from './language-provider';
+import { formatConversationChannel, formatConversationError, formatConversationSubject, formatDateShort } from '@/lib/i18n';
 
 export function CustomerConversations({ csrfToken, blocked }: { csrfToken: string; blocked: boolean }) {
+  const { locale, t } = useLanguage();
+  const tRef = useRef(t);
+  useEffect(() => { tRef.current = t; }, [t]);
   const query = useSearchParams();
   const router = useRouter();
   const selected = query.get('conversationId');
@@ -50,7 +55,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
       setDetail(null);
       setList(null);
       setDenied(true);
-      setError(failure.message);
+      setError(formatConversationError(failure, tRef.current));
       if (failure.status === 401) router.replace('/login');
     },
     [router, transcriptMemory, composerMemory]
@@ -88,7 +93,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
           if (failure instanceof ConversationError && [401, 403, 404].includes(failure.status)) {
             onDenied(failure);
           } else {
-            setError('Unable to load conversations. Retry.');
+            setError(tRef.current('chat.loadListError'));
           }
         }
       })
@@ -114,7 +119,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
         if (!abort.signal.aborted && epoch === privacyEpoch.current) {
           setDetail(data.conversation);
           setDenied(false);
-          void markConversationRead('CUSTOMER', selected, csrfToken, abort.signal).catch(() => { if (!abort.signal.aborted && epoch === privacyEpoch.current) setError('Unable to update read status. Refresh the conversation to retry.'); });
+          void markConversationRead('CUSTOMER', selected, csrfToken, abort.signal).catch(() => { if (!abort.signal.aborted && epoch === privacyEpoch.current) setError(tRef.current('chat.updateReadError')); });
         }
       })
       .catch(failure => {
@@ -122,7 +127,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
           if (failure instanceof ConversationError && [401, 403, 404].includes(failure.status)) {
             onDenied(failure);
           } else {
-            setError('Unable to load conversation. Retry.');
+            setError(tRef.current('chat.loadOneError'));
           }
         }
       });
@@ -170,7 +175,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
             setDenied(false);
             setLiveRevision(value => value + 1);
             if (current.conversation.allowedActions.readMessages) {
-              void markConversationRead('CUSTOMER', selected, csrfToken, signal).catch(() => { if (!signal.aborted && epoch === privacyEpoch.current) setError('Unable to update read status. Refresh the conversation to retry.'); });
+              void markConversationRead('CUSTOMER', selected, csrfToken, signal).catch(() => { if (!signal.aborted && epoch === privacyEpoch.current) setError(tRef.current('chat.updateReadError')); });
             }
           }
         }
@@ -192,7 +197,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
       } catch (failure) {
         if (signal.aborted || epoch !== privacyEpoch.current) return;
         if (failure instanceof ConversationError && [401, 403, 404].includes(failure.status)) onDenied(failure);
-        else setError('Live updates could not be loaded. Use Refresh to retry.');
+        else setError(tRef.current('chat.liveUpdatesErrorCustomer'));
       }
     },
     [selected, onDenied, csrfToken]
@@ -236,12 +241,12 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
 
   return (
     <section
-      aria-label="Customer conversations"
+      aria-label={t('chat.customerRegion')}
       className="tw:flex tw:min-h-0 tw:min-w-0 tw:flex-1 tw:h-full tw:overflow-hidden tw:bg-slate-50"
     >
       {/* Column 1: Conversations Directory */}
       <aside
-        aria-label="Your conversation list"
+        aria-label={t('chat.yourConversationList')}
         className={
           (selected ? 'tw:hidden tw:md:flex' : 'tw:flex') +
           ' tw:w-full tw:shrink-0 tw:flex-col tw:border-r tw:border-slate-200/80 tw:bg-white tw:md:w-80 tw:min-h-0 tw:overflow-hidden'
@@ -250,7 +255,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
         {/* Directory Header */}
         <header className="tw:shrink-0 tw:border-b tw:border-slate-100 tw:p-4 tw:space-y-3">
           <div className="tw:relative tw:flex tw:items-center tw:justify-between tw:gap-2">
-            <h2 className="tw:text-base tw:font-bold tw:text-slate-900 tw:m-0">Conversations</h2>
+            <h2 className="tw:text-base tw:font-bold tw:text-slate-900 tw:m-0">{t('chat.conversations')}</h2>
             <button
               type="button"
               className="tw:absolute tw:top-0 tw:right-0 tw:w-px tw:h-px tw:opacity-[0.01] tw:overflow-hidden tw:border-0 tw:bg-transparent tw:p-0 tw:pointer-events-auto tw:cursor-default"
@@ -259,9 +264,9 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
                 setDenied(false);
                 setRevision(value => value + 1);
               }}
-              title="Refresh conversations"
+              title={t('chat.refreshConversations')}
             >
-              Refresh conversations
+              {t('chat.refreshConversations')}
             </button>
           </div>
 
@@ -276,7 +281,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
               </svg>
-              <span>New AI chat</span>
+              <span>{t('chat.newAiChat')}</span>
             </button>
             <button
               type="button"
@@ -288,7 +293,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                 <circle cx="12" cy="7" r="4" />
               </svg>
-              <span>Message Staff</span>
+              <span>{t('chat.messageStaff')}</span>
             </button>
           </div>
         </header>
@@ -307,11 +312,11 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
               const isAI = row.status === 'AI_ACTIVE' || row.entryType === 'AI';
               const isHandoff = row.status === 'PENDING_HANDOFF';
               const channelLabel = row.entryType === 'TRANSFERRED'
-                ? 'Transferred'
+                ? formatConversationChannel('TRANSFERRED', t)
                 : isAI
-                ? 'AI conversation'
-                : 'Direct message';
-              const statusLabel = isHandoff ? 'Pending' : 'Active';
+                ? formatConversationChannel('AI', t)
+                : formatConversationChannel('DIRECT', t);
+              const statusLabel = isHandoff ? t('chat.status.PENDING') : t('chat.status.ACTIVE');
 
               return (
                 <Link
@@ -327,7 +332,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
                 >
                   <div className="tw:flex tw:items-center tw:justify-between tw:gap-2">
                     <span className="tw:truncate tw:font-bold tw:text-slate-900">
-                      {row.subject}
+                      {formatConversationSubject(row.subject, t)}
                     </span>
                     <span
                       className={`tw:shrink-0 tw:px-2 tw:py-0.5 tw:rounded-full tw:text-[11px] tw:font-semibold ${
@@ -346,10 +351,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
                         className="tw:text-xs tw:text-slate-400 tw:shrink-0 tw:tabular-nums"
                         dateTime={row.activityAt}
                       >
-                        {new Date(row.activityAt).toLocaleDateString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                        })}
+                        {formatDateShort(row.activityAt, locale)}
                       </time>
                     )}
                   </div>
@@ -357,18 +359,18 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
               );
             })}
 
-          {loading && <p role="status" className="tw:p-4 tw:text-xs tw:text-slate-500 tw:text-center">Loading conversations…</p>}
+          {loading && <p role="status" className="tw:p-4 tw:text-xs tw:text-slate-500 tw:text-center">{t('chat.loadingConversations')}</p>}
           {!loading && !list?.items.length && (
-            <p className="tw:p-6 tw:text-xs tw:text-slate-500 tw:text-center">No conversations yet.</p>
+            <p className="tw:p-6 tw:text-xs tw:text-slate-500 tw:text-center">{t('chat.noConversations')}</p>
           )}
-          {list?.pageInfo.hasMore && (
+          {list?.pageInfo?.hasMore && (
             <div className="tw:p-3 tw:text-center">
               <button
                 className={inboxButton + ' tw:w-full!'}
                 disabled={loading}
                 onClick={() => setCursor(list.pageInfo.nextCursor ?? undefined)}
               >
-                Load more conversations
+                {t('chat.loadMoreConversations')}
               </button>
             </div>
           )}
@@ -391,7 +393,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <polyline points="15 18 9 12 15 6" />
               </svg>
-              Conversation list
+              {t('chat.conversationList')}
             </Link>
           </div>
         )}
@@ -414,27 +416,27 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
                         <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                       </svg>
                     ) : (
-                      <span>{(visible.staff?.fullName || 'Synthetic Staff A').slice(0, 1)}</span>
+                      <span>{(visible.staff?.fullName || t('auth.roleSupportSpecialist')).slice(0, 1).toUpperCase()}</span>
                     )}
                   </div>
                   <div className="tw:min-w-0 tw:flex tw:flex-col tw:justify-center">
                     <div className="tw:flex tw:items-center tw:gap-2">
                       <h2 className="tw:m-0 tw:truncate tw:text-base tw:font-bold tw:text-slate-900 tw:leading-tight">
                         {visible.status === 'AI_ACTIVE'
-                          ? 'AegisLife AI Assistant'
-                          : (visible.staff?.fullName || 'Synthetic Staff A')}
+                          ? t('ai.assistantBrand')
+                          : (visible.staff?.fullName || t('auth.roleSupportSpecialist'))}
                       </h2>
                       {visible.status === 'PENDING_HANDOFF' && (
                         <span className="tw:inline-flex tw:items-center tw:gap-1.5 tw:px-2 tw:py-0.5 tw:rounded-full tw:text-[11px] tw:font-semibold tw:bg-amber-50 tw:text-amber-700 tw:border tw:border-amber-200/60">
                           <span className="tw:w-1.5 tw:h-1.5 tw:rounded-full tw:bg-amber-500 tw:animate-pulse" />
-                          Pending Staff
+                          {t('chat.status.PENDING_STAFF')}
                         </span>
                       )}
                     </div>
                     <p className="tw:m-0 tw:truncate tw:text-xs tw:text-slate-500 tw:leading-tight tw:mt-0.5">
                       {visible.status === 'AI_ACTIVE'
-                        ? `AI Assistant 24/7 · ${visible.subject}`
-                        : `Support Specialist · ${visible.subject}`}
+                        ? t('ai.assistantSubtitle', { subject: formatConversationSubject(visible.subject, t) })
+                        : t('ai.specialistSubtitle', { subject: formatConversationSubject(visible.subject, t) })}
                     </p>
                   </div>
                 </div>
@@ -449,7 +451,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
                   }
                   onClick={event => { dialogTrigger.current = event.currentTarget; setDialog('HANDOFF'); }}
                 >
-                  Request Staff support
+                  {t('chat.requestStaffSupport')}
                 </button>
               )}
             </header>
@@ -470,7 +472,7 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
               />
             ) : (
               <div className="tw:flex-1 tw:flex tw:items-center tw:justify-center tw:p-6 tw:text-xs tw:text-slate-500">
-                This legacy conversation requires review before it can be used.
+                {t('chat.legacyReviewRequired')}
               </div>
             )}
 
@@ -496,13 +498,13 @@ export function CustomerConversations({ csrfToken, blocked }: { csrfToken: strin
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
               </svg>
             </div>
-            <h3 className="tw:text-base tw:font-bold tw:text-slate-900">Select a conversation</h3>
+            <h3 className="tw:text-base tw:font-bold tw:text-slate-900">{t('chat.selectConversation')}</h3>
             <p className="tw:mt-1.5 tw:max-w-sm tw:text-xs tw:leading-relaxed tw:text-slate-500">
               {blocked
-                ? 'Session verification required.'
+                ? t('common.sessionVerificationRequired')
                 : selected
-                ? 'Select Refresh conversations to retry loading this conversation.'
-                : 'Choose a conversation or start a new one.'}
+                ? t('chat.retryLoadingConversationHint')
+                : t('chat.chooseOrStartConversation')}
             </p>
           </div>
         )}

@@ -1,4 +1,7 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
+import { LanguageProvider } from '@/components/language-provider';
+import { LOCALE_COOKIE, normalizeLocale } from '@/lib/i18n/types';
 import './globals.css';
 export const metadata: Metadata = {
     title: 'AegisLife · Life Insurance Platform',
@@ -16,10 +19,14 @@ export const metadata: Metadata = {
         ],
     },
 };
-export default function RootLayout({ children }: Readonly<{
+export default async function RootLayout({ children }: Readonly<{
     children: React.ReactNode;
 }>) {
-    return (<html lang="en" className={"tw:[color-scheme:light] "}>
-      <body className={"tw:[:where(&)_*]:box-border tw:m-0 tw:bg-[#f3f6f3] tw:text-portal-ink tw:font-[Arial,Helvetica,sans-serif] "}>{children}</body>
+    const cookieStore = await cookies();
+    const initialLocale = normalizeLocale(cookieStore.get(LOCALE_COOKIE)?.value);
+    return (<html lang={initialLocale} className={"tw:[color-scheme:light] "}>
+      <body className={"tw:[:where(&)_*]:box-border tw:m-0 tw:bg-[#f3f6f3] tw:text-portal-ink tw:font-[Arial,Helvetica,sans-serif] "}>
+        <LanguageProvider initialLocale={initialLocale}>{children}</LanguageProvider>
+      </body>
     </html>);
 }

@@ -1,12 +1,17 @@
 'use client';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { chatSupport, customerConversation, ConversationError, createConversation, requestHandoff, type ChatSupport, type CreateIntent, type HandoffIntent } from '@/lib/conversation-api';
+import { formatConversationError } from '@/lib/i18n';
 import { inboxButton } from './conversation-transcript';
+import { useLanguage } from './language-provider';
 export function CustomerHandoffDialog({ mode, conversationId, version, subject, csrfToken, onClose, onComplete, onDenied, returnFocusRef }: {
   mode: 'AI' | 'DIRECT' | 'HANDOFF'; conversationId?: string; version?: number; subject?: string; csrfToken: string;
   onClose: () => void; onComplete: (id: string) => void; onDenied: (error: ConversationError) => void;
   returnFocusRef: RefObject<HTMLElement | null>;
 }) {
+  const { t } = useLanguage();
+  const tRef = useRef(t);
+  useEffect(() => { tRef.current = t; }, [t]);
   const dialog = useRef<HTMLDialogElement>(null);
   const [controlVersion, setControlVersion] = useState(version);
   const [support, setSupport] = useState<ChatSupport | null>(null);
@@ -26,12 +31,12 @@ export function CustomerHandoffDialog({ mode, conversationId, version, subject, 
   }, [returnFocusRef]);
   useEffect(() => {
     const abort = new AbortController();
-    chatSupport(abort.signal).then(result => { if (!abort.signal.aborted) setSupport(result); }).catch(failure => { if (!abort.signal.aborted) { if (failure instanceof ConversationError && [401, 403, 404].includes(failure.status)) onDenied(failure); else setError(failure instanceof ConversationError ? failure.message : 'Unable to check staff availability. Retry.'); } });
+    chatSupport(abort.signal).then(result => { if (!abort.signal.aborted) setSupport(result); }).catch(failure => { if (!abort.signal.aborted) { if (failure instanceof ConversationError && [401, 403, 404].includes(failure.status)) onDenied(failure); else setError(failure instanceof ConversationError ? formatConversationError(failure, tRef.current) : tRef.current('handoff.availabilityError')); } });
     return () => abort.abort();
   }, [revision, onDenied]);
   const submit = async () => {
     if (lock.current || !support) return;
-    if (mode === 'HANDOFF' && !title.trim()) { setError('Enter a subject to share with Staff.'); return; }
+    if (mode === 'HANDOFF' && !title.trim()) { setError(t('handoff.enterSubjectError')); return; }
     lock.current = true; setPending(true); setError('');
     const abort = new AbortController(); controller.current = abort;
     const intent = command.current ?? (mode === 'HANDOFF' ? { clientRequestId: crypto.randomUUID(), expectedVersion: controlVersion!, expectedAssignmentVersion: support.assignmentVersion, sharedSubject: title.trim(), sharedReason: reason.trim(), consent: { confirmed: true as const, textVersion: support.handoffConsent.textVersion, scope: support.handoffConsent.scope } } : { clientRequestId: crypto.randomUUID(), kind: mode, subject: title.trim(), ...(mode === 'DIRECT' ? { expectedAssignmentVersion: support.assignmentVersion } : {}) });
@@ -47,8 +52,8 @@ export function CustomerHandoffDialog({ mode, conversationId, version, subject, 
         if (mode === 'HANDOFF' && failure.status === 409) {
           try { const current = await customerConversation(conversationId!, abort.signal); if (!abort.signal.aborted) setControlVersion(current.conversation.controlVersion); } catch { /* Explicit retry still rechecks the current version at Core. */ }
         }
-        setError(failure.status === 409 ? 'Routing or conversation changed. Review the refreshed Staff information and confirm again.' : failure.message);
-      } else { setUnknown(true); setError('Result unknown. Retry the same request to confirm its result.'); }
+        setError(failure.status === 409 ? t('handoff.conflictError') : formatConversationError(failure, t));
+      } else { setUnknown(true); setError(t('handoff.unknownError')); }
     } finally { if (!abort.signal.aborted) { lock.current = false; setPending(false); } }
   };
   const unavailable = mode !== 'AI' && support?.availability !== 'AVAILABLE';
@@ -60,16 +65,16 @@ export function CustomerHandoffDialog({ mode, conversationId, version, subject, 
     else if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) { event.preventDefault(); last?.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }} aria-labelledby="customer-chat-dialog-title" className="tw:fixed tw:inset-0 tw:m-auto tw:max-h-[90dvh] tw:w-[min(92vw,32rem)] tw:overflow-auto tw:rounded-xl tw:border tw:border-slate-200 tw:bg-white tw:p-6 tw:text-slate-900 tw:backdrop:bg-slate-900/40" onCancel={event => { event.preventDefault(); if (!pending && !unknown) onClose(); }}>
-    <h2 id="customer-chat-dialog-title" className="tw:text-xl tw:font-semibold">{mode === 'HANDOFF' ? 'Request Staff support' : mode === 'DIRECT' ? 'Message your Staff' : 'New AI conversation'}</h2>
-    {mode !== 'AI' && support && <><p className="tw:mt-3 tw:text-sm">Staff: {support.staff?.fullName ?? 'Currently unavailable'}</p>{mode === 'HANDOFF' && <p className="tw:mt-3 tw:rounded-lg tw:bg-blue-50 tw:p-3 tw:text-sm tw:leading-6">The entire Customer-visible history of this conversation, including earlier AI messages, will be shared with this Staff member after they accept. This does not create a Ticket.</p>}</>}
+    <h2 id="customer-chat-dialog-title" className="tw:text-xl tw:font-semibold">{mode === 'HANDOFF' ? t('handoff.titleHandoff') : mode === 'DIRECT' ? t('handoff.titleDirect') : t('handoff.titleAi')}</h2>
+    {mode !== 'AI' && support && <><p className="tw:mt-3 tw:text-sm">{t('handoff.staffLabel', { name: support.staff?.fullName ?? t('handoff.currentlyUnavailable') })}</p>{mode === 'HANDOFF' && <p className="tw:mt-3 tw:rounded-lg tw:bg-blue-50 tw:p-3 tw:text-sm tw:leading-6">{t('handoff.consentNotice')}</p>}</>}
     <form onSubmit={event => { event.preventDefault(); void submit(); }}>
-      <label className="tw:mt-4 tw:block tw:text-sm tw:font-medium" htmlFor="chat-subject">Subject</label><input autoFocus id="chat-subject" maxLength={180} required={mode === 'HANDOFF'} value={title} disabled={pending || unknown} onChange={event => setTitle(event.target.value)} className="tw:mt-2 tw:w-full tw:rounded-lg tw:border tw:border-slate-300 tw:p-3 tw:text-sm"/>
-      {mode === 'HANDOFF' && <><label className="tw:mt-4 tw:block tw:text-sm tw:font-medium" htmlFor="chat-reason">Reason (optional)</label><textarea id="chat-reason" maxLength={1000} rows={3} value={reason} disabled={pending || unknown} onChange={event => setReason(event.target.value)} className="tw:mt-2 tw:w-full tw:rounded-lg tw:border tw:border-slate-300 tw:p-3 tw:text-sm"/></>}
-      {!support && !error && <p role="status" className="tw:mt-3 tw:text-sm">Checking availability…</p>}
-      {unavailable && support && <p className="tw:mt-3 tw:text-sm tw:text-amber-900">Staff support is currently unavailable.</p>}
+      <label className="tw:mt-4 tw:block tw:text-sm tw:font-medium" htmlFor="chat-subject">{t('handoff.subjectLabel')}</label><input autoFocus id="chat-subject" maxLength={180} required={mode === 'HANDOFF'} value={title} disabled={pending || unknown} onChange={event => setTitle(event.target.value)} className="tw:mt-2 tw:w-full tw:rounded-lg tw:border tw:border-slate-300 tw:p-3 tw:text-sm"/>
+      {mode === 'HANDOFF' && <><label className="tw:mt-4 tw:block tw:text-sm tw:font-medium" htmlFor="chat-reason">{t('handoff.reasonLabel')}</label><textarea id="chat-reason" maxLength={1000} rows={3} value={reason} disabled={pending || unknown} onChange={event => setReason(event.target.value)} className="tw:mt-2 tw:w-full tw:rounded-lg tw:border tw:border-slate-300 tw:p-3 tw:text-sm"/></>}
+      {!support && !error && <p role="status" className="tw:mt-3 tw:text-sm">{t('handoff.checkingAvailability')}</p>}
+      {unavailable && support && <p className="tw:mt-3 tw:text-sm tw:text-amber-900">{t('handoff.unavailableWarning')}</p>}
       {error && <p role="alert" className="tw:mt-3 tw:text-sm tw:text-red-800">{error}</p>}
-      {!support && error && <button type="button" className={inboxButton + ' tw:mt-3!'} onClick={() => { setError(''); setRevision(value => value + 1); }}>Retry availability</button>}
-      <div className="tw:mt-6 tw:flex tw:flex-wrap tw:justify-end tw:gap-3"><button type="button" disabled={pending || unknown} onClick={onClose} className={inboxButton}>Cancel</button><button type="submit" disabled={pending || !support || unavailable || !csrfToken} className={inboxButton + ' tw:bg-blue-600! tw:text-white!'}>{pending ? 'Checking…' : unknown ? 'Retry same request' : mode === 'HANDOFF' ? 'Agree and request Staff support' : 'Create conversation'}</button></div>
+      {!support && error && <button type="button" className={inboxButton + ' tw:mt-3!'} onClick={() => { setError(''); setRevision(value => value + 1); }}>{t('handoff.retryAvailability')}</button>}
+      <div className="tw:mt-6 tw:flex tw:flex-wrap tw:justify-end tw:gap-3"><button type="button" disabled={pending || unknown} onClick={onClose} className={inboxButton}>{t('common.cancel')}</button><button type="submit" disabled={pending || !support || unavailable || !csrfToken} className={inboxButton + ' tw:bg-blue-600! tw:text-white!'}>{pending ? t('handoff.checking') : unknown ? t('handoff.retrySameRequest') : mode === 'HANDOFF' ? t('handoff.agreeAndRequest') : t('handoff.createConversation')}</button></div>
     </form>
   </dialog>;
 }

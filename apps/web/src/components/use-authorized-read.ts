@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { AuthError } from '@/lib/auth-api';
 import { realtimeEvent } from '@/lib/realtime';
+import { useLanguage } from './language-provider';
 
 export function useCooldown(until?: number) {
   const [elapsed, setElapsed] = useState<number>();
@@ -17,6 +18,11 @@ export function useCooldown(until?: number) {
 
 type ReadOptions = { unavailable?: string; failure?: (status?: number, stale?: boolean) => string; eventName?: string; loginPath?: string };
 export function useAuthorizedRead<T>(key: string, read: (signal: AbortSignal) => Promise<T>, realtime = true, options: ReadOptions = {}) {
+  const { t } = useLanguage();
+  const tRef = useRef(t);
+  useEffect(() => { tRef.current = t; }, [t]);
+  const optionsRef = useRef(options);
+  useEffect(() => { optionsRef.current = options; });
   const router = useRouter();
   const [revision, setRevision] = useState(0);
   const request = useRef<AbortController | null>(null);
@@ -36,16 +42,18 @@ export function useAuthorizedRead<T>(key: string, read: (signal: AbortSignal) =>
       if (!controller.signal.aborted) setState({ key, revision, data });
     }).catch(error => {
       if (controller.signal.aborted) return;
+      const opts = optionsRef.current;
+      const translate = tRef.current;
       const status = error instanceof AuthError ? error.status : undefined;
-      if (status === 401) router.replace(options.loginPath ?? '/staff/login');
+      if (status === 401) router.replace(opts.loginPath ?? '/staff/login');
       const denied = status !== undefined && [401, 403, 404].includes(status);
       setState(previous => {
         const data = !denied && previous.key === key ? previous.data : undefined;
         return { key, revision, data, status, retryAt: status === 429 ? Date.now() + (error.retryAfter ?? 30) * 1000 : undefined,
-          error: denied ? options.unavailable ?? 'This information is unavailable or is no longer assigned to you.'
-            : options.failure ? options.failure(status, !!data)
-              : data ? 'Unable to refresh. Previously loaded information may be out of date. Please try again.'
-                : 'Unable to load this information. Please try again.' };
+          error: denied ? opts.unavailable ?? translate('errors.readUnavailable')
+            : opts.failure ? opts.failure(status, !!data)
+              : data ? translate('errors.readStale')
+                : translate('errors.readFailed') };
       });
     });
     return () => controller.abort();
@@ -58,7 +66,7 @@ export function useAuthorizedRead<T>(key: string, read: (signal: AbortSignal) =>
     retry: () => { if (!retryDisabled) setRevision(value => value + 1); },
     revoke: (status: number) => {
       request.current?.abort();
-      setState({ key, revision, status, error: options.unavailable ?? 'This information is unavailable or is no longer assigned to you.' });
-      if (status === 401) router.replace(options.loginPath ?? '/staff/login');
+      setState({ key, revision, status, error: optionsRef.current.unavailable ?? tRef.current('errors.readUnavailable') });
+      if (status === 401) router.replace(optionsRef.current.loginPath ?? '/staff/login');
     } };
 }

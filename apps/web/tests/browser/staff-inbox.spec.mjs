@@ -315,7 +315,7 @@ test('A4 receipt resync stays bounded with 1000 loaded messages and catches up o
     await expect(rows).toHaveCount(loaded);
   }
   const oldest = region.locator('[data-message-id="message-1"]');
-  await expect(oldest).toContainText('Đã gửi');
+  await expect(oldest).toContainText('Sent');
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
   await draft.fill('Synthetic retained draft');
   const count = suffix => state.requests.filter(u => u.pathname.endsWith(suffix)).length;
@@ -327,7 +327,7 @@ test('A4 receipt resync stays bounded with 1000 loaded messages and catches up o
     await expect.poll(() => count('/messages') - before).toBe(index);
     await expect(region.getByText('Loading messages…', { exact: true })).toHaveCount(0);
   }
-  await expect(oldest).toContainText('Đã xem'); await expect(rows).toHaveCount(1000);
+  await expect(oldest).toContainText('Seen'); await expect(rows).toHaveCount(1000);
   await expect(draft).toHaveValue('Synthetic retained draft');
   // A real backlog needs new pages, but none of the 20 loaded pages is fetched again.
   state.historySize = 1120;
@@ -694,13 +694,13 @@ test('accepting a request and receiving live refreshes never duplicates the tran
   await expect(page.getByRole('form', { name: 'Message composer' })).toHaveCount(1);
 });
 
-test('Copilot shows Vietnamese usage notice above input and hides it after the first question', async ({ page }) => {
+test('Copilot shows English usage notice above input by default and hides it after the first question', async ({ page }) => {
   await setup(page, '/staff/inbox/one', { active: true, copilot: { sends: [] } });
   await page.getByRole('button', { name: 'AI Copilot', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'AI Copilot', exact: true });
   const notice = panel.getByRole('note');
   await expect(notice).toHaveCount(1);
-  await expect(notice).toContainText('Copilot có thể mắc sai sót');
+  await expect(notice).toContainText('Copilot can make mistakes');
   await panel.getByRole('textbox', { name: 'Ask Copilot' }).fill('Synthetic first Copilot question');
   await panel.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(notice).toHaveCount(0);

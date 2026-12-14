@@ -4,27 +4,32 @@ import { connectionEvent } from '@/lib/chat-realtime';
 import { productDocumentAccess, type PdfGrant } from '@/lib/product-api';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ConversationError, conversationMessages, conversationReadState, mergeMessages, type AgentTurn, type AiReplyStatus, type ChatCitation, type ChatMessage, type ChatTicketDraft, type MessagePage } from '@/lib/conversation-api';
+import { formatConversationError, formatSystemMessage, formatTime, type TranslateFn } from '@/lib/i18n';
 import { AiReplyIndicator } from './ai-reply-indicator';
 import { AiReplyText } from './ai-reply-text';
 import { AiUsageNotice } from './ai-usage-notice';
+import { useLanguage } from './language-provider';
 
 export const inboxButton = 'tw:rounded-lg tw:border tw:border-slate-300 tw:bg-white tw:px-3 tw:py-2 tw:text-sm tw:font-medium tw:text-slate-700 tw:hover:bg-slate-100 tw:disabled:opacity-50 tw:focus-visible:outline-2 tw:focus-visible:outline-offset-2 tw:focus-visible:outline-blue-600';
 export type TranscriptSnapshot = { messages: ChatMessage[]; page: MessagePage['pageInfo'] | null; top: number; readThroughSequence?: string };
 const citationUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isSourcePage = (page: unknown): page is number => typeof page === 'number' && Number.isSafeInteger(page) && page > 0 && page <= 10000;
 const turnIdsLimit = 100;
-const aiFailureText = 'AI chưa thể trả lời tin nhắn này. Bạn có thể gửi lại câu hỏi.';
 
 function triggerRun(message: ChatMessage) {
   return message.senderType === 'CUSTOMER' && message.agentRun?.messageId === message.id ? message.agentRun : undefined;
 }
 
-function progressLabel(run?: AgentTurn) {
-  if (run?.status === 'QUEUED') return 'AI đang chờ xử lý';
+function progressLabel(run: AgentTurn | undefined, t: TranslateFn) {
+  if (run?.status === 'QUEUED') return t('ai.statusQueued');
   if (run?.status !== 'RUNNING') return null;
-  if (run.progressStage === 'LOOKING_UP') return 'AI đang tra cứu';
-  if (run.progressStage === 'COMPOSING') return 'AI đang tổng hợp phản hồi';
-  return 'AI đang chuẩn bị phản hồi';
+  if (run.progressStage === 'LOOKING_UP') return t('ai.statusLookingUp');
+  if (run.progressStage === 'COMPOSING') return t('ai.statusComposing');
+  return t('ai.statusPreparing');
+}
+
+function isRunPending(run?: AgentTurn) {
+  return run?.status === 'QUEUED' || run?.status === 'RUNNING';
 }
 
 function publicCitation(citation: ChatCitation) {
@@ -56,12 +61,14 @@ function sourcePdfUrl(grant: PdfGrant, page: number) {
   return url.toString();
 }
 
-const proposalStates: Record<ChatTicketDraft['state'], string> = {
-  DRAFT: 'Awaiting your review',
-  CONFIRMED: 'Ticket created',
-  EXPIRED: 'Expired',
-  SUPERSEDED: 'Superseded',
-};
+function proposalStateLabel(state: ChatTicketDraft['state'], t: TranslateFn) {
+  switch (state) {
+    case 'DRAFT': return t('transcript.proposal.DRAFT');
+    case 'CONFIRMED': return t('transcript.proposal.CONFIRMED');
+    case 'EXPIRED': return t('transcript.proposal.EXPIRED');
+    case 'SUPERSEDED': return t('transcript.proposal.SUPERSEDED');
+  }
+}
 
 function openTicketDraft(conversationId: string, draftId: string) {
   const next = new URL(window.location.href);
@@ -71,6 +78,9 @@ function openTicketDraft(conversationId: string, draftId: string) {
 }
 
 export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', incoming, aiReplyStatus, aiNotice = false, refreshToken = 0, csrfToken }: { id: string; role?: 'STAFF' | 'CUSTOMER'; incoming?: ChatMessage | null; aiReplyStatus?: AiReplyStatus | null; aiNotice?: boolean; refreshToken?: number; csrfToken?: string; memory: Map<string, TranscriptSnapshot>; onDenied: (error: ConversationError) => void }) {
+  const { locale, t } = useLanguage();
+  const tRef = useRef(t);
+  useEffect(() => { tRef.current = t; }, [t]);
   const [messages, setMessages] = useState<ChatMessage[]>(() => memory.get(id)?.messages ?? []);
   const [readThroughSequence, setReadThroughSequence] = useState(() => memory.get(id)?.readThroughSequence ?? '0');
   const [page, setPage] = useState<MessagePage['pageInfo'] | null>(() => memory.get(id)?.page ?? null);
@@ -124,7 +134,7 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
     } catch (failure) {
       if (abort.signal.aborted) return;
       if (failure instanceof ConversationError && [401, 403, 404].includes(failure.status)) { setMessages([]); setPage(null); onDenied(failure); }
-      else setError(failure instanceof ConversationError ? failure.message : 'Unable to load messages. Retry to continue.');
+      else setError(failure instanceof ConversationError ? formatConversationError(failure, tRef.current) : tRef.current('transcript.loadMessagesError'));
     } finally { if (!abort.signal.aborted) { lock.current = false; setPending(false); if (dirty.current) queueMicrotask(() => { if (!abort.signal.aborted) sync.current(); }); } }
   }, [id, onDenied, role]);
   useLayoutEffect(() => {
@@ -144,7 +154,7 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
         const refreshed: ChatMessage[] = [];
         const refreshedTurns = new Map<string, AgentTurn>();
         const pendingTurnIds = role === 'CUSTOMER'
-          ? messagesRef.current.filter(message => progressLabel(triggerRun(message))).map(message => message.id)
+          ? messagesRef.current.filter(message => isRunPending(triggerRun(message))).map(message => message.id)
           : [];
         const commitProgress = () => {
           if (!batch) return;
@@ -158,7 +168,7 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
             return merged.map(message => {
               const update = refreshedTurns.get(message.id);
               const run = triggerRun(message);
-              return update && update.id === run?.id && progressLabel(run) ? { ...message, agentRun: update } : message;
+              return update && update.id === run?.id && isRunPending(run) ? { ...message, agentRun: update } : message;
             });
           });
           const next = { ...batch.pageInfo, beforeCursor, hasMoreBefore: previous.hasMoreBefore };
@@ -198,7 +208,7 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
             memory.delete(id); setMessages([]); setPage(null); onDenied(failure);
           } else {
             commitProgress();
-            setError('Unable to refresh message read status. Retry to continue.');
+            setError(tRef.current('transcript.refreshReadError'));
           }
         } finally {
           if (!abort.signal.aborted) {
@@ -238,7 +248,7 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
     const source = publicCitation(citation);
     if (role !== 'CUSTOMER' || !csrfToken || citationRequest.current || !source?.pages.includes(sourcePage)) return;
     const tab = window.open('about:blank', '_blank');
-    if (!tab) { setCitationStatus({ messageId, error: 'Allow pop-ups to open the source document.' }); return; }
+    if (!tab) { setCitationStatus({ messageId, error: t('transcript.popupsBlocked') }); return; }
     tab.opener = null;
     const abort = new AbortController();
     citationRequest.current = { abort, tab };
@@ -259,7 +269,7 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
       tab.close();
       if (abort.signal.aborted) return;
       if (failure instanceof AuthError && failure.status === 401) onDenied(new ConversationError(401, 'SESSION_EXPIRED'));
-      else setCitationStatus({ messageId, error: 'Source document is unavailable.' });
+      else setCitationStatus({ messageId, error: t('transcript.sourceUnavailable') });
     } finally {
       if (citationRequest.current?.abort === abort) {
         citationRequest.current = null;
@@ -270,24 +280,24 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
 
   const hasPerMessageTurns = role === 'CUSTOMER' && messages.some(message => triggerRun(message));
   return <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col">
-    {!connected && <p role="status" className="tw:shrink-0 tw:bg-amber-50 tw:px-5 tw:py-2 tw:text-xs tw:text-amber-900">Reconnecting live updates. Your messages can still be sent.</p>}
-    <div ref={viewport} role="region" aria-label="Conversation messages" tabIndex={0} className="tw:min-h-0 tw:flex-1 tw:overflow-y-auto tw:overscroll-contain tw:bg-slate-50/70 tw:p-5 tw:focus-visible:outline-2 tw:focus-visible:outline-blue-600" onScroll={() => {
+    {!connected && <p role="status" className="tw:shrink-0 tw:bg-amber-50 tw:px-5 tw:py-2 tw:text-xs tw:text-amber-900">{t('transcript.reconnecting')}</p>}
+    <div ref={viewport} role="region" aria-label={t('transcript.regionLabel')} tabIndex={0} className="tw:min-h-0 tw:flex-1 tw:overflow-y-auto tw:overscroll-contain tw:bg-slate-50/70 tw:p-5 tw:focus-visible:outline-2 tw:focus-visible:outline-blue-600" onScroll={() => {
       const element = viewport.current;
       if (element && element.scrollTop < 100 && pageRef.current?.hasMoreBefore && !lock.current) void load('before');
       if (element && element.scrollHeight - element.clientHeight - element.scrollTop < 80) setJump(false);
     }}>
-      {page?.hasMoreBefore && <div className="tw:mb-5 tw:text-center"><button disabled={pending} className={inboxButton} onClick={() => void load('before')}>Load earlier messages</button></div>}
-      {pending && <p role="status" className="tw:py-2 tw:text-center tw:text-sm tw:text-slate-600">Loading messages…</p>}
-      {error && <div role="alert" className="tw:mb-4 tw:rounded-lg tw:bg-red-50 tw:p-3 tw:text-sm tw:text-red-800">{error} <button className={inboxButton} onClick={() => { if (lastDirection.current === 'resync') sync.current(); else void load(lastDirection.current); }}>Retry messages</button></div>}
-      {!pending && !error && !messages.length && <p className="tw:text-center tw:text-sm tw:text-slate-600">No messages yet.</p>}
-      <ol className="tw:flex tw:list-none tw:flex-col tw:gap-4 tw:p-0 tw:m-0" aria-label="Messages">
+      {page?.hasMoreBefore && <div className="tw:mb-5 tw:text-center"><button disabled={pending} className={inboxButton} onClick={() => void load('before')}>{t('transcript.loadEarlier')}</button></div>}
+      {pending && <p role="status" className="tw:py-2 tw:text-center tw:text-sm tw:text-slate-600">{t('transcript.loadingMessages')}</p>}
+      {error && <div role="alert" className="tw:mb-4 tw:rounded-lg tw:bg-red-50 tw:p-3 tw:text-sm tw:text-red-800">{error} <button className={inboxButton} onClick={() => { if (lastDirection.current === 'resync') sync.current(); else void load(lastDirection.current); }}>{t('transcript.retryMessages')}</button></div>}
+      {!pending && !error && !messages.length && <p className="tw:text-center tw:text-sm tw:text-slate-600">{t('transcript.noMessages')}</p>}
+      <ol className="tw:flex tw:list-none tw:flex-col tw:gap-4 tw:p-0 tw:m-0" aria-label={t('transcript.messagesLabel')}>
         {messages.map(message => {
           const isMe = message.senderType === role;
           const isSystem = message.senderType === 'SYSTEM';
           const isAgent = message.senderType === 'AI_AGENT';
           const run = role === 'CUSTOMER' ? triggerRun(message) : undefined;
-          const replyProgress = progressLabel(run);
-          const senderName = isAgent ? 'AI Assistant' : isSystem ? 'System' : message.sender?.displayName || (isMe ? 'Staff' : 'Customer');
+          const replyProgress = progressLabel(run, t);
+          const senderName = isAgent ? t('ai.assistant') : isSystem ? t('transcript.system') : message.sender?.displayName || (isMe ? t('auth.roleStaff') : t('auth.roleCustomer'));
           const proposals = isAgent && role === 'CUSTOMER' ? message.ticketDrafts ?? [] : [];
           
           if (isSystem) {
@@ -295,8 +305,8 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
               <li key={message.id} data-message-id={message.id} data-sequence={message.sequence} className="tw:self-center tw:max-w-md tw:text-center tw:my-1">
                 <span className="tw:inline-flex tw:items-center tw:gap-1.5 tw:rounded-full tw:bg-slate-100 tw:border tw:border-slate-200/60 tw:px-3 tw:py-1 tw:text-xs tw:text-slate-600">
                   <span className="tw:w-1.5 tw:h-1.5 tw:rounded-full tw:bg-slate-400" />
-                  <span>{message.content}</span>
-                  <time dateTime={message.createdAt} className="tw:text-[10px] tw:text-slate-400">· {new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+                  <span>{formatSystemMessage(message.content, t)}</span>
+                  <time dateTime={message.createdAt} className="tw:text-[10px] tw:text-slate-400">· {formatTime(message.createdAt, locale)}</time>
                 </span>
               </li>
             );
@@ -315,14 +325,14 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
               )}
               <div className={`tw:flex tw:flex-col ${isMe ? 'tw:items-end' : 'tw:items-start'}`}>
                 <p className="tw:mb-1 tw:text-[11px] tw:text-slate-400 tw:flex tw:items-center tw:gap-1.5">
-                  {isAgent && <span className="tw:font-semibold tw:text-indigo-600">AI Assistant ·</span>}
-                  <time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+                  {isAgent && <span className="tw:font-semibold tw:text-indigo-600">{t('ai.assistant')} ·</span>}
+                  <time dateTime={message.createdAt}>{formatTime(message.createdAt, locale)}</time>
                 </p>
                 <div className={`tw:rounded-2xl tw:px-4 tw:py-3 tw:text-sm tw:leading-relaxed tw:whitespace-pre-wrap tw:break-words tw:[overflow-wrap:anywhere] tw:shadow-xs ${isMe ? 'tw:bg-[#0f172a] tw:text-white tw:rounded-tr-xs' : 'tw:bg-white tw:border tw:border-slate-200/80 tw:text-slate-900 tw:rounded-tl-xs'}`}>
                   {isAgent ? <AiReplyText text={message.content} /> : message.content}
                 </div>
                 {!!message.citations?.length && (
-                  <ul aria-label="Sources" className="tw:mt-2 tw:flex tw:flex-wrap tw:gap-1.5 tw:list-none tw:p-0 tw:m-0">
+                  <ul aria-label={t('transcript.sourcesLabel')} className="tw:mt-2 tw:flex tw:flex-wrap tw:gap-1.5 tw:list-none tw:p-0 tw:m-0">
                     {message.citations.map((citation, index) => {
                       const source = role === 'CUSTOMER' && csrfToken && isAgent ? publicCitation(citation) : null;
                       const ordinal = typeof citation.ordinal === 'number' && Number.isSafeInteger(citation.ordinal)
@@ -331,12 +341,12 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
                       return (
                         <li key={ordinal ? 'source-' + ordinal : 'legacy-' + index} className="tw:inline-flex tw:items-center tw:flex-wrap tw:gap-1 tw:rounded-md tw:bg-blue-50 tw:border tw:border-blue-200/60 tw:px-2 tw:py-0.5 tw:text-[10px] tw:font-medium tw:text-blue-700">
                           <svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                          <span>{ordinal ? `[${ordinal}] ` : ''}{citation.label}{showLegacyPage ? ` · p. ${citation.page}` : ''}</span>
+                          <span>{ordinal ? `[${ordinal}] ` : ''}{citation.label}{showLegacyPage ? ` · ${t('transcript.pageShort', { page: citation.page! })}` : ''}</span>
                           {source?.pages.map(sourcePage => (
-                            <button key={sourcePage} type="button" aria-label={`Open ${citation.label}, page ${sourcePage} (new tab)`}
+                            <button key={sourcePage} type="button" aria-label={t('transcript.openSourceAria', { label: citation.label, page: sourcePage })}
                               className="tw:rounded-sm tw:px-1 tw:underline tw:hover:bg-blue-100 tw:disabled:opacity-50 tw:focus-visible:outline-2 tw:focus-visible:outline-offset-2"
                               disabled={!!citationStatus && !citationStatus.error} onClick={() => void openSource(message.id, citation, sourcePage)}>
-                              p. {sourcePage}
+                              {t('transcript.pageShort', { page: sourcePage })}
                             </button>
                           ))}
                         </li>
@@ -352,12 +362,14 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
                   return (
                     <div key={proposal.id} className="tw:mt-2 tw:flex tw:flex-wrap tw:items-center tw:gap-x-4 tw:gap-y-2 tw:rounded-xl tw:border tw:border-indigo-200 tw:bg-white tw:px-3 tw:py-2 tw:shadow-xs">
                       <div>
-                        <p className="tw:text-xs tw:font-bold tw:text-slate-900">Support ticket proposal{number ? ` ${number}` : ''}</p>
-                        <p className="tw:text-[11px] tw:text-slate-600">{proposalStates[proposal.state]}</p>
+                        <p className="tw:text-xs tw:font-bold tw:text-slate-900">
+                          {number ? t('transcript.proposalTitleNumbered', { number }) : t('transcript.proposalTitle')}
+                        </p>
+                        <p className="tw:text-[11px] tw:text-slate-600">{proposalStateLabel(proposal.state, t)}</p>
                       </div>
                       {proposal.state === 'DRAFT' && (
-                        <button type="button" className={inboxButton} aria-label={number ? `Review and confirm proposal ${number}` : undefined}
-                          onClick={() => openTicketDraft(id, proposal.id)}>Review and confirm</button>
+                        <button type="button" className={inboxButton} aria-label={number ? t('transcript.reviewProposalAria', { number }) : undefined}
+                          onClick={() => openTicketDraft(id, proposal.id)}>{t('transcript.reviewAndConfirm')}</button>
                       )}
                     </div>
                   );
@@ -370,32 +382,32 @@ export function ConversationTranscript({ id, memory, onDenied, role = 'STAFF', i
                           <polyline points="20 6 9 17 4 12"/>
                           <polyline points="20 12 15 17 10 12"/>
                         </svg>
-                        <span className="tw:text-blue-600 tw:font-medium">Đã xem</span>
+                        <span className="tw:text-blue-600 tw:font-medium">{t('transcript.seen')}</span>
                       </>
                     ) : (
                       <>
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="tw:text-slate-400">
                           <polyline points="20 6 9 17 4 12"/>
                         </svg>
-                        <span>Đã gửi</span>
+                        <span>{t('transcript.sent')}</span>
                       </>
                     )}
                   </div>
                 )}
                 {replyProgress && <div className="tw:mt-1"><AiReplyIndicator label={replyProgress} showLabel /></div>}
-                {run?.status === 'FAILED' && <p role="alert" className="tw:mt-1 tw:text-xs tw:text-red-700">{aiFailureText}</p>}
+                {run?.status === 'FAILED' && <p role="alert" className="tw:mt-1 tw:text-xs tw:text-red-700">{t('ai.failure')}</p>}
               </div>
             </li>
           );
         })}
       </ol>
-      {page?.hasMoreAfter && <button className={inboxButton + ' tw:mt-4!'} disabled={pending} onClick={() => void load('after')}>Load newer messages</button>}
+      {page?.hasMoreAfter && <button className={inboxButton + ' tw:mt-4!'} disabled={pending} onClick={() => void load('after')}>{t('transcript.loadNewer')}</button>}
       {!hasPerMessageTurns && !page?.hasMoreAfter && (aiReplyStatus === 'QUEUED' || aiReplyStatus === 'RUNNING') &&
-        <div className="tw:mt-4"><AiReplyIndicator label="AI đang chuẩn bị phản hồi" /></div>}
+        <div className="tw:mt-4"><AiReplyIndicator label={t('ai.statusPreparing')} /></div>}
       {!hasPerMessageTurns && !page?.hasMoreAfter && aiReplyStatus === 'FAILED' &&
-        <p role="status" className="tw:mt-4 tw:text-sm tw:text-slate-600">{aiFailureText}</p>}
+        <p role="status" className="tw:mt-4 tw:text-sm tw:text-slate-600">{t('ai.failure')}</p>}
     </div>
-    {jump && <button className={inboxButton} onClick={() => { viewport.current?.scrollTo({ top: viewport.current.scrollHeight, behavior: 'smooth' }); setJump(false); }}>Jump to latest</button>}
+    {jump && <button className={inboxButton} onClick={() => { viewport.current?.scrollTo({ top: viewport.current.scrollHeight, behavior: 'smooth' }); setJump(false); }}>{t('transcript.jumpToLatest')}</button>}
     {aiNotice && page && !page.hasMoreBefore && !page.hasMoreAfter && messages.length === 0 && <AiUsageNotice audience="customer" />}
   </div>;
 }

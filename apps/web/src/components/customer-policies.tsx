@@ -18,24 +18,13 @@ import {
 } from '@/lib/policy-api';
 import { SignedPdfPreview } from './signed-pdf-preview';
 import { useAuthorizedRead } from './use-authorized-read';
+import { useLanguage } from './language-provider';
+import { formatDocumentKind, formatPaymentFrequency, formatPolicyStatus } from '@/lib/i18n';
 
 const button =
   'tw:inline-flex tw:items-center tw:rounded-xl tw:border tw:border-slate-200 tw:bg-white tw:px-3 tw:py-1.5 tw:text-xs tw:font-semibold tw:text-slate-700 tw:shadow-2xs tw:hover:bg-slate-50 tw:focus-visible:outline-2 tw:focus-visible:outline-emerald-600 tw:disabled:opacity-40 tw:disabled:cursor-not-allowed tw:transition-colors tw:cursor-pointer';
 
 const statuses = ['', 'ACTIVE', 'LAPSED', 'MATURED', 'PENDING'] as const;
-const labels: Record<Policy['status'], string> = {
-  ACTIVE: 'Active',
-  LAPSED: 'Lapsed',
-  MATURED: 'Matured',
-  PENDING: 'Pending',
-};
-const kinds: Record<PolicyDocument['kind'], string> = {
-  POLICY: 'Policy contract',
-  POLICY_DRAFT: 'Draft policy',
-  TERMS: 'Terms and conditions',
-  PRODUCT_GUIDE: 'Product guide',
-  ENDORSEMENT: 'Endorsement',
-};
 
 function ReadState({
   loading,
@@ -48,11 +37,12 @@ function ReadState({
   error?: string;
   retry: () => void;
 }) {
+  const { t } = useLanguage();
   if (loading)
     return (
       <div role="status" className="tw:py-12 tw:text-center tw:text-xs tw:text-slate-500">
         <div className="tw:inline-block tw:w-5 tw:h-5 tw:border-2 tw:border-emerald-600 tw:border-t-transparent tw:rounded-full tw:animate-spin tw:mb-2" />
-        <p>Loading…</p>
+        <p>{t('common.loading')}</p>
       </div>
     );
   if (error)
@@ -60,15 +50,16 @@ function ReadState({
       <div role="alert" className="tw:rounded-2xl tw:border tw:border-red-200 tw:bg-red-50/80 tw:p-5 tw:text-xs tw:text-red-700">
         <p className="tw:font-medium">{error}</p>
         <button type="button" className={`${button} tw:mt-3!`} onClick={retry}>
-          Try again
+          {t('common.tryAgain')}
         </button>
       </div>
     );
-  if (refreshing) return <span role="status" className="tw:sr-only">Updating information…</span>;
+  if (refreshing) return <span role="status" className="tw:sr-only">{t('common.updating')}</span>;
   return null;
 }
 
 export function PolicyStatus({ status }: { status: Policy['status'] }) {
+  const { t } = useLanguage();
   return (
     <span
       className={`tw:inline-flex tw:items-center tw:gap-1.5 tw:rounded-full tw:px-2.5 tw:py-0.5 tw:text-xs tw:font-bold ${
@@ -82,7 +73,7 @@ export function PolicyStatus({ status }: { status: Policy['status'] }) {
       }`}
     >
       <span className="tw:w-1.5 tw:h-1.5 tw:rounded-full tw:bg-current" />
-      {labels[status] ?? status}
+      {formatPolicyStatus(status, t)}
     </span>
   );
 }
@@ -96,26 +87,28 @@ export function BenefitAmount({
   currency: string | null;
   unit: string | null;
 }) {
+  const { locale } = useLanguage();
   let period = unit?.trim() ?? '';
   if (currency && (period === currency || period.startsWith(currency + '/'))) {
     period = period.slice(currency.length).replace(/^\/\s*/, '');
   }
   return (
     <>
-      {policyMoney(amount, currency)}
+      {policyMoney(amount, currency, locale)}
       {amount !== null && period ? ` / ${period}` : ''}
     </>
   );
 }
 
 function Fields({ items }: { items: [string, ReactNode][] }) {
+  const { t } = useLanguage();
   return (
     <dl className="tw:grid tw:grid-cols-1 tw:gap-x-10 tw:gap-y-4 tw:sm:grid-cols-2 tw:lg:grid-cols-3">
       {items.map(([label, value]) => (
         <div key={label}>
           <dt className="tw:mb-0.5 tw:text-xs tw:leading-5 tw:text-slate-500 tw:font-medium">{label}</dt>
           <dd className="tw:m-0 tw:wrap-anywhere tw:text-sm tw:font-bold tw:leading-6 tw:text-slate-900 tw:tabular-nums">
-            {value ?? 'Not provided'}
+            {value ?? t('common.notProvided')}
           </dd>
         </div>
       ))}
@@ -124,14 +117,15 @@ function Fields({ items }: { items: [string, ReactNode][] }) {
 }
 
 export function CustomerPolicyInformation({ policy }: { policy: PolicyDetail }) {
+  const { locale, t } = useLanguage();
   const snapshot = policy.benefitsSnapshot;
   return (
     <details className="tw:group tw:rounded-2xl tw:border tw:border-slate-200/90 tw:bg-white tw:shadow-2xs">
       <summary className="tw:flex tw:cursor-pointer tw:list-none tw:items-center tw:justify-between tw:gap-4 tw:rounded-2xl tw:px-6 tw:py-4 tw:focus-visible:outline-2 tw:focus-visible:outline-emerald-600 tw:[&::-webkit-details-marker]:hidden">
         <div>
-          <span className="tw:block tw:text-sm tw:font-bold tw:text-slate-900">Policy information</span>
+          <span className="tw:block tw:text-sm tw:font-bold tw:text-slate-900">{t('policies.informationTitle')}</span>
           <span className="tw:mt-0.5 tw:block tw:text-xs tw:text-slate-500">
-            Customer, payment schedule, and guaranteed coverage at a glance
+            {t('policies.informationSubtitleCustomer')}
           </span>
         </div>
         <svg
@@ -150,24 +144,24 @@ export function CustomerPolicyInformation({ policy }: { policy: PolicyDetail }) 
       <div className="tw:border-t tw:border-slate-100 tw:p-6">
         <Fields
           items={[
-            ['Customer', `${policy.customer.fullName} (${policy.customer.accountCode})`],
-            ['Sum assured', policyMoney(policy.sumAssured, policy.currency)],
-            ['Periodic premium', policyMoney(policy.premiumAmount, policy.currency)],
-            ['Payment frequency', policy.paymentFrequency ? policy.paymentFrequency.toLowerCase().replaceAll('_', ' ') : null],
-            ['Next due date', policyDate(policy.nextDueDate)],
-            ['Effective date', policyDate(policy.effectiveDate)],
-            ['Expiry date', policyDate(policy.expiryDate)],
+            [t('policies.customer'), `${policy.customer.fullName} (${policy.customer.accountCode})`],
+            [t('policies.sumAssured'), policyMoney(policy.sumAssured, policy.currency, locale)],
+            [t('policies.periodicPremium'), policyMoney(policy.premiumAmount, policy.currency, locale)],
+            [t('policies.paymentFrequency'), formatPaymentFrequency(policy.paymentFrequency, t)],
+            [t('policies.nextDueDate'), policyDate(policy.nextDueDate, locale)],
+            [t('policies.effectiveDate'), policyDate(policy.effectiveDate, locale)],
+            [t('policies.expiryDate'), policyDate(policy.expiryDate, locale)],
             ...(snapshot
               ? ([
-                  ['Insurance term', snapshot.insuranceTermYears !== null ? `${snapshot.insuranceTermYears} years` : null],
-                  ['Premium term', snapshot.premiumTermYears !== null ? `${snapshot.premiumTermYears} years` : null],
-                  ['Annual premium', policyMoney(snapshot.annualPremium, snapshot.currency)],
+                  [t('policies.insuranceTerm'), snapshot.insuranceTermYears !== null ? t('policies.years', { count: snapshot.insuranceTermYears }) : null],
+                  [t('policies.premiumTerm'), snapshot.premiumTermYears !== null ? t('policies.years', { count: snapshot.premiumTermYears }) : null],
+                  [t('policies.annualPremium'), policyMoney(snapshot.annualPremium, snapshot.currency, locale)],
                 ] as [string, ReactNode][])
               : []),
           ]}
         />
         <h3 className="tw:mb-3 tw:mt-6 tw:text-xs tw:font-bold tw:text-slate-900 tw:uppercase tw:tracking-wider">
-          Coverage and benefits
+          {t('policies.coverageAndBenefits')}
         </h3>
         {snapshot?.benefits?.length ? (
           <ul className="tw:m-0 tw:list-none tw:divide-y tw:divide-slate-100 tw:rounded-xl tw:border tw:border-slate-200/80 tw:bg-slate-50/50 tw:p-0 tw:overflow-hidden">
@@ -179,7 +173,7 @@ export function CustomerPolicyInformation({ policy }: { policy: PolicyDetail }) 
                 <div>
                   <span className="tw:font-bold tw:text-slate-800 tw:block">{benefit.name}</span>
                   {benefit.maxDays !== null && (
-                    <span className="tw:text-[11px] tw:text-slate-500">Maximum {benefit.maxDays} days per year</span>
+                    <span className="tw:text-[11px] tw:text-slate-500">{t('policies.maxDaysPerYear', { days: benefit.maxDays })}</span>
                   )}
                 </div>
                 <span className="tw:font-extrabold tw:text-slate-900 tw:tabular-nums">
@@ -191,8 +185,8 @@ export function CustomerPolicyInformation({ policy }: { policy: PolicyDetail }) 
         ) : (
           <p className="tw:mt-2 tw:text-xs tw:text-slate-500 tw:p-3 tw:bg-slate-50 tw:rounded-xl">
             {policy.benefitsSnapshotStatus === 'INVALID'
-              ? 'Coverage details are currently unavailable.'
-              : 'No benefit details provided.'}
+              ? t('policies.benefitsUnavailable')
+              : t('policies.noBenefits')}
           </p>
         )}
       </div>
@@ -213,12 +207,13 @@ function CustomerPdfPreview({
   policyNumber: string;
   compact?: boolean;
 }) {
+  const { t } = useLanguage();
   return (
     <SignedPdfPreview
       resourceKey={`${policyId}:${document.documentId}:${document.versionId}`}
       document={document}
-      title={main ? (document.kind === 'POLICY_DRAFT' ? 'Draft policy document' : 'Policy document') : document.title}
-      description={main ? 'Original PDF' : kinds[document.kind] ?? 'Supporting document'}
+      title={main ? (document.kind === 'POLICY_DRAFT' ? t('policies.draftDocumentTitle') : t('policies.documentTitle')) : document.title}
+      description={main ? t('pdf.originalPdf') : formatDocumentKind(document.kind, t)}
       compact={compact}
       filename={`${policyNumber.replace(/[^a-zA-Z0-9._-]/g, '_')}-${document.kind.toLowerCase()}-v${document.versionNumber}.pdf`}
       access={(intent, signal) => ownDocumentAccess(policyId, document, intent, signal)}
@@ -227,6 +222,7 @@ function CustomerPdfPreview({
 }
 
 export function CustomerPolicyDocumentsSection({ policy, compact = false }: { policy: PolicyDetail; compact?: boolean }) {
+  const { t } = useLanguage();
   const state = useAuthorizedRead<PolicyDocuments>(policy.id, signal => ownPolicyDocuments(policy.id, signal), true, {
     loginPath: '/login',
   });
@@ -250,7 +246,7 @@ export function CustomerPolicyDocumentsSection({ policy, compact = false }: { po
       <section
         ref={viewer}
         tabIndex={-1}
-        aria-label="Policy PDF"
+        aria-label={t('policies.pdfRegionLabel')}
         aria-busy={state.loading || state.refreshing}
         className="tw:min-w-0 tw:scroll-mt-5 tw:overflow-hidden tw:rounded-2xl tw:border tw:border-slate-200/90 tw:bg-white tw:shadow-2xs tw:focus:outline-hidden"
       >
@@ -260,20 +256,20 @@ export function CustomerPolicyDocumentsSection({ policy, compact = false }: { po
             {selectedAttachment && (
               <div className="tw:border-b tw:border-slate-200 tw:bg-slate-50 tw:px-5 tw:py-2.5 tw:flex tw:items-center tw:justify-between">
                 <span className="tw:text-xs tw:font-semibold tw:text-slate-700">
-                  Viewing: <strong>{selectedAttachment.title}</strong>
+                  {t('policies.viewingDoc')} <strong>{selectedAttachment.title}</strong>
                 </span>
                 <button
                   type="button"
                   className="tw:cursor-pointer tw:text-xs tw:font-bold tw:text-emerald-700 tw:hover:underline"
                   onClick={() => showDocument(null)}
                 >
-                  {main ? '← Back to main policy' : '← Back to policy document'}
+                  ← {main ? t('policies.backToMainPolicy') : t('policies.backToPolicyDocument')}
                 </button>
               </div>
             )}
             {selectedId && !selectedAttachment && (
               <p role="status" className="tw:px-5 tw:py-3 tw:text-xs tw:text-amber-800">
-                The selected document has changed or is no longer available. Showing the current policy document when available.
+                {t('policies.selectedDocChanged')}
               </p>
             )}
             {selected ? (
@@ -288,12 +284,12 @@ export function CustomerPolicyDocumentsSection({ policy, compact = false }: { po
             ) : (
               <div className="tw:px-5 tw:py-16 tw:text-center">
                 <h2 className="tw:mb-2 tw:text-base tw:font-semibold tw:text-slate-800">
-                  {state.data.mainDocumentStatus === 'UNAVAILABLE' ? 'Policy PDF unavailable' : 'Policy PDF not provided'}
+                  {state.data.mainDocumentStatus === 'UNAVAILABLE' ? t('policies.pdfUnavailableTitle') : t('policies.pdfNotProvidedTitle')}
                 </h2>
                 <p className="tw:mx-auto tw:max-w-md tw:text-xs tw:leading-relaxed tw:text-slate-500">
                   {state.data.mainDocumentStatus === 'UNAVAILABLE'
-                    ? 'The main policy document cannot be accessed right now. Please try again later.'
-                    : 'The main contract PDF has not been provided for this policy.'}
+                    ? t('policies.pdfUnavailableDesc')
+                    : t('policies.pdfNotProvidedDesc')}
                 </p>
               </div>
             )}
@@ -310,10 +306,10 @@ export function CustomerPolicyDocumentsSection({ policy, compact = false }: { po
           <section aria-labelledby="supporting-documents-heading" className="tw:min-w-0">
             <div className="tw:mb-3">
               <h2 id="supporting-documents-heading" className="tw:text-sm tw:font-bold tw:text-slate-900">
-                Supporting documents
+                {t('policies.supportingDocsTitle')}
               </h2>
               <p className="tw:text-xs tw:text-slate-500">
-                Terms, clauses, guides, and endorsements certified for this policy.
+                {t('policies.supportingDocsDescCustomer')}
               </p>
             </div>
             {attachments.length > 0 && (
@@ -323,16 +319,16 @@ export function CustomerPolicyDocumentsSection({ policy, compact = false }: { po
                     <div className="tw:min-w-0">
                       <h3 className="tw:wrap-anywhere tw:text-xs tw:font-bold tw:text-slate-900">{doc.title}</h3>
                       <p className="tw:text-[11px] tw:text-slate-500 tw:mt-0.5">
-                        {kinds[doc.kind] ?? doc.kind} · Version {doc.versionNumber}
+                        {formatDocumentKind(doc.kind, t)} · {t('common.version', { version: doc.versionNumber })}
                       </p>
                     </div>
                     <button
                       type="button"
                       className="tw:inline-flex tw:items-center tw:gap-1.5 tw:px-3 tw:py-1.5 tw:rounded-xl tw:border tw:border-slate-200 tw:bg-white tw:text-xs tw:font-semibold tw:text-slate-700 tw:hover:bg-slate-50 tw:shadow-2xs tw:transition-all tw:cursor-pointer tw:shrink-0"
-                      aria-label={`View ${doc.title}`}
+                      aria-label={t('policies.viewDocAria', { title: doc.title })}
                       onClick={() => showDocument(doc.versionId)}
                     >
-                      View PDF
+                      {t('policies.viewPdf')}
                     </button>
                   </li>
                 ))}
@@ -340,7 +336,7 @@ export function CustomerPolicyDocumentsSection({ policy, compact = false }: { po
             )}
             {['PARTIAL', 'UNAVAILABLE'].includes(state.data.availability) && (
               <p role="status" className="tw:mt-3 tw:text-xs tw:text-amber-800">
-                Some linked documents are currently unavailable.
+                {t('policies.partialDocsWarning')}
               </p>
             )}
           </section>
@@ -356,6 +352,7 @@ export function CustomerPolicyDetail({
   policyId: string;
   onBack?: () => void;
 }) {
+  const { t } = useLanguage();
   const router = useRouter();
   const state = useAuthorizedRead<PolicyDetail>(
     policyId,
@@ -363,7 +360,7 @@ export function CustomerPolicyDetail({
     true,
     {
       loginPath: '/login',
-      unavailable: 'This policy is unavailable or is not part of your insurance account.',
+      unavailable: t('policies.unavailableCustomer'),
     }
   );
   const policy = state.data;
@@ -391,7 +388,7 @@ export function CustomerPolicyDetail({
   }
 
   return (
-    <section className="tw:min-w-0 tw:flex-1 tw:space-y-6 tw:animate-in tw:fade-in-50" aria-label="Policy details">
+    <section className="tw:min-w-0 tw:flex-1 tw:space-y-6 tw:animate-in tw:fade-in-50" aria-label={t('policies.detailsLabel')}>
       <div>
         <Link
           href="/customer/policies"
@@ -401,23 +398,23 @@ export function CustomerPolicyDetail({
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <polyline points="15 18 9 12 15 6" />
           </svg>
-          Back to policies
+          {t('policies.backToPolicies')}
         </Link>
       </div>
 
       <header className="tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-3 tw:pb-4 tw:border-b tw:border-slate-200/80">
         <div className="tw:min-w-0">
           <h1 className="tw:text-xl tw:font-extrabold tw:text-slate-900 tw:tracking-tight">
-            {policy?.product.name ?? 'Policy details'}
+            {policy?.product.name ?? t('policies.detailsTitle')}
           </h1>
           {policy && (
             <p className="tw:mt-1 tw:text-xs tw:text-slate-500 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
               <span>
-                Policy #: <strong className="tw:font-mono tw:text-slate-800">#{policy.policyNumber}</strong>
+                {t('policies.policyNumberLabel')} <strong className="tw:font-mono tw:text-slate-800">#{policy.policyNumber}</strong>
               </span>
               <span className="tw:text-slate-300">·</span>
               <span>
-                Product code: <strong className="tw:font-mono tw:text-slate-700">{policy.product.productCode}</strong>
+                {t('policies.productCodeLabel')} <strong className="tw:font-mono tw:text-slate-700">{policy.product.productCode}</strong>
               </span>
             </p>
           )}
@@ -438,11 +435,11 @@ export function CustomerPolicyDetail({
 
 export function CustomerPolicies({
   selectedPolicyId,
-  onOpenChat,
 }: {
   selectedPolicyId?: string;
   onOpenChat?: () => void;
 }) {
+  const { locale, t } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
   const params = useParams<{ policyId?: string }>();
@@ -507,16 +504,15 @@ export function CustomerPolicies({
   }
 
   return (
-    <section aria-label="Insurance policies" className="tw:space-y-6 tw:animate-in tw:fade-in-50">
-      
+    <section aria-label={t('policies.sectionLabel')} className="tw:space-y-6 tw:animate-in tw:fade-in-50">
       {/* Top Header */}
       <div className="tw:flex tw:flex-col tw:sm:flex-row tw:sm:items-center tw:justify-between tw:gap-4">
         <div>
           <h1 className="tw:text-xl tw:font-extrabold tw:text-slate-900 tw:tracking-tight">
-            My Insurance Policies
+            {t('policies.myTitle')}
           </h1>
           <p className="tw:text-xs tw:text-slate-500 tw:mt-0.5">
-            Certified electronic policy contracts, sum assured, and periodic premium schedules.
+            {t('policies.mySubtitle')}
           </p>
         </div>
       </div>
@@ -524,7 +520,7 @@ export function CustomerPolicies({
       {/* Search & Status Filters */}
       <form
         role="search"
-        aria-label="Search my policies"
+        aria-label={t('policies.searchMyLabel')}
         className="tw:flex tw:flex-col tw:sm:flex-row tw:items-stretch tw:sm:items-center tw:gap-3"
         onSubmit={event => {
           event.preventDefault();
@@ -551,7 +547,7 @@ export function CustomerPolicies({
             type="search"
             defaultValue={term}
             maxLength={100}
-            placeholder="Search by policy number or plan name…"
+            placeholder={t('policies.searchMyPlaceholder')}
             onKeyDown={event => {
               if (event.key === 'Enter') {
                 event.preventDefault();
@@ -565,7 +561,7 @@ export function CustomerPolicies({
 
         <div className="tw:flex tw:items-center tw:gap-2">
           <label htmlFor="customer-policy-status" className="tw:sr-only">
-            Status
+            {t('common.status')}
           </label>
           <select
             id="customer-policy-status"
@@ -575,7 +571,7 @@ export function CustomerPolicies({
           >
             {statuses.map(val => (
               <option key={val} value={val}>
-                {val ? labels[val] : 'All statuses'}
+                {val ? formatPolicyStatus(val, t) : t('policies.allStatuses')}
               </option>
             ))}
           </select>
@@ -589,7 +585,10 @@ export function CustomerPolicies({
         {state.data && (
           <>
             <div className="tw:text-xs tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400">
-              {state.data.total} {state.data.total === 1 ? 'policy' : 'policies'} found
+              {t('policies.foundCount', {
+                count: state.data.total,
+                unit: state.data.total === 1 ? t('policies.unitSingular') : t('policies.unitPlural'),
+              })}
             </div>
 
             {state.data.items.length > 0 ? (
@@ -613,7 +612,7 @@ export function CustomerPolicies({
                         </h2>
                         <div className="tw:mt-1 tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-xs tw:text-slate-500">
                           <span>
-                            Policy #:{' '}
+                            {t('policies.policyNumberLabel')}{' '}
                             <Link
                               href={url(policy.id)}
                               onClick={() => rememberReturn(policy.id)}
@@ -624,7 +623,7 @@ export function CustomerPolicies({
                           </span>
                           <span className="tw:text-slate-300">·</span>
                           <span>
-                            Product code: <strong className="tw:font-mono tw:font-semibold tw:text-slate-700">{policy.product.productCode}</strong>
+                            {t('policies.productCodeLabel')} <strong className="tw:font-mono tw:font-semibold tw:text-slate-700">{policy.product.productCode}</strong>
                           </span>
                         </div>
                       </div>
@@ -635,40 +634,40 @@ export function CustomerPolicies({
                     <div className="tw:grid tw:grid-cols-2 tw:sm:grid-cols-4 tw:gap-4 tw:rounded-xl tw:bg-slate-50/70 tw:p-4 tw:border tw:border-slate-100">
                       <div>
                         <span className="tw:block tw:text-[10px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400">
-                          Sum Assured
+                          {t('policies.sumAssured')}
                         </span>
                         <span className="tw:text-sm tw:font-extrabold tw:text-slate-900 tw:mt-0.5 tw:block tw:tabular-nums">
-                          {policyMoney(policy.sumAssured, policy.currency)}
+                          {policyMoney(policy.sumAssured, policy.currency, locale)}
                         </span>
                       </div>
 
                       <div>
                         <span className="tw:block tw:text-[10px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400">
-                          Periodic Premium
+                          {t('policies.periodicPremium')}
                         </span>
                         <span className="tw:text-sm tw:font-extrabold tw:text-slate-900 tw:mt-0.5 tw:block tw:tabular-nums">
-                          {policyMoney(policy.premiumAmount, policy.currency)}
+                          {policyMoney(policy.premiumAmount, policy.currency, locale)}
                         </span>
-                        <span className="tw:text-[10px] tw:text-slate-500 tw:capitalize">
-                          {policy.paymentFrequency?.toLowerCase().replaceAll('_', ' ') ?? 'Frequency not provided'}
-                        </span>
-                      </div>
-
-                      <div>
-                        <span className="tw:block tw:text-[10px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400">
-                          Effective Date
-                        </span>
-                        <span className="tw:text-xs tw:font-bold tw:text-slate-800 tw:mt-1 tw:block">
-                          {policyDate(policy.effectiveDate)}
+                        <span className="tw:text-[10px] tw:text-slate-500">
+                          {formatPaymentFrequency(policy.paymentFrequency, t) ?? t('policies.frequencyNotProvided')}
                         </span>
                       </div>
 
                       <div>
                         <span className="tw:block tw:text-[10px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400">
-                          Next Due Date
+                          {t('policies.effectiveDate')}
                         </span>
                         <span className="tw:text-xs tw:font-bold tw:text-slate-800 tw:mt-1 tw:block">
-                          {policyDate(policy.nextDueDate)}
+                          {policyDate(policy.effectiveDate, locale)}
+                        </span>
+                      </div>
+
+                      <div>
+                        <span className="tw:block tw:text-[10px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400">
+                          {t('policies.nextDueDate')}
+                        </span>
+                        <span className="tw:text-xs tw:font-bold tw:text-slate-800 tw:mt-1 tw:block">
+                          {policyDate(policy.nextDueDate, locale)}
                         </span>
                       </div>
                     </div>
@@ -680,7 +679,7 @@ export function CustomerPolicies({
                         onClick={() => rememberReturn(policy.id)}
                         className="tw:inline-flex tw:items-center tw:gap-1.5 tw:px-4 tw:py-2 tw:rounded-xl tw:bg-slate-900 tw:text-xs tw:font-bold tw:text-white tw:hover:bg-slate-800 tw:shadow-2xs tw:transition-all tw:no-underline"
                       >
-                        <span>View Policy Contract</span>
+                        <span>{t('policies.viewContract')}</span>
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                           <polyline points="9 18 15 12 9 6" />
                         </svg>
@@ -698,19 +697,17 @@ export function CustomerPolicies({
                   </svg>
                 </div>
                 <h3 className="tw:text-sm tw:font-bold tw:text-slate-800 tw:mb-1">
-                  {state.data.total ? 'No policies on this page.' : term || status ? 'No policies match these filters.' : 'You have no insurance policies.'}
+                  {state.data.total ? t('policies.emptyPage') : term || status ? t('policies.emptyFilter') : t('policies.emptyCustomer')}
                 </h3>
                 <p className="tw:text-xs tw:text-slate-500">
-                  {term || status
-                    ? 'Try adjusting your search keywords or status filter.'
-                    : 'Policies issued by AegisLife will appear here.'}
+                  {term || status ? t('policies.emptyFilterHint') : t('policies.emptyIssuedHint')}
                 </p>
               </div>
             )}
 
             {/* Pagination Controls */}
             <nav
-              aria-label="Policy pagination"
+              aria-label={t('policies.paginationLabel')}
               className="tw:flex tw:items-center tw:justify-between tw:gap-2 tw:pt-2 tw:text-xs tw:text-slate-500"
             >
               <button
@@ -719,10 +716,10 @@ export function CustomerPolicies({
                 disabled={page <= 1}
                 onClick={() => filter(page - 1)}
               >
-                Previous
+                {t('common.previous')}
               </button>
               <span className="tw:font-medium">
-                Page {page} of {Math.max(1, Math.ceil(state.data.total / state.data.pageSize))}
+                {t('common.pageOf', { page, total: Math.max(1, Math.ceil(state.data.total / state.data.pageSize)) })}
               </span>
               <button
                 type="button"
@@ -730,7 +727,7 @@ export function CustomerPolicies({
                 disabled={page * state.data.pageSize >= state.data.total}
                 onClick={() => filter(page + 1)}
               >
-                Next
+                {t('common.next')}
               </button>
             </nav>
           </>

@@ -56,7 +56,7 @@ for (const role of ['CUSTOMER', 'STAFF']) {
     await refresh(page); await failed(region);
     await expect(rows).toHaveCount(650);
     expect(state.afterCount).toBe(13); expect(state.requests[0]).toBe('50');
-    await expect(region.locator('[data-message-id="message-1"]')).toContainText('Đã xem');
+    await expect(region.locator('[data-message-id="message-1"]')).toContainText('Seen');
     expect(Math.abs((await anchor.boundingBox()).y - top)).toBeLessThan(5);
     const retryStart = state.requests.length; state.afterCount = 0;
     // Keep the scroll check independent of Playwright scrolling to the error control.

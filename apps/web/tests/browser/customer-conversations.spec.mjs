@@ -178,12 +178,12 @@ test('Customer shows looking up and composing on the running message while anoth
   const { state, first, second, row, setTurn, invalidate, questions } = await queueTwoTurns(page);
   setTurn(first, { status: 'RUNNING', progressStage: 'LOOKING_UP' });
   invalidate();
-  await expect(row(first).getByText('AI đang tra cứu')).toBeVisible();
-  await expect(row(second).getByText('AI đang chờ xử lý')).toBeVisible();
+  await expect(row(first).getByText('AI is looking up information')).toBeVisible();
+  await expect(row(second).getByText('AI is waiting to respond')).toBeVisible();
   state.turnReads.length = 0;
   setTurn(first, { progressStage: 'COMPOSING' });
-  await expect(row(first).getByText('AI đang tổng hợp phản hồi')).toBeVisible({ timeout: 10000 });
-  await expect(row(second).getByText('AI đang chờ xử lý')).toBeVisible();
+  await expect(row(first).getByText('AI is composing a reply')).toBeVisible({ timeout: 10000 });
+  await expect(row(second).getByText('AI is waiting to respond')).toBeVisible();
   expect(state.turnReads.some(ids => ids.includes(first.id) && ids.includes(second.id))).toBe(true);
   expect(state.sent).toEqual(questions);
 });
@@ -192,13 +192,13 @@ test('Customer keeps a failure on its own message after reconnect, a later answe
   const { state, transcript, first, second, row, setTurn, invalidate, questions } = await queueTwoTurns(page);
   setTurn(first, { status: 'RUNNING', progressStage: 'LOOKING_UP' });
   invalidate();
-  await expect(row(first).getByText('AI đang tra cứu')).toBeVisible();
+  await expect(row(first).getByText('AI is looking up information')).toBeVisible();
   const previousSockets = state.sockets.length;
   await state.sockets.at(-1).close({ code: 1012 });
   setTurn(first, { status: 'FAILED', progressStage: undefined, outcome: { code: 'MODEL_ERROR' } });
   await expect.poll(() => state.sockets.length).toBeGreaterThan(previousSockets);
   state.sockets.at(-1).send(JSON.stringify({ type: 'ready' }));
-  const firstFailure = row(first).getByRole('alert').filter({ hasText: 'Bạn có thể gửi lại câu hỏi.' });
+  const firstFailure = row(first).getByRole('alert').filter({ hasText: 'You can send your question again.' });
   await expect(firstFailure).toBeVisible();
   await expect(row(second).getByRole('alert')).toHaveCount(0);
 
@@ -213,7 +213,7 @@ test('Customer keeps a failure on its own message after reconnect, a later answe
   await expect(firstFailure).toHaveCount(1);
   await expect(transcript.getByText('Synthetic committed second answer')).toHaveCount(1);
   await expect(transcript.getByRole('button', { name: 'Review and confirm', exact: true })).toHaveCount(1);
-  await expect(row(second).getByRole('status').filter({ hasText: /AI đang/ })).toHaveCount(0);
+  await expect(row(second).getByRole('status').filter({ hasText: /AI is / })).toHaveCount(0);
   expect(state.sent).toEqual(questions);
 });
 
@@ -231,10 +231,10 @@ test('Customer late send receipt keeps the run state already loaded by realtime'
     const [message] = state.messages;
     state.turns.set(message.id, { ...state.turns.get(message.id), status: 'RUNNING', progressStage: 'LOOKING_UP' });
     state.sockets.at(-1).send(JSON.stringify({ type: 'chat-invalidated', eventId: randomUUID(), conversationId: state.conversationId }));
-    await expect(transcript.getByText('AI đang tra cứu')).toBeVisible();
+    await expect(transcript.getByText('AI is looking up information')).toBeVisible();
     acknowledge();
     await expect(page.getByText('Sending / checking result…')).toHaveCount(0);
-    await expect(transcript.getByText('AI đang tra cứu')).toHaveCount(1);
+    await expect(transcript.getByText('AI is looking up information')).toHaveCount(1);
     await expect(transcript.getByText('Synthetic delayed acknowledgement')).toHaveCount(1);
     expect(state.sent).toEqual(['Synthetic delayed acknowledgement']);
   } finally {
@@ -245,10 +245,10 @@ test('Customer late send receipt keeps the run state already loaded by realtime'
 test('AI chat shows reply dots and replaces them with a failure status without a realtime event', async ({ page }) => {
   const state = await setup(page, { aiReplyStatus: 'RUNNING' });
   const transcript = page.getByRole('region', { name: 'Conversation messages', exact: true });
-  await expect(transcript.getByText('AI đang chuẩn bị phản hồi', { exact: true })).toHaveCount(1);
+  await expect(transcript.getByText('AI is preparing a reply', { exact: true })).toHaveCount(1);
   state.aiReplyStatus = 'FAILED';
-  await expect(transcript.getByText('AI chưa thể trả lời tin nhắn này. Bạn có thể gửi lại câu hỏi.')).toBeVisible();
-  await expect(transcript.getByText('AI đang chuẩn bị phản hồi')).toHaveCount(0);
+  await expect(transcript.getByText('AI could not answer this message. You can send your question again.')).toBeVisible();
+  await expect(transcript.getByText('AI is preparing a reply')).toHaveCount(0);
 });
 test('handoff cancel/Escape restores focus and never records consent', async ({ page }) => {
   const state = await setup(page); const open = page.getByRole('button', { name: 'Request Staff support', exact: true });
@@ -301,12 +301,12 @@ test('live refreshes on active customer chat never duplicate the transcript regi
   await expect(page.getByRole('form', { name: 'Message composer' })).toHaveCount(1);
 });
 
-test('AI chat shows Vietnamese usage notice above composer and hides it after the first message', async ({ page }) => {
+test('AI chat shows English usage notice above composer by default and hides it after the first message', async ({ page }) => {
   await setup(page, { agentFixture: true });
   const notice = page.getByRole('note');
   await expect(notice).toHaveCount(1);
-  await expect(notice).toContainText('AI có thể mắc sai sót');
-  await expect(notice).toContainText('hỏi tư vấn viên');
+  await expect(notice).toContainText('AI can make mistakes');
+  await expect(notice).toContainText('support specialist');
   const input = page.getByRole('textbox', { name: 'Message', exact: true });
   await input.fill('Synthetic first AI question');
   await page.getByRole('button', { name: 'Send', exact: true }).click();

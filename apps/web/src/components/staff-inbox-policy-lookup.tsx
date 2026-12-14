@@ -4,36 +4,35 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { customerPolicies, policyDate, policyMoney, type Policy, type PolicyList } from '@/lib/policy-api';
 import { useAuthorizedRead } from './use-authorized-read';
+import { useLanguage } from './language-provider';
+import { formatPaymentFrequency, formatPolicyStatus } from '@/lib/i18n';
 
 interface StaffInboxPolicyLookupProps {
   customerId: string;
   customerName?: string;
 }
 
-const statusConfig: Record<Policy['status'], { label: string; badgeClass: string; dotClass: string }> = {
+const statusStyles: Record<Policy['status'], { badgeClass: string; dotClass: string }> = {
   ACTIVE: {
-    label: 'Active',
     badgeClass: 'tw:bg-emerald-50 tw:text-emerald-700 tw:border-emerald-200/60',
     dotClass: 'tw:bg-emerald-500',
   },
   PENDING: {
-    label: 'Pending',
     badgeClass: 'tw:bg-amber-50 tw:text-amber-700 tw:border-amber-200/60',
     dotClass: 'tw:bg-amber-500',
   },
   LAPSED: {
-    label: 'Lapsed',
     badgeClass: 'tw:bg-rose-50 tw:text-rose-700 tw:border-rose-200/60',
     dotClass: 'tw:bg-rose-500',
   },
   MATURED: {
-    label: 'Matured',
     badgeClass: 'tw:bg-blue-50 tw:text-blue-700 tw:border-blue-200/60',
     dotClass: 'tw:bg-blue-500',
   },
 };
 
 export function StaffInboxPolicyLookup({ customerId }: StaffInboxPolicyLookupProps) {
+  const { locale, t } = useLanguage();
   const [search, setSearch] = useState('');
 
   // Fetch policies for the currently active customer (page 1, up to 10 items)
@@ -57,11 +56,11 @@ export function StaffInboxPolicyLookup({ customerId }: StaffInboxPolicyLookupPro
   }, [policies, search]);
 
   return (
-    <div className="tw:space-y-4" aria-label="Customer policy lookup">
+    <div className="tw:space-y-4" aria-label={t('inboxLookup.regionLabel')}>
       {/* Search Input Bar */}
       <div className="tw:relative">
         <label htmlFor="inbox-policy-lookup-search" className="tw:sr-only">
-          Search customer policies
+          {t('inboxLookup.searchLabel')}
         </label>
         <svg
           aria-hidden="true"
@@ -81,14 +80,14 @@ export function StaffInboxPolicyLookup({ customerId }: StaffInboxPolicyLookupPro
           type="search"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Search by policy number, product name…"
+          placeholder={t('inboxLookup.searchPlaceholder')}
           className="tw:w-full tw:rounded-xl tw:border tw:border-slate-200 tw:bg-white tw:py-2 tw:pl-9 tw:pr-8 tw:text-xs tw:text-slate-900 tw:placeholder:text-slate-400 tw:shadow-2xs tw:transition-all tw:focus:border-blue-500 tw:focus:outline-hidden tw:focus:ring-2 tw:focus:ring-blue-100"
         />
         {search && (
           <button
             type="button"
             onClick={() => setSearch('')}
-            aria-label="Clear input"
+            aria-label={t('common.clearInput')}
             className="tw:absolute tw:right-2.5 tw:top-1/2 tw:-translate-y-1/2 tw:cursor-pointer tw:text-slate-400 tw:hover:text-slate-600"
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -102,7 +101,7 @@ export function StaffInboxPolicyLookup({ customerId }: StaffInboxPolicyLookupPro
       {/* Header with counter */}
       <div className="tw:flex tw:items-center tw:justify-between tw:px-1">
         <span className="tw:text-[10px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400">
-          INSURANCE POLICIES
+          {t('inboxLookup.heading')}
         </span>
         {state.data && (
           <span className="tw:rounded-full tw:bg-slate-100 tw:px-2 tw:py-0.5 tw:text-[10px] tw:font-semibold tw:text-slate-600">
@@ -116,7 +115,7 @@ export function StaffInboxPolicyLookup({ customerId }: StaffInboxPolicyLookupPro
         <div role="status" className="tw:space-y-3 tw:animate-pulse">
           <div className="tw:h-28 tw:rounded-2xl tw:bg-slate-100 tw:border tw:border-slate-200/60" />
           <div className="tw:h-28 tw:rounded-2xl tw:bg-slate-100 tw:border tw:border-slate-200/60" />
-          <span className="tw:sr-only">Loading policy list…</span>
+          <span className="tw:sr-only">{t('inboxLookup.loading')}</span>
         </div>
       )}
 
@@ -131,7 +130,7 @@ export function StaffInboxPolicyLookup({ customerId }: StaffInboxPolicyLookupPro
             onClick={state.retry}
             className="tw:inline-flex tw:items-center tw:gap-1.5 tw:rounded-xl tw:border tw:border-red-200 tw:bg-white tw:px-3 tw:py-1.5 tw:text-xs tw:font-semibold tw:text-red-700 tw:shadow-2xs tw:hover:bg-red-50 tw:transition-colors tw:cursor-pointer"
           >
-            Try again
+            {t('common.tryAgain')}
           </button>
         </div>
       )}
@@ -146,10 +145,10 @@ export function StaffInboxPolicyLookup({ customerId }: StaffInboxPolicyLookupPro
             </svg>
           </div>
           <p className="tw:text-xs tw:font-semibold tw:text-slate-700 tw:mb-1">
-            No policies found
+            {t('inboxLookup.noPoliciesTitle')}
           </p>
           <p className="tw:text-[11px] tw:text-slate-500 tw:leading-relaxed">
-            This customer has no active insurance policies registered in the system.
+            {t('inboxLookup.noPoliciesDesc')}
           </p>
         </div>
       )}
@@ -158,17 +157,17 @@ export function StaffInboxPolicyLookup({ customerId }: StaffInboxPolicyLookupPro
       {!state.loading && !state.error && policies.length > 0 && filtered.length === 0 && (
         <div className="tw:rounded-2xl tw:border tw:border-slate-200/80 tw:bg-white tw:p-5 tw:text-center tw:shadow-2xs">
           <p className="tw:text-xs tw:font-semibold tw:text-slate-700 tw:mb-1">
-            No matching policies
+            {t('inboxLookup.noMatchTitle')}
           </p>
           <p className="tw:text-[11px] tw:text-slate-500 tw:leading-relaxed tw:mb-2.5">
-            No policies matched &ldquo;{search}&rdquo;.
+            {t('inboxLookup.noMatchDesc', { query: search })}
           </p>
           <button
             type="button"
             onClick={() => setSearch('')}
             className="tw:text-xs tw:font-semibold tw:text-blue-600 tw:hover:underline tw:cursor-pointer"
           >
-            Clear search filter
+            {t('inboxLookup.clearFilter')}
           </button>
         </div>
       )}
@@ -177,8 +176,7 @@ export function StaffInboxPolicyLookup({ customerId }: StaffInboxPolicyLookupPro
       {!state.loading && !state.error && filtered.length > 0 && (
         <div className="tw:space-y-3">
           {filtered.map(policy => {
-            const config = statusConfig[policy.status] ?? {
-              label: policy.status,
+            const style = statusStyles[policy.status] ?? {
               badgeClass: 'tw:bg-slate-100 tw:text-slate-700 tw:border-slate-200',
               dotClass: 'tw:bg-slate-400',
             };
@@ -186,7 +184,7 @@ export function StaffInboxPolicyLookup({ customerId }: StaffInboxPolicyLookupPro
             return (
               <article
                 key={policy.id}
-                aria-label={`Policy ${policy.policyNumber}`}
+                aria-label={t('inboxLookup.policyAria', { number: policy.policyNumber })}
                 className="tw:rounded-2xl tw:border tw:border-slate-200/80 tw:bg-white tw:p-4 tw:shadow-2xs tw:transition-all tw:hover:border-slate-300"
               >
                 {/* Header: Policy Number & Status Badge */}
@@ -195,10 +193,10 @@ export function StaffInboxPolicyLookup({ customerId }: StaffInboxPolicyLookupPro
                     #{policy.policyNumber}
                   </span>
                   <span
-                    className={`tw:inline-flex tw:items-center tw:gap-1.5 tw:rounded-full tw:border tw:px-2 tw:py-0.5 tw:text-[10px] tw:font-semibold ${config.badgeClass}`}
+                    className={`tw:inline-flex tw:items-center tw:gap-1.5 tw:rounded-full tw:border tw:px-2 tw:py-0.5 tw:text-[10px] tw:font-semibold ${style.badgeClass}`}
                   >
-                    <span className={`tw:h-1.5 tw:w-1.5 tw:rounded-full ${config.dotClass}`} />
-                    {config.label}
+                    <span className={`tw:h-1.5 tw:w-1.5 tw:rounded-full ${style.dotClass}`} />
+                    {formatPolicyStatus(policy.status, t)}
                   </span>
                 </div>
 
@@ -210,27 +208,27 @@ export function StaffInboxPolicyLookup({ customerId }: StaffInboxPolicyLookupPro
                 {/* Key Policy Parameters */}
                 <dl className="tw:grid tw:grid-cols-2 tw:gap-2.5 tw:border-t tw:border-slate-100 tw:pt-2.5 tw:mb-3 tw:text-[11px]">
                   <div>
-                    <dt className="tw:text-slate-400 tw:mb-0.5">Sum assured</dt>
+                    <dt className="tw:text-slate-400 tw:mb-0.5">{t('policies.sumAssured')}</dt>
                     <dd className="tw:font-bold tw:text-slate-800 tw:m-0">
-                      {policyMoney(policy.sumAssured, policy.currency)}
+                      {policyMoney(policy.sumAssured, policy.currency, locale)}
                     </dd>
                   </div>
                   <div>
-                    <dt className="tw:text-slate-400 tw:mb-0.5">Periodic premium</dt>
+                    <dt className="tw:text-slate-400 tw:mb-0.5">{t('policies.periodicPremium')}</dt>
                     <dd className="tw:font-bold tw:text-slate-800 tw:m-0">
-                      {policyMoney(policy.premiumAmount, policy.currency)}
+                      {policyMoney(policy.premiumAmount, policy.currency, locale)}
                       {policy.paymentFrequency && (
                         <span className="tw:text-[10px] tw:font-normal tw:text-slate-500 tw:block">
-                          {policy.paymentFrequency.toLowerCase().replaceAll('_', ' ')}
+                          {formatPaymentFrequency(policy.paymentFrequency, t)}
                         </span>
                       )}
                     </dd>
                   </div>
                   {policy.effectiveDate && (
                     <div className="tw:col-span-2">
-                      <dt className="tw:text-slate-400 tw:mb-0.5">Effective date</dt>
+                      <dt className="tw:text-slate-400 tw:mb-0.5">{t('policies.effectiveDate')}</dt>
                       <dd className="tw:text-slate-700 tw:font-medium tw:m-0">
-                        {policyDate(policy.effectiveDate)}
+                        {policyDate(policy.effectiveDate, locale)}
                       </dd>
                     </div>
                   )}
@@ -242,10 +240,10 @@ export function StaffInboxPolicyLookup({ customerId }: StaffInboxPolicyLookupPro
                     href={`/staff/policies/${policy.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    title="Open policy dossier in new tab"
+                    title={t('inboxLookup.openNewTabTitle')}
                     className="tw:w-full tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border tw:border-blue-200/80 tw:bg-blue-50/80 tw:py-2.5 tw:px-3 tw:text-xs tw:font-semibold tw:text-blue-700 tw:hover:bg-blue-600 tw:hover:text-white tw:transition-all tw:no-underline"
                   >
-                    <span>Open in new tab</span>
+                    <span>{t('inboxLookup.openNewTab')}</span>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                       <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
                       <polyline points="15 3 21 3 21 9" />
@@ -267,7 +265,7 @@ export function StaffInboxPolicyLookup({ customerId }: StaffInboxPolicyLookupPro
           rel="noopener noreferrer"
           className="tw:inline-flex tw:items-center tw:gap-1 tw:text-[11px] tw:font-medium tw:text-slate-500 tw:hover:text-blue-600 tw:transition-colors tw:no-underline"
         >
-          <span>Browse all policies</span>
+          <span>{t('inboxLookup.browseAll')}</span>
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
             <polyline points="15 3 21 3 21 9" />

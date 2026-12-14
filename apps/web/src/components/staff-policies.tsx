@@ -7,24 +7,27 @@ import { customerPolicies, policyDetail, policyDocuments, policyMoney, policyDat
 import { documentAccess, type PolicyDocument } from '@/lib/policy-api';
 import { SignedPdfPreview } from './signed-pdf-preview';
 import { useAuthorizedRead as usePolicyRead } from './use-authorized-read';
+import { useLanguage } from './language-provider';
+import { formatDocumentKind, formatPaymentFrequency, formatPolicyStatus } from '@/lib/i18n';
 export { useAuthorizedRead as usePolicyRead } from './use-authorized-read';
 
 const button = 'tw:inline-flex tw:items-center tw:rounded-lg tw:border tw:border-solid tw:border-slate-300 tw:bg-white tw:px-3 tw:py-2 tw:text-xs tw:text-blue-700 tw:hover:bg-blue-50 tw:focus-visible:outline-2 tw:focus-visible:outline-offset-2 tw:focus-visible:outline-blue-600 tw:disabled:opacity-50 tw:disabled:cursor-default';
 const box = 'tw:rounded-xl tw:border tw:border-solid tw:border-slate-200 tw:bg-white tw:p-5';
-const labels: Record<Policy['status'], string> = { ACTIVE: 'Active', LAPSED: 'Lapsed', MATURED: 'Matured', PENDING: 'Pending' };
-const kinds = { POLICY: 'Policy', POLICY_DRAFT: 'Draft policy', TERMS: 'Terms and conditions', PRODUCT_GUIDE: 'Product guide', ENDORSEMENT: 'Endorsement' };
 
 function ReadState({ loading, refreshing, error, retry }: { loading: boolean; refreshing?: boolean; error?: string; retry: () => void }) {
-  if (loading) return <p role="status" className="tw:p-5 tw:text-sm tw:text-slate-600">Loading…</p>;
-  if (error) return <div role="alert" className="tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:p-5 tw:text-sm tw:text-red-700"><p>{error}</p><button type="button" className={button} onClick={retry}>Try again</button></div>;
-  if (refreshing) return <span role="status" className="tw:sr-only">Updating information…</span>;
+  const { t } = useLanguage();
+  if (loading) return <p role="status" className="tw:p-5 tw:text-sm tw:text-slate-600">{t('common.loading')}</p>;
+  if (error) return <div role="alert" className="tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:p-5 tw:text-sm tw:text-red-700"><p>{error}</p><button type="button" className={button} onClick={retry}>{t('common.tryAgain')}</button></div>;
+  if (refreshing) return <span role="status" className="tw:sr-only">{t('common.updating')}</span>;
   return null;
 }
 export function PolicyStatus({ status }: { status: Policy['status'] }) {
-  return <span className={`tw:inline-block tw:rounded-md tw:px-2 tw:py-1 tw:text-xs ${status === 'ACTIVE' ? 'tw:bg-emerald-50 tw:text-emerald-800' : status === 'PENDING' ? 'tw:bg-amber-50 tw:text-amber-800' : 'tw:bg-slate-100 tw:text-slate-700'}`}>{labels[status]}</span>;
+  const { t } = useLanguage();
+  return <span className={`tw:inline-block tw:rounded-md tw:px-2 tw:py-1 tw:text-xs ${status === 'ACTIVE' ? 'tw:bg-emerald-50 tw:text-emerald-800' : status === 'PENDING' ? 'tw:bg-amber-50 tw:text-amber-800' : 'tw:bg-slate-100 tw:text-slate-700'}`}>{formatPolicyStatus(status, t)}</span>;
 }
 
 export function StaffCustomerPolicies({ customerId }: { customerId: string }) {
+  const { locale, t } = useLanguage();
   const search = useSearchParams();
   const pathname = usePathname();
   const raw = search.get('policyPage') ?? '1';
@@ -40,56 +43,64 @@ export function StaffCustomerPolicies({ customerId }: { customerId: string }) {
       sessionStorage.setItem(`staff-policy-return:${policyId}`, `${pathname}${search.size ? '?' + search.toString() : ''}`);
     } catch { /* Navigation still works when browser storage is disabled. */ }
   }
-  return <section className={`${box} tw:min-w-0`} aria-label="Insurance policies">
-    <div className="tw:mb-5 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2"><h2 className="tw:text-base tw:font-semibold">Insurance policies</h2>{state.data && <span className="tw:text-xs tw:text-slate-600">{state.data.total} policies</span>}</div>
+  return <section className={`${box} tw:min-w-0`} aria-label={t('policies.sectionLabel')}>
+    <div className="tw:mb-5 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-2"><h2 className="tw:text-base tw:font-semibold">{t('policies.sectionLabel')}</h2>{state.data && <span className="tw:text-xs tw:text-slate-600">{t('policies.totalPolicies', { count: state.data.total })}</span>}</div>
     <ReadState {...state} />
-    {state.data && <><div className="tw:overflow-x-auto"><table className="tw:w-full tw:border-collapse tw:text-left tw:text-xs tw:[&_th]:bg-slate-50 tw:[&_th]:p-3 tw:[&_th]:font-medium tw:[&_th]:text-slate-600 tw:[&_td]:border-0 tw:[&_td]:border-t tw:[&_td]:border-solid tw:[&_td]:border-slate-200 tw:[&_td]:p-3"><caption className="tw:sr-only">Policies assigned to this customer</caption><thead><tr><th scope="col">Policy / Plan</th><th scope="col">Status</th><th scope="col">Premium</th><th scope="col">Next due date</th></tr></thead><tbody>{state.data.items.map(policy => <tr key={policy.id}><td><Link className="tw:font-medium tw:text-blue-700 tw:hover:underline" href={`/staff/policies/${policy.id}`} onClick={() => rememberCustomer(policy.id)}>{policy.policyNumber}</Link><p className="tw:mt-1 tw:min-w-36 tw:text-slate-600">{policy.product.name}</p></td><td><PolicyStatus status={policy.status} /></td><td className="tw:tabular-nums">{policyMoney(policy.premiumAmount, policy.currency)}<p className="tw:mt-1 tw:text-slate-600">{policy.paymentFrequency?.toLowerCase().replaceAll('_', ' ') ?? 'Frequency not provided'}</p></td><td className="tw:whitespace-nowrap">{policyDate(policy.nextDueDate)}</td></tr>)}</tbody></table></div>
-      {!state.data.items.length && <p className="tw:py-8 tw:text-center tw:text-sm tw:text-slate-600">{state.data.total ? 'No policies on this page.' : 'This customer has no insurance policies.'}</p>}
-      <nav aria-label="Policy pagination" className="tw:mt-5 tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-3 tw:text-xs tw:text-slate-600"><button type="button" className={button} disabled={page <= 1} onClick={() => changePage(page - 1)}>Previous</button><span>Page {page} of {Math.max(1, Math.ceil(state.data.total / state.data.pageSize))}</span><button type="button" className={button} disabled={page * state.data.pageSize >= state.data.total} onClick={() => changePage(page + 1)}>Next</button></nav></>}
+    {state.data && <><div className="tw:overflow-x-auto"><table className="tw:w-full tw:border-collapse tw:text-left tw:text-xs tw:[&_th]:bg-slate-50 tw:[&_th]:p-3 tw:[&_th]:font-medium tw:[&_th]:text-slate-600 tw:[&_td]:border-0 tw:[&_td]:border-t tw:[&_td]:border-solid tw:[&_td]:border-slate-200 tw:[&_td]:p-3"><caption className="tw:sr-only">{t('policies.tableCaption')}</caption><thead><tr><th scope="col">{t('policies.colPolicyPlan')}</th><th scope="col">{t('common.status')}</th><th scope="col">{t('policies.premium')}</th><th scope="col">{t('policies.nextDueDate')}</th></tr></thead><tbody>{state.data.items.map(policy => <tr key={policy.id}><td><Link className="tw:font-medium tw:text-blue-700 tw:hover:underline" href={`/staff/policies/${policy.id}`} onClick={() => rememberCustomer(policy.id)}>{policy.policyNumber}</Link><p className="tw:mt-1 tw:min-w-36 tw:text-slate-600">{policy.product.name}</p></td><td><PolicyStatus status={policy.status} /></td><td className="tw:tabular-nums">{policyMoney(policy.premiumAmount, policy.currency, locale)}<p className="tw:mt-1 tw:text-slate-600">{policy.paymentFrequency ? formatPaymentFrequency(policy.paymentFrequency, t) : t('policies.frequencyNotProvided')}</p></td><td className="tw:whitespace-nowrap">{policyDate(policy.nextDueDate, locale)}</td></tr>)}</tbody></table></div>
+      {!state.data.items.length && <p className="tw:py-8 tw:text-center tw:text-sm tw:text-slate-600">{state.data.total ? t('policies.emptyPage') : t('policies.emptyStaffCustomer')}</p>}
+      <nav aria-label={t('policies.paginationLabel')} className="tw:mt-5 tw:flex tw:flex-wrap tw:items-center tw:justify-end tw:gap-3 tw:text-xs tw:text-slate-600"><button type="button" className={button} disabled={page <= 1} onClick={() => changePage(page - 1)}>{t('common.previous')}</button><span>{t('common.pageOf', { page, total: Math.max(1, Math.ceil(state.data.total / state.data.pageSize)) })}</span><button type="button" className={button} disabled={page * state.data.pageSize >= state.data.total} onClick={() => changePage(page + 1)}>{t('common.next')}</button></nav></>}
   </section>;
 }
 
 function Fields({ items }: { items: [string, ReactNode][] }) {
-  return <dl className="tw:grid tw:grid-cols-1 tw:gap-x-10 tw:gap-y-5 tw:sm:grid-cols-2 tw:lg:grid-cols-3">{items.map(([label, value]) => <div key={label}><dt className="tw:mb-1 tw:text-xs tw:leading-5 tw:text-slate-600">{label}</dt><dd className="tw:m-0 tw:wrap-anywhere tw:text-sm tw:leading-6 tw:tabular-nums">{value ?? 'Not provided'}</dd></div>)}</dl>;
+  const { t } = useLanguage();
+  return <dl className="tw:grid tw:grid-cols-1 tw:gap-x-10 tw:gap-y-5 tw:sm:grid-cols-2 tw:lg:grid-cols-3">{items.map(([label, value]) => <div key={label}><dt className="tw:mb-1 tw:text-xs tw:leading-5 tw:text-slate-600">{label}</dt><dd className="tw:m-0 tw:wrap-anywhere tw:text-sm tw:leading-6 tw:tabular-nums">{value ?? t('common.notProvided')}</dd></div>)}</dl>;
 }
 
 function BenefitAmount({ amount, currency, unit }: { amount: string | null; currency: string | null; unit: string | null }) {
+  const { locale } = useLanguage();
   let period = unit?.trim() ?? '';
   if (currency && (period === currency || period.startsWith(currency + '/'))) period = period.slice(currency.length).replace(/^\/\s*/, '');
-  return <>{policyMoney(amount, currency)}{amount !== null && period ? ` / ${period}` : ''}</>;
+  return <>{policyMoney(amount, currency, locale)}{amount !== null && period ? ` / ${period}` : ''}</>;
 }
 
 function PolicyInformation({ policy }: { policy: PolicyDetail }) {
+  const { locale, t } = useLanguage();
   const snapshot = policy.benefitsSnapshot;
   const [open, setOpen] = useState(false);
   return <details open={open} className="tw:group tw:rounded-xl tw:border tw:border-solid tw:border-slate-200 tw:bg-white">
-    <summary onClick={event => { event.preventDefault(); setOpen(value => !value); }} className="tw:flex tw:cursor-pointer tw:list-none tw:items-center tw:justify-between tw:gap-4 tw:rounded-xl tw:px-5 tw:py-4 tw:focus-visible:outline-2 tw:focus-visible:outline-offset-2 tw:focus-visible:outline-blue-600 tw:[&::-webkit-details-marker]:hidden"><span><span className="tw:block tw:text-sm tw:font-semibold">Policy information</span><span className="tw:mt-1 tw:block tw:text-xs tw:leading-5 tw:text-slate-600">Customer, payments and coverage at a glance</span></span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="tw:shrink-0 tw:text-slate-500 tw:group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg></summary>
+    <summary onClick={event => { event.preventDefault(); setOpen(value => !value); }} className="tw:flex tw:cursor-pointer tw:list-none tw:items-center tw:justify-between tw:gap-4 tw:rounded-xl tw:px-5 tw:py-4 tw:focus-visible:outline-2 tw:focus-visible:outline-offset-2 tw:focus-visible:outline-blue-600 tw:[&::-webkit-details-marker]:hidden"><span><span className="tw:block tw:text-sm tw:font-semibold">{t('policies.informationTitle')}</span><span className="tw:mt-1 tw:block tw:text-xs tw:leading-5 tw:text-slate-600">{t('policies.informationSubtitleStaff')}</span></span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="tw:shrink-0 tw:text-slate-500 tw:group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg></summary>
     <div className="tw:border-0 tw:border-t tw:border-solid tw:border-slate-200 tw:p-5 tw:sm:p-6"><Fields items={[
-      ['Customer', `${policy.customer.fullName} (${policy.customer.accountCode})`],
-      ['Premium', policyMoney(policy.premiumAmount, policy.currency)], ['Payment frequency', policy.paymentFrequency?.toLowerCase().replaceAll('_', ' ')],
-      ['Sum assured', policyMoney(policy.sumAssured, policy.currency)], ['Next due date', policyDate(policy.nextDueDate)],
-      ['Effective date', policyDate(policy.effectiveDate)], ['Expiry date', policyDate(policy.expiryDate)],
+      [t('policies.customer'), `${policy.customer.fullName} (${policy.customer.accountCode})`],
+      [t('policies.premium'), policyMoney(policy.premiumAmount, policy.currency, locale)],
+      [t('policies.paymentFrequency'), policy.paymentFrequency ? formatPaymentFrequency(policy.paymentFrequency, t) : null],
+      [t('policies.sumAssured'), policyMoney(policy.sumAssured, policy.currency, locale)],
+      [t('policies.nextDueDate'), policyDate(policy.nextDueDate, locale)],
+      [t('policies.effectiveDate'), policyDate(policy.effectiveDate, locale)],
+      [t('policies.expiryDate'), policyDate(policy.expiryDate, locale)],
       ...(snapshot ? [
-        ['Insurance term', snapshot.insuranceTermYears === null ? null : `${snapshot.insuranceTermYears} years`],
-        ['Premium term', snapshot.premiumTermYears === null ? null : `${snapshot.premiumTermYears} years`],
-        ['Annual premium', policyMoney(snapshot.annualPremium, snapshot.currency)],
+        [t('policies.insuranceTerm'), snapshot.insuranceTermYears === null ? null : t('policies.years', { count: snapshot.insuranceTermYears })],
+        [t('policies.premiumTerm'), snapshot.premiumTermYears === null ? null : t('policies.years', { count: snapshot.premiumTermYears })],
+        [t('policies.annualPremium'), policyMoney(snapshot.annualPremium, snapshot.currency, locale)],
       ] as [string, ReactNode][] : []),
     ]} />
-      <h3 className="tw:mb-1 tw:mt-7 tw:text-sm tw:font-semibold">Coverage and benefits</h3>
-      {snapshot?.benefits?.length ? <ul className="tw:m-0 tw:list-none tw:p-0">{snapshot.benefits.map((benefit, i) => <li key={`${benefit.code}:${i}`} className="tw:flex tw:flex-col tw:justify-between tw:gap-1 tw:border-0 tw:border-b tw:border-solid tw:border-slate-100 tw:py-3 tw:last:border-b-0 tw:sm:flex-row tw:sm:gap-6"><span className="tw:text-sm tw:leading-6 tw:text-slate-700">{benefit.name}</span><div className="tw:shrink-0 tw:text-sm tw:leading-6 tw:tabular-nums tw:sm:text-right"><BenefitAmount amount={benefit.amount} currency={snapshot.currency} unit={benefit.unit} />{benefit.maxDays !== null && <p className="tw:text-xs tw:text-slate-600">Maximum {benefit.maxDays} days</p>}</div></li>)}</ul> : <p className="tw:mt-3 tw:text-sm tw:text-slate-600">{policy.benefitsSnapshotStatus === 'INVALID' ? 'Coverage details are currently unavailable.' : 'No benefit details provided.'}</p>}
+      <h3 className="tw:mb-1 tw:mt-7 tw:text-sm tw:font-semibold">{t('policies.coverageAndBenefits')}</h3>
+      {snapshot?.benefits?.length ? <ul className="tw:m-0 tw:list-none tw:p-0">{snapshot.benefits.map((benefit, i) => <li key={`${benefit.code}:${i}`} className="tw:flex tw:flex-col tw:justify-between tw:gap-1 tw:border-0 tw:border-b tw:border-solid tw:border-slate-100 tw:py-3 tw:last:border-b-0 tw:sm:flex-row tw:sm:gap-6"><span className="tw:text-sm tw:leading-6 tw:text-slate-700">{benefit.name}</span><div className="tw:shrink-0 tw:text-sm tw:leading-6 tw:tabular-nums tw:sm:text-right"><BenefitAmount amount={benefit.amount} currency={snapshot.currency} unit={benefit.unit} />{benefit.maxDays !== null && <p className="tw:text-xs tw:text-slate-600">{t('policies.maxDays', { days: benefit.maxDays })}</p>}</div></li>)}</ul> : <p className="tw:mt-3 tw:text-sm tw:text-slate-600">{policy.benefitsSnapshotStatus === 'INVALID' ? t('policies.benefitsUnavailable') : t('policies.noBenefits')}</p>}
     </div>
   </details>;
 }
 
 function PdfPreview({ policyId, document, main = false, policyNumber, compact = false }: { policyId: string; document: PolicyDocument; main?: boolean; policyNumber: string; compact?: boolean }) {
+  const { t } = useLanguage();
   return <SignedPdfPreview resourceKey={`${policyId}:${document.documentId}:${document.versionId}`} document={document}
-    title={main ? document.kind === 'POLICY_DRAFT' ? 'Draft policy document' : 'Policy document' : document.title}
-    description={main ? 'Original PDF' : kinds[document.kind]} compact={compact}
+    title={main ? document.kind === 'POLICY_DRAFT' ? t('policies.draftDocumentTitle') : t('policies.documentTitle') : document.title}
+    description={main ? t('pdf.originalPdf') : formatDocumentKind(document.kind, t)} compact={compact}
     filename={`${policyNumber.replace(/[^a-zA-Z0-9._-]/g, '_')}-${document.kind.toLowerCase()}-v${document.versionNumber}.pdf`}
     access={(intent, signal) => documentAccess(policyId, document, intent, signal)} />;
 }
 
 function Documents({ policy, compact = false }: { policy: PolicyDetail; compact?: boolean }) {
+  const { t } = useLanguage();
   const state = usePolicyRead<PolicyDocuments>(policy.id, signal => policyDocuments(policy.id, signal));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const viewer = useRef<HTMLElement>(null);
@@ -103,23 +114,24 @@ function Documents({ policy, compact = false }: { policy: PolicyDetail; compact?
     viewer.current?.focus({ preventScroll: true });
   }
   return <>
-    <section ref={viewer} tabIndex={-1} aria-label="Policy PDF" aria-busy={state.loading || state.refreshing} className="tw:min-w-0 tw:scroll-mt-5 tw:overflow-hidden tw:rounded-xl tw:border tw:border-solid tw:border-slate-200 tw:bg-white tw:focus:outline-none">
+    <section ref={viewer} tabIndex={-1} aria-label={t('policies.pdfRegionLabel')} aria-busy={state.loading || state.refreshing} className="tw:min-w-0 tw:scroll-mt-5 tw:overflow-hidden tw:rounded-xl tw:border tw:border-solid tw:border-slate-200 tw:bg-white tw:focus:outline-none">
       <ReadState {...state} />
       {state.data && <>
-        {selectedAttachment && <div className="tw:border-0 tw:border-b tw:border-solid tw:border-slate-200 tw:bg-slate-50 tw:px-5 tw:py-3"><button type="button" className="tw:cursor-pointer tw:text-xs tw:text-blue-700 tw:hover:underline" onClick={() => showDocument(null)}>{main ? 'Back to main policy' : 'Back to policy document'}</button></div>}
-        {selectedId && !selectedAttachment && <p role="status" className="tw:px-5 tw:py-3 tw:text-xs tw:text-amber-800">The selected document has changed or is no longer available. Showing the current policy document when available.</p>}
-        {selected ? <PdfPreview key={`${policy.id}:${selected.documentId}:${selected.versionId}`} policyId={policy.id} policyNumber={policy.policyNumber} document={selected} main={!selectedAttachment} compact={compact} /> : <div className="tw:px-5 tw:py-16 tw:text-center"><h2 className="tw:mb-2 tw:text-base tw:font-semibold">{state.data.mainDocumentStatus === 'UNAVAILABLE' ? 'Policy PDF unavailable' : 'Policy PDF not provided'}</h2><p className="tw:mx-auto tw:max-w-md tw:text-sm tw:leading-6 tw:text-slate-600">{state.data.mainDocumentStatus === 'UNAVAILABLE' ? 'The main policy document cannot be accessed right now.' : 'The main contract PDF has not been provided for this policy.'}</p></div>}
+        {selectedAttachment && <div className="tw:border-0 tw:border-b tw:border-solid tw:border-slate-200 tw:bg-slate-50 tw:px-5 tw:py-3"><button type="button" className="tw:cursor-pointer tw:text-xs tw:text-blue-700 tw:hover:underline" onClick={() => showDocument(null)}>{main ? t('policies.backToMainPolicy') : t('policies.backToPolicyDocument')}</button></div>}
+        {selectedId && !selectedAttachment && <p role="status" className="tw:px-5 tw:py-3 tw:text-xs tw:text-amber-800">{t('policies.selectedDocChanged')}</p>}
+        {selected ? <PdfPreview key={`${policy.id}:${selected.documentId}:${selected.versionId}`} policyId={policy.id} policyNumber={policy.policyNumber} document={selected} main={!selectedAttachment} compact={compact} /> : <div className="tw:px-5 tw:py-16 tw:text-center"><h2 className="tw:mb-2 tw:text-base tw:font-semibold">{state.data.mainDocumentStatus === 'UNAVAILABLE' ? t('policies.pdfUnavailableTitle') : t('policies.pdfNotProvidedTitle')}</h2><p className="tw:mx-auto tw:max-w-md tw:text-sm tw:leading-6 tw:text-slate-600">{state.data.mainDocumentStatus === 'UNAVAILABLE' ? t('policies.pdfUnavailableStaffDesc') : t('policies.pdfNotProvidedDesc')}</p></div>}
       </>}
     </section>
     <PolicyInformation policy={policy} />
-    {state.data && (attachments.length > 0 || state.data.availability === 'PARTIAL' || state.data.availability === 'UNAVAILABLE') && <section aria-labelledby="supporting-documents-heading" className="tw:min-w-0"><h2 id="supporting-documents-heading" className="tw:mb-1 tw:text-sm tw:font-semibold">Supporting documents</h2><p className="tw:mb-4 tw:text-xs tw:leading-5 tw:text-slate-600">Terms and endorsements linked to this policy.</p>
-      {attachments.length > 0 && <ul className="tw:m-0 tw:list-none tw:rounded-xl tw:border tw:border-solid tw:border-slate-200 tw:bg-white tw:p-0">{attachments.map(doc => <li key={doc.versionId} className="tw:flex tw:items-center tw:justify-between tw:gap-4 tw:border-0 tw:border-b tw:border-solid tw:border-slate-200 tw:px-5 tw:py-4 tw:last:border-b-0"><div className="tw:min-w-0"><h3 className="tw:wrap-anywhere tw:text-sm tw:font-medium tw:leading-6">{doc.title}</h3><p className="tw:text-xs tw:leading-5 tw:text-slate-600">{kinds[doc.kind]} · Version {doc.versionNumber}</p></div><button type="button" className={`${button} tw:shrink-0`} aria-label={`View ${doc.title}`} onClick={() => showDocument(doc.versionId)}>View PDF</button></li>)}</ul>}
-      {['PARTIAL', 'UNAVAILABLE'].includes(state.data.availability) && <p role="status" className="tw:mt-3 tw:text-xs tw:leading-5 tw:text-amber-800">Some linked documents are currently unavailable.</p>}
+    {state.data && (attachments.length > 0 || state.data.availability === 'PARTIAL' || state.data.availability === 'UNAVAILABLE') && <section aria-labelledby="supporting-documents-heading" className="tw:min-w-0"><h2 id="supporting-documents-heading" className="tw:mb-1 tw:text-sm tw:font-semibold">{t('policies.supportingDocsTitle')}</h2><p className="tw:mb-4 tw:text-xs tw:leading-5 tw:text-slate-600">{t('policies.supportingDocsDescStaff')}</p>
+      {attachments.length > 0 && <ul className="tw:m-0 tw:list-none tw:rounded-xl tw:border tw:border-solid tw:border-slate-200 tw:bg-white tw:p-0">{attachments.map(doc => <li key={doc.versionId} className="tw:flex tw:items-center tw:justify-between tw:gap-4 tw:border-0 tw:border-b tw:border-solid tw:border-slate-200 tw:px-5 tw:py-4 tw:last:border-b-0"><div className="tw:min-w-0"><h3 className="tw:wrap-anywhere tw:text-sm tw:font-medium tw:leading-6">{doc.title}</h3><p className="tw:text-xs tw:leading-5 tw:text-slate-600">{formatDocumentKind(doc.kind, t)} · {t('common.version', { version: doc.versionNumber })}</p></div><button type="button" className={`${button} tw:shrink-0`} aria-label={t('policies.viewDocAria', { title: doc.title })} onClick={() => showDocument(doc.versionId)}>{t('policies.viewPdf')}</button></li>)}</ul>}
+      {['PARTIAL', 'UNAVAILABLE'].includes(state.data.availability) && <p role="status" className="tw:mt-3 tw:text-xs tw:leading-5 tw:text-amber-800">{t('policies.partialDocsWarning')}</p>}
     </section>}
   </>;
 }
 
 export function StaffPolicyDetail({ policyId, lookup = false }: { policyId: string; lookup?: boolean }) {
+  const { t } = useLanguage();
   const search = useSearchParams();
   const router = useRouter();
   const state = usePolicyRead<PolicyDetail>(policyId, async signal => (await policyDetail(policyId, signal)).policy);
@@ -145,10 +157,10 @@ export function StaffPolicyDetail({ policyId, lookup = false }: { policyId: stri
     event.preventDefault();
     router.push(target);
   }
-  return <section className="tw:min-w-0 tw:flex-1 tw:overflow-auto tw:bg-slate-50" aria-label="Policy details">
+  return <section className="tw:min-w-0 tw:flex-1 tw:overflow-auto tw:bg-slate-50" aria-label={t('policies.detailsLabel')}>
     <div className={`tw:mx-auto tw:w-full tw:max-w-[1240px] ${lookup ? 'tw:px-4 tw:py-4 tw:sm:px-5' : 'tw:px-5 tw:py-6 tw:sm:px-8'}`}>
-      {!lookup && <Link href={back} onClick={returnToCustomer} className="tw:inline-flex tw:items-center tw:gap-2 tw:text-xs tw:leading-5 tw:text-slate-600 tw:no-underline tw:hover:text-blue-700"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m14 6-6 6 6 6" /></svg>Back to customer</Link>}
-      <header className={`tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-3 ${lookup ? 'tw:mb-4' : 'tw:mb-6 tw:mt-5'}`}><div className="tw:min-w-0"><h1 className={`tw:wrap-anywhere tw:font-semibold ${lookup ? 'tw:text-lg tw:leading-6' : 'tw:text-xl tw:leading-8 tw:sm:text-2xl'}`}>{policy?.policyNumber ?? 'Policy details'}</h1>{policy && <p className={`tw:mt-1 tw:wrap-anywhere tw:text-slate-600 ${lookup ? 'tw:text-xs tw:leading-5' : 'tw:text-sm tw:leading-6'}`}>{policy.product.name}</p>}</div>{policy && <PolicyStatus status={policy.status} />}</header>
+      {!lookup && <Link href={back} onClick={returnToCustomer} className="tw:inline-flex tw:items-center tw:gap-2 tw:text-xs tw:leading-5 tw:text-slate-600 tw:no-underline tw:hover:text-blue-700"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m14 6-6 6 6 6" /></svg>{t('policies.backToCustomer')}</Link>}
+      <header className={`tw:flex tw:flex-wrap tw:items-start tw:justify-between tw:gap-3 ${lookup ? 'tw:mb-4' : 'tw:mb-6 tw:mt-5'}`}><div className="tw:min-w-0"><h1 className={`tw:wrap-anywhere tw:font-semibold ${lookup ? 'tw:text-lg tw:leading-6' : 'tw:text-xl tw:leading-8 tw:sm:text-2xl'}`}>{policy?.policyNumber ?? t('policies.detailsTitle')}</h1>{policy && <p className={`tw:mt-1 tw:wrap-anywhere tw:text-slate-600 ${lookup ? 'tw:text-xs tw:leading-5' : 'tw:text-sm tw:leading-6'}`}>{policy.product.name}</p>}</div>{policy && <PolicyStatus status={policy.status} />}</header>
       <ReadState {...state} />
       {policy && <div className="tw:grid tw:min-w-0 tw:gap-6"><Documents key={policy.id} policy={policy} compact={lookup} /></div>}
     </div>

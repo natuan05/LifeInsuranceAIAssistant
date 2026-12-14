@@ -1,14 +1,17 @@
+'use client';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { useLanguage } from './language-provider';
 
-export function StaffReferenceTemplate({ slots, active, panel, collapsed, detailsOpen, onClick }: {
+export function StaffReferenceTemplate({ slots, active, collapsed, onClick }: {
     slots: Record<string, ReactNode>;
     active: string;
-    panel: string;
+    panel?: string;
     collapsed: boolean;
-    detailsOpen: boolean;
+    detailsOpen?: boolean;
     onClick: React.MouseEventHandler<HTMLDivElement>;
 }) {
+    const { t } = useLanguage();
     const navLinkClass = (isActive: boolean) =>
         `nav-item-btn tw:w-full tw:flex tw:items-center tw:justify-between tw:px-3 tw:py-2.5 tw:rounded-xl tw:text-xs tw:font-medium tw:transition-all tw:no-underline tw:cursor-pointer ${
             isActive
@@ -34,7 +37,7 @@ export function StaffReferenceTemplate({ slots, active, panel, collapsed, detail
                         <span className="brand-title tw:text-base tw:font-bold tw:tracking-tight tw:text-slate-900 tw:[.inbox-nav-col.collapsed_&]:hidden">AegisLife</span>
                     </div>
 
-                    <button className="nav-icon-btn tw:w-7 tw:h-7 tw:rounded-lg tw:border tw:border-slate-200 tw:bg-white tw:flex tw:items-center tw:justify-center tw:text-slate-400 tw:hover:text-slate-700 tw:hover:bg-slate-50 tw:shadow-2xs tw:transition-all tw:cursor-pointer tw:[.inbox-nav-col.collapsed_&]:hidden" id="toggle-sidebar" title="Collapse / Expand sidebar" aria-label="Collapse / Expand sidebar">
+                    <button className="nav-icon-btn tw:w-7 tw:h-7 tw:rounded-lg tw:border tw:border-slate-200 tw:bg-white tw:flex tw:items-center tw:justify-center tw:text-slate-400 tw:hover:text-slate-700 tw:hover:bg-slate-50 tw:shadow-2xs tw:transition-all tw:cursor-pointer tw:[.inbox-nav-col.collapsed_&]:hidden" id="toggle-sidebar" title={t('common.toggleSidebar')} aria-label={t('common.toggleSidebar')}>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <rect x="3" y="3" width="18" height="18" rx="2" />
                             <line x1="9" y1="3" x2="9" y2="21" />
@@ -43,43 +46,27 @@ export function StaffReferenceTemplate({ slots, active, panel, collapsed, detail
                     </button>
                 </div>
 
-                {/* Sidebar Search */}
-                <div className="tw:px-3.5 tw:pb-2 tw:[.inbox-nav-col.collapsed_&]:hidden">
-                    <div className="tw:relative">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="tw:absolute tw:left-3 tw:top-1/2 tw:-translate-y-1/2 tw:text-slate-400 tw:pointer-events-none">
-                            <circle cx="11" cy="11" r="8" />
-                            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                        </svg>
-                        <input
-                            type="text"
-                            placeholder="Search..."
-                            aria-label="Quick search"
-                            className="tw:w-full tw:h-9 tw:pl-9 tw:pr-3 tw:rounded-xl tw:border tw:border-slate-200 tw:bg-slate-50/70 tw:text-xs tw:text-slate-900 tw:placeholder:text-slate-400 tw:focus:bg-white tw:focus:outline-hidden tw:focus:border-blue-500 tw:focus:ring-2 tw:focus:ring-blue-100 tw:transition-all"
-                        />
-                    </div>
-                </div>
-
                 {/* Navigation Sections */}
                 <div className="nav-scroll-area tw:flex-1 tw:overflow-y-auto tw:p-3 tw:flex tw:flex-col tw:gap-4">
                     {/* DIRECTORY */}
                     <div className="nav-group tw:flex tw:flex-col tw:gap-1">
                         <div className="nav-group-title tw:px-3 tw:py-1 tw:text-[10px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400 tw:[.inbox-nav-col.collapsed_&]:hidden">
-                            PORTFOLIO
+                            {t('customer.groupPortfolio')}
                         </div>
                         {slots.customerNav}
-                        <Link href="/staff/policies" className={navLinkClass(active === 'lookup')} id="nav-item-policy-lookup" data-mode="policy-lookup" title="Policy Lookup">
+                        <Link href="/staff/policies" className={navLinkClass(active === 'lookup')} id="nav-item-policy-lookup" data-mode="policy-lookup" title={t('staff.navPolicyLookup')}>
                             <div className="nav-item-left tw:flex tw:items-center tw:gap-3 tw:min-w-0">
                                 <svg className={iconClass(active === 'lookup')} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                     <circle cx="11" cy="11" r="8" />
                                     <line x1="21" y1="21" x2="16.65" y2="16.65" />
                                 </svg>
-                                <span className="nav-item-label tw:truncate tw:[.inbox-nav-col.collapsed_&]:hidden">Policy Lookup</span>
+                                <span className="nav-item-label tw:truncate tw:[.inbox-nav-col.collapsed_&]:hidden">{t('staff.navPolicyLookup')}</span>
                             </div>
                         </Link>
-                        <Link href="/staff/products" aria-current={active === 'products' ? 'page' : undefined} title="Products" className={navLinkClass(active === 'products')}>
+                        <Link href="/staff/products" aria-current={active === 'products' ? 'page' : undefined} title={t('staff.navProducts')} className={navLinkClass(active === 'products')}>
                             <div className="nav-item-left tw:flex tw:items-center tw:gap-3 tw:min-w-0">
                                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={iconClass(active === 'products')}><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14" /></svg>
-                                <span className="nav-item-label tw:truncate tw:[.inbox-nav-col.collapsed_&]:hidden">Products</span>
+                                <span className="nav-item-label tw:truncate tw:[.inbox-nav-col.collapsed_&]:hidden">{t('staff.navProducts')}</span>
                             </div>
                         </Link>
                     </div>
@@ -87,9 +74,9 @@ export function StaffReferenceTemplate({ slots, active, panel, collapsed, detail
                     {/* OPERATIONS */}
                     <div className="nav-group tw:flex tw:flex-col tw:gap-1">
                         <div className="nav-group-title tw:px-3 tw:py-1 tw:text-[10px] tw:font-bold tw:uppercase tw:tracking-wider tw:text-slate-400 tw:[.inbox-nav-col.collapsed_&]:hidden">
-                            COMMUNICATIONS
+                            {t('customer.groupCommunications')}
                         </div>
-                        <Link href="/staff/inbox?filter=all" className={navLinkClass(active === 'all')} data-category="all" id="nav-item-all" title="All conversations">
+                        <Link href="/staff/inbox?filter=all" className={navLinkClass(active === 'all')} data-category="all" id="nav-item-all" title={t('staff.navAllChatsTitle')}>
                             <div className="nav-item-left tw:flex tw:items-center tw:gap-3 tw:min-w-0">
                                 <svg className={iconClass(active === 'all')} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                     <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -97,26 +84,26 @@ export function StaffReferenceTemplate({ slots, active, panel, collapsed, detail
                                     <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
                                     <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                                 </svg>
-                                <span className="nav-item-label tw:truncate tw:[.inbox-nav-col.collapsed_&]:hidden">All Chats</span>
+                                <span className="nav-item-label tw:truncate tw:[.inbox-nav-col.collapsed_&]:hidden">{t('staff.navAllChats')}</span>
                             </div>
                         </Link>
-                        <Link href="/staff/inbox?filter=requests" className={navLinkClass(active === 'request')} data-category="request" id="nav-item-requests" title="Requests queue">
+                        <Link href="/staff/inbox?filter=requests" className={navLinkClass(active === 'request')} data-category="request" id="nav-item-requests" title={t('staff.navRequestsTitle')}>
                             <div className="nav-item-left tw:flex tw:items-center tw:gap-3 tw:min-w-0">
                                 <svg className={iconClass(active === 'request')} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
                                 </svg>
-                                <span className="nav-item-label tw:truncate tw:[.inbox-nav-col.collapsed_&]:hidden">Requests</span>
+                                <span className="nav-item-label tw:truncate tw:[.inbox-nav-col.collapsed_&]:hidden">{t('staff.navRequests')}</span>
                             </div>
                         </Link>
-                        <Link href="/staff/inbox?filter=active" className={navLinkClass(active === 'recent')} data-category="recent" id="nav-item-recents" title="Active conversations">
+                        <Link href="/staff/inbox?filter=active" className={navLinkClass(active === 'recent')} data-category="recent" id="nav-item-recents" title={t('staff.navActiveTitle')}>
                             <div className="nav-item-left tw:flex tw:items-center tw:gap-3 tw:min-w-0">
                                 <svg className={iconClass(active === 'recent')} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                                 </svg>
-                                <span className="nav-item-label tw:truncate tw:[.inbox-nav-col.collapsed_&]:hidden">Active</span>
+                                <span className="nav-item-label tw:truncate tw:[.inbox-nav-col.collapsed_&]:hidden">{t('staff.navActive')}</span>
                             </div>
                         </Link>
-                        <Link href="/staff/tickets" className={navLinkClass(active === 'tickets')} data-category="tickets" id="btn-sidebar-tickets" title="Tickets">
+                        <Link href="/staff/tickets" className={navLinkClass(active === 'tickets')} data-category="tickets" id="btn-sidebar-tickets" title={t('staff.navTickets')}>
                             <div className="nav-item-left tw:flex tw:items-center tw:gap-3 tw:min-w-0">
                                 <svg className={iconClass(active === 'tickets')} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                     <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
@@ -124,7 +111,7 @@ export function StaffReferenceTemplate({ slots, active, panel, collapsed, detail
                                     <line x1="9" y1="12" x2="15" y2="12" />
                                     <line x1="9" y1="16" x2="13" y2="16" />
                                 </svg>
-                                <span className="nav-item-label tw:truncate tw:[.inbox-nav-col.collapsed_&]:hidden">Tickets</span>
+                                <span className="nav-item-label tw:truncate tw:[.inbox-nav-col.collapsed_&]:hidden">{t('staff.navTickets')}</span>
                             </div>
                         </Link>
                     </div>

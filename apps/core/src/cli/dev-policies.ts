@@ -103,11 +103,14 @@ export async function seedPoliciesInTransaction(tx: Prisma.TransactionClient, st
   const corpus = loadPublicCorpus();
   const products = publicProducts.map(row => ({ id: fixtureId(`${namespace}:product:${row.code}`),
     productCode: namespace === 'DEV' ? row.code : `${namespace}-${row.code.slice(4)}`, name: row.name,
-    summary: `${row.kind}. Thông tin và điều khoản từ nguồn Public; chưa duyệt nghiệp vụ. Hợp đồng, phí và quyền lợi DEMO-TITAN trong bộ dev là dữ liệu synthetic, không phải báo giá hoặc xác nhận ghép sản phẩm thương mại.` }));
+    summary: row.summary }));
   for (const item of products) {
     const matches = await tx.insuranceProduct.findMany({ where: { OR: [{ id: item.id }, { productCode: item.productCode }] } });
     if (matches.length) {
       if (matches.length !== 1 || matches[0].id !== item.id || !await owned(item.id, 'DEV_PRODUCT_CREATED')) throw new Error('Reserved product conflict.');
+      if (matches[0].summary !== item.summary) {
+        await tx.insuranceProduct.update({ where: { id: item.id }, data: { summary: item.summary } });
+      }
     } else {
       await tx.insuranceProduct.create({ data: { ...item, createdAt: fixedDate } });
       await mark(item.id, 'InsuranceProduct', 'DEV_PRODUCT_CREATED'); result.productsCreated++;
