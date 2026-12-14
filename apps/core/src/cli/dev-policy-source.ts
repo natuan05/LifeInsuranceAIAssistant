@@ -92,13 +92,15 @@ export function loadPublicCorpus() {
   });
 }
 
+const hasControlChar = (value: string) => [...value].some(char => char.charCodeAt(0) <= 0x1f);
+
 export function loadOriginalPublicPdfs(directory: string, sources = publicCorpusSources(packagedDataRoot)) {
   const root = realpathSync(directory);
   if (!statSync(root).isDirectory()) throw new Error('Invalid Public original PDF directory.');
   return sources.map(source => {
     const [folder, filename, extra] = source.source_relative_path.split('/');
     if (folder !== source.product.folder || !filename || extra !== undefined
-      || !/^[^\\:\x00-\x1f]+\.pdf$/i.test(filename) || !/^[a-f0-9]{64}$/.test(source.source_sha256)) {
+      || hasControlChar(filename) || !/^[^\\:]+\.pdf$/i.test(filename) || !/^[a-f0-9]{64}$/.test(source.source_sha256)) {
       throw new Error('Invalid Public original PDF path or checksum metadata.');
     }
     const path = realpathSync(resolve(root, folder, filename));
