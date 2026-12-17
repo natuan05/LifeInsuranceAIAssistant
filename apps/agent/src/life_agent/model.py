@@ -9,6 +9,7 @@ never logged; errors carry a filtered code and optional HTTP status.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
 import socket
@@ -19,6 +20,8 @@ from dataclasses import dataclass, field, fields
 from typing import Any, Callable, Mapping, Protocol, Sequence, TypedDict
 
 from .pii import clip_safe, redact_model_context_payload, redact_summary_items, redact_text
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -510,16 +513,14 @@ def render_context(context: Any) -> str:
     return json.dumps(redact_model_context_payload(payload), ensure_ascii=False)
 
 
+def _parse_fallback_models(raw: str | None) -> tuple[str, ...]:
+    if not raw:
+        return ()
+    return tuple(dict.fromkeys(item.strip() for item in raw.split(",") if item.strip()))
+
+
 class GeminiModel:
     """ModelAdapter over generateContent with JSON output. Counts input/output/thinking tokens per call."""
-
-    _DEFAULT_FALLBACKS = (
-        "gemini-3-flash-preview",
-        "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite",
-        "gemini-flash-lite-latest",
-        "gemini-3.5-flash",
-    )
 
     def __init__(self, config: GenerationConfig, env: Mapping[str, str] | None = None, *,
                  http: GeminiHttp | None = None, clock: Callable[[], float] = time.monotonic,
@@ -527,7 +528,10 @@ class GeminiModel:
         self.config = config
         self._http = http or GeminiHttp((env or {}).get("GEMINI_API_KEY", ""))
         self._clock = clock
-        self._fallback_models = tuple(fallback_models) if fallback_models is not None else self._DEFAULT_FALLBACKS
+        if fallback_models is not None:
+            self._fallback_models = tuple(dict.fromkeys(m.strip() for m in fallback_models if m and m.strip()))
+        else:
+            self._fallback_models = _parse_fallback_models((env or {}).get("LIFE_AGENT_FALLBACK_MODELS"))
         self.latencies_s: list[float] = []
 
     def _generate(self, system: str, user: str, *, schema: Mapping[str, Any] | None,
@@ -542,11 +546,26 @@ class GeminiModel:
             generation["responseJsonSchema"] = schema
         body = {"systemInstruction": {"parts": [{"text": system}]},
                 "contents": [{"role": "user", "parts": [{"text": user}]}], "generationConfig": generation}
+        candidates = [self.config.model_id, *(m for m in self._fallback_models if m != self.config.model_id)]
         started = self._clock()
-        timeout = self.config.timeout_s
-        if request_timeout_s is not None:
-            timeout = min(timeout, request_timeout_s)
-        reply = self._http.post(f"models/{self.config.model_id}:generateContent", body, timeout=timeout)
+        deadline = (started + request_timeout_s) if request_timeout_s is not None else None
+        reply: dict[str, Any] | None = None
+        for idx, model_id in enumerate(candidates):
+            timeout = self.config.timeout_s
+            if deadline is not None:
+                remaining = deadline - self._clock()
+                timeout = min(timeout, max(remaining, 0.1))
+            try:
+                reply = self._http.post(f"models/{model_id}:generateContent", body, timeout=timeout)
+                break
+            except ProviderError as error:
+                if not error.retry_generation or idx == len(candidates) - 1:
+                    raise
+                if deadline is not None and (deadline - self._clock()) <= 1.0:
+                    raise
+                log.warning("model_fallback from=%s to=%s code=%s status=%s",
+                            model_id, candidates[idx + 1], error.code, error.status)
+        assert reply is not None
         self.latencies_s.append(self._clock() - started)
         meta = reply.get("usageMetadata", {})
         if not isinstance(meta, dict):

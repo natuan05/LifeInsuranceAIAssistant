@@ -397,3 +397,41 @@ def test_envelope_normalizes_multi_inline_citations_and_unverified_condition_bas
     })
     assert [c["evidence_id"] for c in decision["citations"]] == ["op-3-E1", "op-3-E2"]
     assert notes["unverified_conditions"][0]["basis_refs"] == ["evidence:op-3-E1", "core:op-2", "evidence:op-99-E9"]
+
+
+def test_opt_in_fallback_models_recover_on_503_and_429_without_falling_back_on_400():
+    opener = Opener(provider_http_error(503), provider_http_error(429), reply(_ANSWER))
+    env = {"GEMINI_API_KEY": KEY, "LIFE_AGENT_FALLBACK_MODELS": "gemini-3.1-flash-lite-preview, gemini-3.1-flash-lite"}
+    model = GeminiModel(gen_config(), env=env, http=GeminiHttp(KEY, opener=opener))
+
+    out = model.decide(context())
+
+    assert out.output["response_type"] == "ANSWER"
+    urls = [req.full_url for req, _ in opener.requests]
+    assert urls == [
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-x-flash:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-preview:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
+    ]
+
+    rejected = Opener(provider_http_error(400), reply(_ANSWER))
+    model_rejected = GeminiModel(gen_config(), env=env, http=GeminiHttp(KEY, opener=rejected))
+    with pytest.raises(ProviderError, match="^REJECTED$"):
+        model_rejected.decide(context())
+    assert len(rejected.requests) == 1
+
+
+def test_opt_in_fallback_respects_request_timeout_deadline():
+    now = [0.0]
+    calls = []
+
+    def slow_503(request, timeout):
+        calls.append((request.full_url, timeout))
+        now[0] += 19.5
+        raise provider_http_error(503)
+
+    model = GeminiModel(gen_config(), http=GeminiHttp(KEY, opener=slow_503), clock=lambda: now[0],
+                        fallback_models=("gemini-3.1-flash-lite-preview",))
+    with pytest.raises(ProviderError, match="^UNAVAILABLE$"):
+        model.decide(context(request_timeout_s=20.0))
+    assert len(calls) == 1
