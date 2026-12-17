@@ -4078,7 +4078,7 @@
                 </div>
                 <div class="node">
                   <b>AI Runtime</b>
-                  <p>LangGraph · Scoped RAG</p>
+                  <p>Điều phối Agent · Scoped RAG</p>
                 </div>
               </div>
               <div class="cols-3">
@@ -4112,17 +4112,17 @@
             <aside class="notes" hidden>
               <p>
                 Trung · Phần 5 (dự kiến ~3:00). Slide 1 (~0:45): Kiến trúc Cloud
-                mục tiêu trên AWS là bản vẽ năng lực chuẩn trước khi gán lên máy
-                chủ thật ở slide sau. Edge tiếp nhận HTTPS/WSS, định tuyến giao
-                diện Web và chuyển yêu cầu vào Core API.
+                mục tiêu là bản vẽ năng lực chuẩn trước khi gán lên hạ tầng thật
+                ở slide sau. Edge tiếp nhận HTTPS/WSS, định tuyến giao diện Web
+                và chuyển yêu cầu vào Core API.
               </p>
               <p>
                 Core là trung tâm kiểm quyền, quản lý dữ liệu nghiệp vụ và phát
-                Outbox sau commit; AI Runtime chạy LangGraph và retrieval riêng,
-                chỉ gọi Business API của Core, đọc RAG đúng phạm vi được cấp và
-                gọi Gemini API. PDF nằm trên S3 (Core cấp Presigned URL), thông
-                báo qua Outbox + Broker (retry/DLQ) + Worker nên không cần dựng
-                bộ lập lịch độc lập.
+                Outbox sau commit; AI Runtime chạy điều phối Agent và retrieval
+                riêng, chỉ gọi Business API của Core, đọc RAG đúng phạm vi được
+                cấp và gọi Managed LLM API. PDF nằm trên Object Storage (Core
+                cấp URL có thời hạn), thông báo qua Outbox + Broker (retry/DLQ)
+                + Worker nên không cần dựng bộ lập lịch độc lập.
               </p>
               <p class="sources">
                 Nguồn
