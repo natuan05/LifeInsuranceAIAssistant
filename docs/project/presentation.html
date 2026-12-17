@@ -3025,7 +3025,8 @@
                   WebSocket từ Core về trình duyệt. Core gửi lượt AI đến Agent.
                   Agent gọi Business API và gửi callback về Core. Core đọc ghi
                   schema business. Agent đọc schema rag và lưu checkpoint vào
-                  agent_runtime. Ba schema thuộc PostgreSQL dùng pgvector.
+                  agent_runtime. Ba vùng dữ liệu thuộc tầng lưu trữ phân vùng
+                  logic.
                 </desc>
                 <defs>
                   <marker
@@ -3052,7 +3053,7 @@
                     rx="12"
                   />
                   <text class="arch-title" x="275" y="39">Web</text>
-                  <text class="arch-caption" x="275" y="64">Next.js</text>
+                  <text class="arch-caption" x="275" y="64">Giao diện</text>
                   <path class="arch-arrow" d="M338 135 V82" />
                   <text class="arch-link-label" x="351" y="113">
                     Proxy trang Web
@@ -3082,7 +3083,7 @@
                     rx="12"
                   />
                   <text class="arch-title" x="275" y="183">Gateway</text>
-                  <text class="arch-caption" x="275" y="212">Nginx</text>
+                  <text class="arch-caption" x="275" y="212">Cổng vào chung</text>
 
                   <rect
                     class="arch-box arch-core"
@@ -3092,12 +3093,11 @@
                     height="126"
                     rx="12"
                   />
-                  <text class="arch-title" x="530" y="172">Core</text>
-                  <text class="arch-caption" x="530" y="199">NestJS</text>
-                  <text class="arch-caption" x="530" y="222">
+                  <text class="arch-title" x="530" y="177">Core</text>
+                  <text class="arch-caption" x="530" y="207">
                     Phiên, phân quyền
                   </text>
-                  <text class="arch-caption" x="530" y="247">và nghiệp vụ</text>
+                  <text class="arch-caption" x="530" y="234">và nghiệp vụ</text>
 
                   <rect
                     class="arch-box"
@@ -3109,7 +3109,7 @@
                   />
                   <text class="arch-title" x="900" y="177">Agent</text>
                   <text class="arch-caption" x="900" y="207">
-                    Python và LangGraph
+                    Xử lý ngữ cảnh AI
                   </text>
                   <text class="arch-caption" x="900" y="234">
                     Public RAG và Private RAG
@@ -3170,11 +3170,8 @@
                     class="arch-divider"
                     d="M489 341 V397 M722 341 V397 M921 341 V397"
                   />
-                  <text class="arch-data-label" x="22" y="355">
-                    TẦNG DỮ LIỆU
-                  </text>
-                  <text class="arch-schema" x="22" y="382">
-                    PostgreSQL + pgvector
+                  <text class="arch-title" x="22" y="377">
+                    Tầng dữ liệu
                   </text>
                   <text class="arch-schema" x="512" y="356">business</text>
                   <text class="arch-caption" x="512" y="383">
@@ -3198,10 +3195,10 @@
               </p>
               <p>
                 <em>Chỉ Trình duyệt, Gateway và Web.</em> Yêu cầu từ trình duyệt
-                đi qua Gateway Nginx. Gateway chuyển yêu cầu giao diện tới Web
-                chạy Next.js. Các yêu cầu đăng nhập và nghiệp vụ đi qua REST tới
-                Core chạy NestJS. Tin nhắn mới và trạng thái xử lý được cập nhật
-                về trình duyệt qua WebSocket.
+                đi qua Gateway. Gateway chuyển yêu cầu giao diện tới tầng Web.
+                Các yêu cầu đăng nhập và nghiệp vụ đi qua REST tới Core. Tin
+                nhắn mới và trạng thái xử lý được cập nhật về trình duyệt qua
+                WebSocket.
               </p>
               <p>
                 <em>Chỉ ba mũi tên giữa Core và Agent.</em> Core kiểm tra phiên
@@ -3240,15 +3237,15 @@
               <p class="eyebrow">03 / KIẾN TRÚC</p>
               <h2>35 bảng ứng dụng, ba schema tách quyền</h2>
               <p class="deck">
-                PostgreSQL 16+ và pgvector lưu nghiệp vụ, tri thức và trạng thái
-                phục hồi.
+                Tầng dữ liệu tách biệt nghiệp vụ, tri thức truy xuất và trạng
+                thái phục hồi.
               </p>
             </header>
             <div class="content data-boundary-layout">
               <table
                 class="schema-table"
                 role="table"
-                aria-label="Ba schema PostgreSQL"
+                aria-label="Ba schema dữ liệu"
               >
                 <thead>
                   <tr>
@@ -3295,8 +3292,8 @@
             <aside class="notes" hidden>
               <p>
                 Tiếp theo, em nói rõ hơn về tầng dữ liệu ở dưới sơ đồ vừa rồi.
-                Nhóm em dùng PostgreSQL 16+ với pgvector để lưu dữ liệu ứng dụng
-                và Object Storage để lưu PDF gốc.
+                Dữ liệu ứng dụng được tổ chức theo ba vùng tách quyền, còn PDF
+                gốc lưu riêng trong Object Storage.
               </p>
               <p>
                 <em>Chỉ lần lượt ba hàng trong bảng.</em> 35 bảng được chia theo
@@ -3307,9 +3304,9 @@
                 checkpoint là mốc để khôi phục khi một lượt bị gián đoạn.
               </p>
               <p>
-                <em>Chỉ khối PDF gốc ở cuối slide.</em> PDF lưu trên MinIO ở
-                local và S3 chặn truy cập công khai trên AWS. Tệp được giữ theo
-                phiên bản và có checksum. Khi khách bấm nguồn trích dẫn, Core
+                <em>Chỉ khối PDF gốc ở cuối slide.</em> PDF gốc lưu tách biệt
+                trong kho đối tượng không mở truy cập công khai, giữ bất biến
+                theo phiên bản và checksum. Khi khách bấm nguồn trích dẫn, Core
                 kiểm quyền và cấp đường dẫn có thời hạn tới đúng bản PDF.
               </p>
               <p>
