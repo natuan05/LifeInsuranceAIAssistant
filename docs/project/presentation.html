@@ -3623,11 +3623,6 @@
                 <li><code>DENIED</code>Core từ chối quyền</li>
                 <li><code>ERROR</code>Lỗi kỹ thuật khi truy xuất</li>
               </ul>
-              <p class="callout">
-                <strong>Embedding lỗi</strong> · Dùng FTS nếu còn khả dụng, giữ
-                nguyên phạm vi và gắn <code>degraded=true</code>. Agent đánh giá
-                riêng độ đủ của bằng chứng.
-              </p>
             </div>
             <aside class="notes" hidden>
               <p>
@@ -4058,7 +4053,7 @@
           >
             <header class="slide-head">
               <p class="eyebrow">05 / CLOUD &amp; TẢI</p>
-              <h2>Kiến trúc Cloud mục tiêu trên AWS</h2>
+              <h2>Kiến trúc Cloud mục tiêu</h2>
               <p class="deck">
                 Thiết kế logic tách Web, Core, AI Runtime và dữ liệu; Core kiểm
                 quyền và phát Outbox sau commit.
@@ -4083,15 +4078,15 @@
                 </div>
                 <div class="node">
                   <b>AI Runtime</b>
-                  <p>LangGraph · Scoped RAG<br />Gọi Core API &amp; Gemini</p>
+                  <p>LangGraph · Scoped RAG</p>
                 </div>
               </div>
               <div class="cols-3">
                 <article class="panel">
                   <h3>Dữ liệu &amp; PDF</h3>
                   <p>
-                    PostgreSQL quản lý kèm <code>pgvector</code>. S3 giữ PDF
-                    theo phiên bản; Core cấp URL có thời hạn.
+                    CSDL quan hệ quản lý kèm chỉ mục vector. Object Storage lưu
+                    PDF theo phiên bản; Core cấp URL có thời hạn.
                   </p>
                 </article>
                 <article class="panel">
@@ -4433,7 +4428,7 @@
                   <p>Lịch sử chat (FR-011) &amp; Thông báo (FR-013)</p>
                 </article>
               </div>
-              <div class="cols-4">
+              <div class="cols-3">
                 <article class="panel">
                   <h3>Truy cập PDF</h3>
                   <p>PDF Private đúng SHA-256. Khác quyền bị chặn 404.</p>
@@ -4443,13 +4438,6 @@
                   <p>
                     Staff tiếp quản khi AI đang chạy. AI đến muộn bị chặn ghi
                     đè.
-                  </p>
-                </article>
-                <article class="panel">
-                  <h3>Ticket</h3>
-                  <p>
-                    Cùng key và nội dung trả lại Ticket cũ. Đổi nội dung cùng
-                    key trả 409.
                   </p>
                 </article>
                 <article class="panel">
