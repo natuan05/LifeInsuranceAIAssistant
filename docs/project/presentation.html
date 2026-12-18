@@ -3083,7 +3083,9 @@
                     rx="12"
                   />
                   <text class="arch-title" x="275" y="183">Gateway</text>
-                  <text class="arch-caption" x="275" y="212">Cổng vào chung</text>
+                  <text class="arch-caption" x="275" y="212">
+                    Cổng vào chung
+                  </text>
 
                   <rect
                     class="arch-box arch-core"
@@ -3170,9 +3172,7 @@
                     class="arch-divider"
                     d="M489 341 V397 M722 341 V397 M921 341 V397"
                   />
-                  <text class="arch-title" x="22" y="377">
-                    Tầng dữ liệu
-                  </text>
+                  <text class="arch-title" x="22" y="377">Tầng dữ liệu</text>
                   <text class="arch-schema" x="512" y="356">business</text>
                   <text class="arch-caption" x="512" y="383">
                     Dữ liệu nghiệp vụ
@@ -4104,10 +4104,6 @@
                   </p>
                 </article>
               </div>
-              <p class="callout">
-                Mọi tác vụ thông báo và thử lại đi qua Outbox + Broker
-                (retry/DLQ), không cần bộ lập lịch nền riêng.
-              </p>
             </div>
             <aside class="notes" hidden>
               <p>
@@ -4169,10 +4165,7 @@
               <div class="cols-3">
                 <article class="panel">
                   <h3>RDS + S3</h3>
-                  <p>
-                    PostgreSQL/pgvector qua TLS. S3 giữ PDF và bản sao lưu. Đã
-                    thử phục hồi RDS từ snapshot.
-                  </p>
+                  <p>PostgreSQL/pgvector qua TLS. S3 giữ PDF và bản sao lưu.</p>
                 </article>
                 <article class="panel">
                   <h3>Redis và Outbox</h3>
@@ -4356,10 +4349,15 @@
                     model/embedding tăng theo lưu lượng và quota thực tế.
                   </p>
                   <p>
-                    <strong>Academic Deployment D.</strong> Ước tính hạ tầng
-                    35–66 USD/tháng nếu chạy 24/7, cộng phí Gemini API theo
-                    lượng dùng.
+                    <strong>Academic Deployment D.</strong> Hạ tầng AWS khoảng
+                    <strong>35–66 USD/tháng</strong> nếu chạy 24/7, cộng phí
+                    Gemini API theo thực dùng:
                   </p>
+                  <ul>
+                    <li>2 EC2 + EBS/IP: ~20–45 USD/tháng</li>
+                    <li>RDS Single-AZ: ~15–20 USD/tháng (0 USD Free Tier)</li>
+                    <li>S3, CloudWatch &amp; SNS: &lt; 1 USD/tháng</li>
+                  </ul>
                 </article>
               </div>
               <p class="callout">
@@ -4490,7 +4488,7 @@
             data-title="Đánh giá AI và RAG"
           >
             <header class="slide-head">
-              <p class="eyebrow">06 / KIỂM THỬ VÀ ĐÁNH GIÁ</p>
+              <p class="eyebrow">06 / Kết quả cloud</p>
               <h2>Chất lượng câu trả lời và truy xuất</h2>
               <p class="deck">
                 Bộ kiểm thử Lê Minh Anh, phần A và B. Đợt đo ghi nhận 54 lượt
